@@ -64,6 +64,29 @@ public final class ProviderHttp {
      * @modified 2026-11-02 - 계약 문자열 상수 분리; 용도별 통합 상수 참조; 상수 타입 명시 참조; 제어문 본문 구분
      */
     public JsonNode post(URI endpoint, String bearer, JsonNode body) {
+        return exchange(endpoint, bearer, body, false);
+    }
+
+    /**
+     * 로컬 추론의 단일 호출에서 순번이 붙은 여러 JSON 결과를 받는다.
+     * @created 2026-11-30
+     * @usedBy LocalLlmSmoke.completeSeparated
+     */
+    public JsonNode postLocalBatch(URI endpoint, String bearer, JsonNode body) {
+        if (!"http".equals(endpoint.getScheme()) || !"127.0.0.1".equals(endpoint.getHost())
+            || endpoint.getPort() < 1 || !"/completion".equals(endpoint.getRawPath())
+            || endpoint.getUserInfo() != null || endpoint.getQuery() != null || endpoint.getFragment() != null) {
+            throw new IllegalArgumentException("INVALID_LOCAL_BATCH_ENDPOINT");
+        }
+        return exchange(endpoint, bearer, body, true);
+    }
+
+    /**
+     * 동일한 크기·기한·자격 제약을 적용하고 호출자가 요청한 최상위 JSON 형식을 검증한다.
+     * @created 2026-11-30
+     * @usedBy post, postLocalBatch
+     */
+    private JsonNode exchange(URI endpoint, String bearer, JsonNode body, boolean localBatch) {
         if (bearer == null || !bearer.matches(AiConfigConstants.Http.BEARER_PATTERN)) {
             throw new ProviderFailure(Provider.CREDENTIAL_UNAVAILABLE, false);
         }
@@ -92,7 +115,7 @@ public final class ProviderHttp {
                 }
                 try {
                     JsonNode result = json.readTree(bytes);
-                    if (result == null || !result.isObject()) {
+                    if (result == null || !(result.isObject() || localBatch && result.isArray())) {
                         throw new ProviderFailure(Provider.INVALID_PROVIDER_JSON, true);
                     }
                     return result;

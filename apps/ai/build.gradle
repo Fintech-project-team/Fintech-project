@@ -57,4 +57,36 @@ tasks.register('publicRules') {
     }
 }
 sourceSets.main.resources.srcDir(publicRules)
+sourceSets.test.java.srcDir('testing')
+tasks.named('processTestResources') {
+    from('testing') { include 'single-item-rules.md', 'grounded-cues.tsv'; into 'com/payse/ai/testing' }
+}
 tasks.named('processResources') { dependsOn 'publicRules' }
+
+// Explicit synthetic smoke only. The runner and its fixtures stay outside the runtime JAR.
+tasks.register('localLlmSmoke', JavaExec) {
+    group = 'verification'
+    description = 'Run the PAYSE storage contract against a temporary loopback model.'
+    dependsOn tasks.named('classes')
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.payse.ai.testing.LocalLlmSmoke'
+    args file('../api/testing/analysis/cases/inputs.json').absolutePath,
+        layout.buildDirectory.file('local-llm-benchmark/development/inputs.json').get().asFile.absolutePath,
+        file('testing/local-boundaries.md').absolutePath
+    maxHeapSize = '256m'
+    systemProperty 'file.encoding', 'UTF-8'
+}
+
+tasks.register('localComparisonTests', Exec) {
+    commandLine 'python', '-B', '-m', 'unittest', 'discover', '-s', 'testing', '-p', 'test_local_comparison.py'
+}
+tasks.register('localLlmScopeCheck', JavaExec) {
+    dependsOn tasks.named('classes')
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.payse.ai.testing.LocalLlmSmoke'
+    args '--check-scope', file('../api/testing/analysis/cases/inputs.json').absolutePath
+    maxHeapSize = '192m'
+}
+tasks.named('test') { dependsOn 'localComparisonTests', 'localLlmScopeCheck' }
