@@ -125,7 +125,8 @@ def run_reservation(evaluation, requested_krw=None):
     return requested_krw * 1_000_000
 
 
-def prepare(cluster, source, opening, evaluation=False, reservation=None, model_multiplier=1):
+def prepare(cluster, source, opening, evaluation=False, reservation=None, model_multiplier=1,
+            *, qwen_trial=False):
     """2026-11-03: 새 DB에 세 계정의 일반 금융 자료와 감마 전용 비용 정책만 준비한다."""
     create_database(cluster, API / 'database', DATABASE)
     cluster.sql(institution_sql(), DATABASE)
@@ -133,8 +134,10 @@ def prepare(cluster, source, opening, evaluation=False, reservation=None, model_
                                     ['demo-life', 'beta-ready', 'gamma-life'])
     rows = []
     for snapshot in snapshots:
-        current = source if snapshot['userId'] == source['userId'] else snapshot
-        rows.extend(row for row in financial_rows(current, seeds[current['userId']], connected=True)
+        is_gamma = snapshot['userId'] == source['userId']
+        current = source if is_gamma else snapshot
+        linked = not (qwen_trial and is_gamma)
+        rows.extend(row for row in financial_rows(current, seeds[current['userId']], connected=linked)
                     if row[0] != 'user_attributes')
         rows.extend(state_rows(current))
     seed = cluster.work / 'gamma-seed.sql'
@@ -162,8 +165,14 @@ def prepare(cluster, source, opening, evaluation=False, reservation=None, model_
         raise ValueError('Invalid run budget')
     if evaluation:
         pricing.update(inputLimit=12000, outputLimit=4000)
+    project, version = PROJECT, VERSION
+    if qwen_trial:
+        # Positive accounting units exercise the normal reservation path in the disposable DB.
+        project, version = 'gamma-qwen-trial', 'gamma-qwen-trial-v1'
+        pricing.update(model='qwen3.5-9b-q4km-03b74727', inputMicrosPerMillion=1,
+                       cachedMicrosPerMillion=1, outputMicrosPerMillion=1, countingMicros=1)
     cluster.sql('INSERT INTO payse.analysis_cost_projects VALUES (' +
-        ','.join((quote(PROJECT), quote(VERSION), quote(json.dumps(pricing)) + '::jsonb',
+        ','.join((quote(project), quote(version), quote(json.dumps(pricing)) + '::jsonb',
                   str(opening), str(opening + reservation), 'now()', 'true')) + ');', DATABASE)
     return {'PAYSE_GAMMA_JDBC_URL': f"jdbc:postgresql://127.0.0.1:{cluster.env['PGPORT']}/{DATABASE}",
         'PAYSE_GAMMA_DB_USER': login, 'PAYSE_GAMMA_DB_PASSWORD': password,

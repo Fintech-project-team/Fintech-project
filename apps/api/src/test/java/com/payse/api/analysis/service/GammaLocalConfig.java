@@ -10,6 +10,7 @@ import com.payse.ai.provider.ModelGateway;
 import com.payse.ai.provider.dto.ModelReply;
 import com.payse.ai.provider.config.LlmSettings;
 import com.payse.ai.transport.ProviderHttp;
+import com.payse.ai.testing.LocalLlmSmoke;
 import com.payse.api.analysis.crypto.EnvelopeCipher;
 import com.payse.api.analysis.mapper.AnalysisCosts;
 import com.payse.api.auth.crypto.AuthCrypto;
@@ -117,6 +118,7 @@ public class GammaLocalConfig {
      * @modified 2026-11-04 - 프롬프트 지문 및 독립 재검토·추론 설정의 별도 버전 반영
      * @modified 2026-11-04 - Fast 비교의 보수 단가와 별도 캐시 버전 확인
      * @modified 2026-11-04 - 명시적 출력 압축 비교와 별도 버전 연결
+     * @modified 2026-11-30 - 전용 시험 DB에서 로컬 Qwen과 기존 실행·암호화 경로 연결
      */
     @Bean
     @Primary
@@ -128,6 +130,40 @@ public class GammaLocalConfig {
         @Value("${payse.gamma-local.pricing:}") String version,
         @Value("${payse.gamma-local.review-file:}") String reviewFile
     ) {
+        if (System.getenv(GammaLocal.QWEN_TRIAL) != null) {
+            if (!GammaLocal.APPROVED.equals(System.getenv(GammaLocal.QWEN_TRIAL))
+                || !GammaLocal.APPROVED.equals(System.getenv("PAYSE_GAMMA_LIVE"))
+                || !GammaLocal.QWEN_POLICY.equals(version) || !file.isEmpty()
+                || !reviewFile.isEmpty() || parallelism() != 1) {
+                throw new IllegalStateException(GammaLocal.INVALID_POLICY);
+            }
+            AnalysisPricing pricing = new AnalysisPricing(
+                costs.policy(project, version),
+                GammaLocal.QWEN_MODEL
+            );
+            if (pricing.inputLimit() != 12000 || pricing.kmsMicros() != 0) {
+                throw new IllegalStateException(GammaLocal.INVALID_POLICY);
+            }
+            ModelFactory models = LocalLlmSmoke.gammaFactory(
+                Integer.parseInt(System.getenv(GammaLocal.QWEN_PORT)),
+                System.getenv(GammaLocal.QWEN_BEARER),
+                Integer.parseInt(System.getenv(GammaLocal.QWEN_TIMEOUT)),
+                pricing.outputLimit()
+            );
+            var service = new AnalysisService(models, pricing.inputLimit());
+            String profile = System.getenv().getOrDefault(GammaLocal.QWEN_PROFILE, "full");
+            boolean grounded = !"full".equals(profile);
+            String evidenceVersion = grounded ? profile + "-" + com.payse.ai.testing.GroundedRows.version(
+                Integer.parseInt(System.getenv().getOrDefault(GammaLocal.QWEN_SLOTS, "5"))
+            ) : "";
+            ObjectNode versions = AnalysisJson.JSON.createObjectNode()
+                .put(AnalysisFields.MODEL, GammaLocal.QWEN_MODEL)
+                .put(AnalysisFields.PROMPT, comparisonVersion(service.promptVersion(), "none", evidenceVersion))
+                .put(AnalysisFields.RESPONSE, grounded ? evidenceVersion : GammaLocal.VERSION)
+                .put(AnalysisFields.POLICY, version);
+            var execution = new AnalysisRuntime.Execution(models, costs, pricing, project, version);
+            return new AnalysisRuntime(service, new EnvelopeCipher(keys), versions, execution);
+        }
         if (file.isBlank() || !Path.of(file).isAbsolute()
             || project.isBlank() || version.isBlank()) {
             throw new IllegalStateException(GammaLocal.INCOMPLETE);

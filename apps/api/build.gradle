@@ -6,6 +6,16 @@ plugins {
 group = 'com.payse'
 version = '0.1.0'
 
+// A concurrent developer build must not replace the classes used to identify results after a Gamma restart.
+def gammaReportPath = providers.environmentVariable('PAYSE_GAMMA_REPORT').orNull
+if (System.getenv('PAYSE_GAMMA_QWEN_TRIAL') == 'approved' && gammaReportPath &&
+        gradle.startParameter.taskNames.any { it.tokenize(':').last() == 'gammaLiveTest' }) {
+    def trialBuild = new File(file(gammaReportPath).parentFile, 'gradle-build')
+    allprojects { participant ->
+        participant.layout.buildDirectory.set(new File(trialBuild, participant.name))
+    }
+}
+
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(21) }
 }
@@ -45,6 +55,14 @@ tasks.named('test') {
     systemProperty 'payse.docToolClasspath', docToolOutput.get().asFile.absolutePath
     useJUnitPlatform()
     testLogging { events 'failed', 'skipped' }
+}
+
+// Share the exact evaluated loopback gateway with the isolated API test classpath.
+tasks.named('compileTestJava') {
+    source files('../ai/testing/LocalLlmSmoke.java', '../ai/testing/GroundedRows.java', '../ai/testing/PurposeText.java')
+}
+tasks.named('processTestResources') {
+    from('../ai/testing') { include 'single-item-rules.md', 'grounded-cues.tsv'; into 'com/payse/ai/testing' }
 }
 
 // Explicit, removable synthetic-gamma runner. Normal tests and CI never make paid calls.
@@ -110,7 +128,12 @@ tasks.register('aiArchiveCheck') {
     doLast {
         def archive = tasks.named('bootJar').get().archiveFile.get().asFile
         new java.util.zip.ZipFile(archive).withCloseable { boot ->
-            if (boot.entries().toList().any { it.name.contains('/GammaLocalConfig') || it.name.contains('/GammaLocalServer') || it.name.contains('/GammaLive') || it.name.contains('/ProtocolMock') || it.name.endsWith('Test.class') }) {
+            def trialClasses = ['/GammaLocalConfig', '/GammaLocalServer', '/GammaLive',
+                                '/GammaTrialImport', '/com/payse/ai/testing/', '/ProtocolMock']
+            if (boot.entries().toList().any { entry ->
+                entry.name.endsWith('Test.class') || entry.name.endsWith('.gguf') ||
+                    trialClasses.any { entry.name.contains(it) }
+            }) {
                 throw new GradleException('Gamma-only test code entered the deployment JAR')
             }
             def aiEntries = boot.entries().toList().findAll { it.name.startsWith('BOOT-INF/lib/ai-') && it.name.endsWith('.jar') }
@@ -125,7 +148,8 @@ tasks.register('aiArchiveCheck') {
             }
             def containsPrivateMaterial = names.any {
                 it.contains('expected.private') || it.contains('meaning-policy.json') ||
-                    it.contains('/testing/') || it.contains('/cases/') || it.endsWith('Test.class')
+                    it.contains('/testing/') || it.contains('/cases/') || it.endsWith('Test.class') ||
+                    it.endsWith('.gguf')
             }
             if (containsPrivateMaterial) {
                 throw new GradleException('Private evaluation material entered AI deployment')
