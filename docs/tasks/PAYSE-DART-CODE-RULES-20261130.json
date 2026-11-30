@@ -1,0 +1,34 @@
+{
+  "id": "PAYSE-DART-CODE-RULES-20261130",
+  "role": "integration",
+  "baseCommit": "ec471006e691dc9c88b3f0b63000cf49923e8ee8",
+  "branch": "docs/integration/dart-code-rules",
+  "allowedPaths": [
+    "docs/tasks/PAYSE-DART-CODE-RULES-20261130.json",
+    "apps/mobile/AGENTS.md",
+    "packages/payse_calculation/AGENTS.md",
+    "docs/harness/CODE_SPEC.md",
+    "docs/harness/engineering-rules.md"
+  ],
+  "acceptance": [
+    "목적: Flutter·Dart 코드 작성 규칙 전환 계획의 1단계(규칙 문서 반영)다. 저장소 밖 초안(payse-work/dart-code-rules/DART_RULES_DRAFT.md 5판)을 기준으로 한다. 초안은 2026-11-30 agentchattr #general에서 작성·Codex 3회 검토했고, 혜연이 D1~D8을 확정했으며(D8 @modified 도입), 혜연이 A의 CODE_SPEC 변경 확인을 전달했다. baseCommit은 hyeyeon-dev ec47100(#258)이다",
+    "apps/mobile/AGENTS.md(신규): 초안 1~7절과 9절 확정 내용을 모바일 필수 규칙으로 옮긴다. 문서 주석(@created·@usedBy 필수, @modified, 적용·제외 표), 명명과 로직 가독성, 긴 식과 평가 순서, 구조, 문자열·상수, 포맷, 린트(단계적 도입 예정), 자동 검사(예정)를 담는다. 0절 점검 수치·8절 전환 계획·결정 경위는 문서에 넣지 않는다. 린트·검사기는 아직 적용되지 않았다고 명시한다",
+    "packages/payse_calculation/AGENTS.md(신규): 초안 10절 안내만 둔다. 본문을 복사하지 않고 apps/mobile/AGENTS.md를 가리키며 화면 전용 제외 항목과 계산 코드에도 적용하는 평가 순서 원칙을 적는다",
+    "docs/harness/CODE_SPEC.md: 최소 변경 세 곳만 한다. Dart 문장에 상세 규칙 연결, 수정 이력 문단에 Dart @modified 예외, 자동 검사 문단에 Dart 검사기는 아직 없음 유지와 상세 규칙 연결. 서버 Java 규칙 문장은 바꾸지 않는다",
+    "docs/harness/engineering-rules.md: 코드 구조·설정·주석 행에 모바일 Dart 규칙 링크만 추가한다",
+    "검증: 일반 문서 작업이다. npm run verify -- --task <이 명세>로 공통 검사를 실행한다. Dart 코드는 바꾸지 않으므로 제품 검사는 하네스가 고른 결과를 따른다. 문서 링크 경로가 실제 파일을 가리키는지 확인한다",
+    "범위 밖: Dart 코드·주석 전환, 린트 설정(analysis_options.yaml), 하네스 검사기·references() 자동 필수 참조 추가(2단계), GATE_MATRIX·FLUTTER_TRANSITION 변경, 루트 AGENTS.md·CLAUDE.md 변경. 커밋·PR·merge는 혜연 요청 전 실행하지 않는다"
+  ],
+  "readBefore": [
+    "docs/ownership.md",
+    "docs/harness/GATE_MATRIX.md",
+    "docs/harness/CODE_SPEC.md",
+    "docs/harness/engineering-rules.md",
+    "docs/harness/FLUTTER_TRANSITION.md",
+    "docs/EXTENSION_POINTS.md",
+    "apps/api/AGENTS.md",
+    "apps/mobile/lib/features/README.md",
+    "packages/payse_calculation/docs/README.md",
+    "docs/harness/AGENT_REVIEW.md"
+  ]
+}
