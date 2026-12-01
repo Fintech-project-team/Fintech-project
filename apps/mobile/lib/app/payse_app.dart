@@ -16,12 +16,12 @@ import '../data/auth/fake_auth_repository.dart';
 import '../data/auth/http_auth_repository.dart';
 import '../data/auth/random_id.dart';
 import '../data/auth/session_cleanup.dart';
+import '../data/coachmark_record_store.dart';
 import '../data/connection/fake_financial_server.dart';
 import '../data/connection/financial_api.dart';
 import '../data/connection/http_financial_repository.dart';
 import '../data/connection/snapshot_assembly.dart';
 import '../data/financial_snapshot_repository.dart';
-import '../data/coachmark_record_store.dart';
 import '../data/first_calc_record_store.dart';
 import '../data/fixture_scenario.dart';
 import '../data/http/api_config.dart';
@@ -29,12 +29,13 @@ import '../data/http/api_transport.dart';
 import '../data/salary_notice_api.dart';
 import '../data/snapshot_source.dart';
 import '../features/auth/auth_flows.dart';
-import '../features/auth/pin_change_flow.dart';
 import '../features/auth/auth_screens.dart';
 import '../features/auth/auth_services.dart';
 import '../features/auth/auth_view_models.dart';
+import '../features/auth/pin_change_flow.dart';
 import '../features/connection/connection_presentation_policy.dart';
 import '../features/my_info/my_info_screen.dart' show AppVersionReader;
+import '../shared/design/floating_notice.dart';
 import '../shared/design/font_licenses.dart';
 import '../shared/design/payse_theme.dart';
 import 'dev/dev_demo_accounts.dart';
@@ -622,7 +623,11 @@ class _StorageFailed extends StatefulWidget {
 class _StorageFailedState extends State<_StorageFailed> {
   bool _clearing = false;
 
-  /// 2026-11-02: 확인 뒤 기기 로그인 정보를 지우고, 실패하면 안내를 보인다.
+  /// 확인 뒤 기기 로그인 정보를 지우고, 실패하면 안내를 보인다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy _StorageFailedState.build
+  /// @modified 2026-12-01 - 실패·안내 알림을 화면 아래 기본 알림 대신 떠 있는 차콜 알림으로 보임
   Future<void> _clear() async {
     final confirmed = await confirmChoice(
       context,
@@ -637,8 +642,7 @@ class _StorageFailedState extends State<_StorageFailed> {
     if (!mounted) return;
     setState(() => _clearing = false);
     if (failure != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(failure)));
+      showFloatingNotice(context, failure);
     }
   }
 

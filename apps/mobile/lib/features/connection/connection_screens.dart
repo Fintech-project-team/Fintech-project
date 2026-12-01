@@ -4,20 +4,22 @@ import 'package:payse_calculation/payse_calculation.dart' as calc;
 
 import '../../data/financial_snapshot.dart';
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/confirm_dialog.dart';
 import '../../shared/design/institution_mark.dart';
+import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../../shared/design/primary_button.dart';
 import '../../shared/design/secondary_button.dart';
 import '../../shared/design/selection_controls.dart';
 import '../../shared/design/status_notice.dart';
+import '../../shared/design/underlined_text.dart';
 import '../overview/finance_line_icon.dart';
 import '../overview/home_calculation.dart';
-import '../overview/home_screen.dart' show NoticeBand, insufficientMessage;
+import '../overview/home_screen.dart' show insufficientMessage;
 import 'connection_flow_controller.dart';
 import 'connection_illustration.dart';
 import 'connection_page.dart';
 import 'connection_review.dart';
-import '../../shared/design/underlined_text.dart';
 
 /// 2026-10-22: 기관 종류 문자열을 표시 종류로 바꾼다. 은행이 아니면 카드사로 그린다.
 InstitutionKind _kindOf(Institution i) =>
@@ -544,7 +546,11 @@ class InstitutionLoadingScreen extends StatelessWidget {
     if (await controller.saveLinks()) onSaved();
   }
 
-  /// 2026-10-22: 진행 상태에 맞는 제목·목록·안내·버튼을 반환한다. 진행 중에는 뒤로 갈 수 없다.
+  /// 진행 상태에 맞는 제목·목록·안내·버튼을 반환한다. 진행 중에는 뒤로 갈 수 없다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 불러오기가 끝나면 첫 실패 행이 보이도록 목록을 스크롤함
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -596,7 +602,11 @@ class InstitutionLoadingScreen extends StatelessWidget {
                 Expanded(
                   child: _paddedList([
                     const SizedBox(height: PayseSpace.x2),
-                    for (final i in rows) _LoadRow(controller, i),
+                    for (final i in rows)
+                      _RevealWhenFailed(
+                        reveal: !busy && i == failed.firstOrNull,
+                        child: _LoadRow(controller, i),
+                      ),
                   ]),
                 ),
               ],
@@ -722,6 +732,63 @@ class _LoadProgress extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 12-3 불러오기가 끝나 첫 실패 행이 정해지면 그 행이 보이도록 목록을 한 번 스크롤한다.
+/// 금융사가 많아 실패 행이 하단 버튼 아래에 있으면 사용자가 직접 찾아 내려가야 했다.
+///
+/// @created 2026-12-01
+/// @usedBy InstitutionLoadingScreen.build
+class _RevealWhenFailed extends StatefulWidget {
+  /// 이 행을 보여야 하는지 [reveal]과 행 [child]로 만든다.
+  ///
+  /// @created 2026-12-01
+  /// @usedBy InstitutionLoadingScreen.build
+  const _RevealWhenFailed({required this.reveal, required this.child});
+
+  final bool reveal;
+  final Widget child;
+
+  @override
+  State<_RevealWhenFailed> createState() => _RevealWhenFailedState();
+}
+
+/// [_RevealWhenFailed]의 스크롤 시점을 다룬다.
+///
+/// @created 2026-12-01
+/// @usedBy _RevealWhenFailed.createState
+class _RevealWhenFailedState extends State<_RevealWhenFailed> {
+  /// 보여야 하는 상태로 바뀐 순간에만 다음 프레임에 행을 화면 안으로 스크롤한다.
+  ///
+  /// @created 2026-12-01
+  /// @usedBy Flutter State
+  @override
+  void didUpdateWidget(_RevealWhenFailed oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reveal && !oldWidget.reveal) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+    }
+  }
+
+  /// 행이 목록에 다 보이도록 스크롤한다. 움직임 줄이기 설정이면 바로 옮긴다.
+  ///
+  /// @created 2026-12-01
+  /// @usedBy _RevealWhenFailedState.didUpdateWidget
+  void _reveal() {
+    if (!mounted) {
+      return;
+    }
+    final still = MediaQuery.disableAnimationsOf(context);
+    Scrollable.ensureVisible(
+      context,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      duration: still ? Duration.zero : const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// 2026-10-22: 12-3 기관 한 줄. 완료·불러오는 중·기다리는 중·실패(다시 시도)를 글자로도 구분한다.
@@ -940,7 +1007,7 @@ class AccountSelectScreen extends StatelessWidget {
   }
 
   /// 2026-10-27: 모아둘 돈이 있는 계좌를 해제할지 묻는다. 해제하기로 하면 true다.
-  /// 2026-10-28: 확인 창 모양은 [showConnectionConfirm]을 쓴다. 제목은 실제로 해제되는 [group] 묶음 계좌 수 [total]을,
+  /// 2026-10-28: 확인 창 모양은 [showConfirmDialog]을 쓴다. 제목은 실제로 해제되는 [group] 묶음 계좌 수 [total]을,
   /// 설명은 그중 모아둘 돈이 있는 계좌 수 [withReserve]를 말한다(혜연 검토: 한 계좌만 해제된다고 오해하지 않게).
   static Future<bool> _confirmClear(
     BuildContext context, {
@@ -950,7 +1017,7 @@ class AccountSelectScreen extends StatelessWidget {
   }) async {
     const effect = '선택을 해제한 계좌의 잔액과 연결된 남겨둘 돈은 계산에서 제외돼요.';
     final single = total == 1;
-    final result = await showConnectionConfirm(
+    final result = await showConfirmDialog(
       context,
       key: const ValueKey('clear-reserve-dialog'),
       title: single
@@ -1214,9 +1281,12 @@ class ConnectionReviewScreen extends StatelessWidget {
     return a == null ? '계좌 정보 없음' : accountLabel(snapshot, a);
   }
 
-  /// 2026-10-22: 월급·카드 결제일·모아둘 돈·예정 지출 묶음과 확인 버튼을 반환한다.
-  /// 2026-10-23: 일부 금융사만 연결했으면 제목 아래에 연결 범위 보조 설명을 더한다. 경고 띠는 쓰지 않는다.
-  /// 2026-10-27: 안내 띠는 화면 폭 전체에 그리므로 줄마다 화면 여백을 준다.
+  /// 월급·카드 결제일·모아둘 돈·예정 지출 묶음과 확인 버튼을 반환한다. 일부 금융사만 연결했으면 제목 아래에
+  /// 연결 범위 보조 설명을 더한다. 안내 띠는 화면 폭 전체에 그리므로 줄마다 화면 여백을 준다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 월급 계좌 미연결 띠 아이콘을 상태 안내(차콜)로 바꿈
   @override
   Widget build(BuildContext context) {
     final basis = snapshot.asOf.substring(0, 10);
@@ -1306,6 +1376,7 @@ class ConnectionReviewScreen extends StatelessWidget {
               padding: EdgeInsets.only(top: PayseSpace.x3),
               child: NoticeBand(
                 key: ValueKey('review-unlinked-band'),
+                tone: NoticeBandTone.status,
                 title: '월급 계좌의 은행이 연결되지 않았어요',
                 body: '월급 입금 내역을 확인할 수 없어 아직 계산할 수 없어요. 금융사 추가 연결은 아직 앱에서 할 수 없어요.',
               ),

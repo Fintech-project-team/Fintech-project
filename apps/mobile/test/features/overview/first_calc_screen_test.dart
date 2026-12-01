@@ -84,6 +84,14 @@ void main() {
       tester.widget<Text>(find.byKey(const ValueKey('first-calc-result'))).data,
       formatKrw(r.u!),
     );
+    expect(
+      tester.getRect(find.byKey(const ValueKey('first-calc-result'))).right,
+      moreOrLessEquals(
+        tester.getRect(find.text(formatKrw(-r.e!))).right,
+        epsilon: 1,
+      ),
+      reason: '합계 금액도 위 금액들과 같은 오른쪽 끝선',
+    );
     expect(find.text('홈으로 가기'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('first-calc-next')));
     await tester.pump();

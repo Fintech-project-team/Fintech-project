@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../../data/financial_snapshot.dart';
 import '../../data/statement_relations.dart';
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../connection/connection_review.dart' show accountById, lastFour;
 import '../overview/calculation_detail_screen.dart' show SnapshotNames, mdText;
-import '../overview/pull_refresh.dart' show NoticeBand;
 import '../overview/transaction_rules.dart' show cardById, longDate, recordDate;
 
 /// 2026-11-02: 청구 상세 안내. [band]면 안내 띠(제목·설명), 아니면 청구 항목 위 한 줄 문구([body])다.

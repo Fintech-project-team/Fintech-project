@@ -7,6 +7,7 @@ import '../../data/connection/financial_api.dart';
 import '../../data/connection/user_snapshot_repository.dart';
 import '../../data/financial_snapshot.dart';
 import '../../data/financial_snapshot_repository.dart';
+import '../../shared/design/floating_notice.dart';
 import '../overview/home_calculation.dart';
 import 'analysis_wait_screen.dart';
 import 'connection_flow_controller.dart';
@@ -227,8 +228,12 @@ class _ReviewHostState extends State<_ReviewHost> {
   late HomeCalculation _calculation = computeHomeCalculation(_snapshot);
   ReviewReload _reload = ReviewReload.idle;
 
-  /// 2026-10-27: 스냅샷을 다시 조회한다. 진행 중이면 다시 요청하지 않는다. 계좌 묶음이 없거나 형식이 맞지 않는
+  /// 스냅샷을 다시 조회한다. 진행 중이면 다시 요청하지 않는다. 계좌 묶음이 없거나 형식이 맞지 않는
   /// 응답은 실패로 보고 이전 스냅샷을 유지한다. 세션 무효면 신규 로그인으로 넘긴다.
+  ///
+  /// @created 2026-10-27
+  /// @usedBy _ReviewHostState.build(onReload)
+  /// @modified 2026-12-01 - 실패·안내 알림을 화면 아래 기본 알림 대신 떠 있는 차콜 알림으로 보임
   Future<void> _reloadSnapshot() async {
     if (_reload == ReviewReload.loading) return;
     setState(() => _reload = ReviewReload.loading);
@@ -254,9 +259,7 @@ class _ReviewHostState extends State<_ReviewHost> {
         widget.onSessionInvalid();
       case _:
         setState(() => _reload = ReviewReload.failed);
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(content: Text('정보를 다시 불러오지 못했어요. 이전에 불러온 정보를 보여드려요.')),
-        );
+        showFloatingNotice(context, '정보를 다시 불러오지 못했어요. 이전에 불러온 정보를 보여드려요.');
     }
   }
 
