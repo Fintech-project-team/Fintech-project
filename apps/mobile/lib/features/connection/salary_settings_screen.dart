@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/financial_snapshot.dart';
+import '../../shared/design/confirm_dialog.dart';
+import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_text_field.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../../shared/design/primary_button.dart';
 import '../../shared/design/selection_controls.dart';
-import '../overview/home_screen.dart' show NoticeBand;
+import '../../shared/design/status_notice.dart';
 import 'connection_flow_controller.dart';
 import 'connection_page.dart';
 import 'connection_review.dart';
@@ -108,7 +110,7 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
   Future<void> _leave() async {
     if (_c.busy) return;
     if (_c.dirty) {
-      final stay = await showConnectionConfirm(
+      final stay = await showConfirmDialog(
         context,
         key: const ValueKey('salary-leave-dialog'),
         title: '저장하지 않은 변경이 있어요',
@@ -179,7 +181,11 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
     return a == null ? '계좌 정보 없음' : accountLabel(_c.snapshot, a);
   }
 
-  /// 2026-10-28: 저장·불러오기 실패 안내 띠를 반환한다. 실패가 없으면 null이다.
+  /// 저장·불러오기 실패 안내 띠를 반환한다. 실패가 없으면 null이다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy _SalarySettingsScreenState.build
+  /// @modified 2026-12-01 - 저장 실패·저장 불가를 design.md 저장 실패 띠(StatusNotice)로 바꿈
   Widget? _band() {
     if (_c.reload == ReloadStatus.failed) {
       return NoticeBand(
@@ -192,11 +198,13 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
       );
     }
     return switch (_c.save) {
-      SaveFailed(failure: ConnectionSaveFailure.retryable) => const NoticeBand(
-        key: ValueKey('salary-band-retryable'),
-        title: '월급 설정을 저장하지 못했어요',
-        body: '입력한 내용은 그대로 남아 있어요. 잠시 후 다시 저장해 주세요.',
-      ),
+      SaveFailed(failure: ConnectionSaveFailure.retryable) =>
+        const StatusNotice(
+          key: ValueKey('salary-band-retryable'),
+          kind: StatusNoticeKind.saveFailed,
+          title: '월급 설정을 저장하지 못했어요',
+          message: '입력한 내용은 그대로 남아 있어요. 잠시 후 다시 저장해 주세요.',
+        ),
       SaveFailed(failure: ConnectionSaveFailure.outdated) => NoticeBand(
         key: const ValueKey('salary-band-outdated'),
         title: '저장 전에 정보가 바뀌었어요',
@@ -207,19 +215,26 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
         actionKey: const ValueKey('salary-reload'),
         onAction: _c.reload == ReloadStatus.loading ? null : _reload,
       ),
-      SaveFailed(failure: ConnectionSaveFailure.rejected) => const NoticeBand(
+      SaveFailed(failure: ConnectionSaveFailure.rejected) => const StatusNotice(
         key: ValueKey('salary-band-rejected'),
+        kind: StatusNoticeKind.saveFailed,
         title: '월급 설정을 저장할 수 없어요',
-        body: '입력한 내용을 다시 확인해 주세요.',
+        message: '입력한 내용을 다시 확인해 주세요.',
       ),
       _ => null,
     };
   }
 
-  /// 2026-10-28: 제목 → 안내 띠 → '월급 설정' 묶음(월급일·예상 금액·계좌) → 저장 버튼 → 하단 '확인 화면으로 돌아가기'.
+  /// 제목 → 안내 띠 → '월급 설정' 묶음(월급일·예상 금액·계좌) → 저장 버튼 → 하단 '확인 화면으로 돌아가기'.
+  /// 키보드가 열려 있으면 하단 막대를 숨겨 입력칸·저장 버튼을 가리지 않는다(뒤로 가기·위 '‹'는 그대로).
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter State
+  /// @modified 2026-12-01 - 키보드가 열린 동안 하단 막대를 숨기고 금액 칸을 계획 편집과 같은 오른쪽 '0 원'으로 맞춤
   @override
   Widget build(BuildContext context) {
     final busy = _c.busy;
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     final band = _band();
     const field = EdgeInsets.fromLTRB(
       PayseSpace.screenHorizontal,
@@ -272,7 +287,8 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
                   label: '예상 월급 금액',
                   controller: _amount,
                   enabled: !busy,
-                  hintText: '금액 입력',
+                  hintText: '0',
+                  textAlign: TextAlign.end,
                   keyboardType: TextInputType.number,
                   inputFormatters: const [GroupedDigitsFormatter()],
                   textInputAction: TextInputAction.done,
@@ -319,12 +335,14 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
             ],
           ),
         ),
-        bottom: PrimaryButton(
-          key: const ValueKey('salary-done'),
-          label: '확인 화면으로 돌아가기',
-          back: true,
-          onPressed: busy ? null : _leave,
-        ),
+        bottom: typing
+            ? null
+            : PrimaryButton(
+                key: const ValueKey('salary-done'),
+                label: '확인 화면으로 돌아가기',
+                back: true,
+                onPressed: busy ? null : _leave,
+              ),
       ),
     );
   }

@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../../data/connection/financial_api.dart';
 import '../../data/financial_snapshot.dart';
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/confirm_dialog.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../connection/connection_flow_controller.dart';
-import '../connection/connection_page.dart';
 import '../connection/connection_presentation_policy.dart';
 import '../connection/connection_review.dart';
 import '../connection/connection_screens.dart';
@@ -136,8 +136,12 @@ class AccountsScreen extends StatelessWidget {
     );
   }
 
-  /// 2026-10-29: 잔액 요약·버튼·금융사별 계좌 목록을 반환한다. 계산 포함 계좌가 있는 금융사를 먼저, 묶음 안에서는
+  /// 잔액 요약·버튼·금융사별 계좌 목록을 반환한다. 계산 포함 계좌가 있는 금융사를 먼저, 묶음 안에서는
   /// 포함 계좌를 먼저 두고 나머지는 데이터 순서를 따른다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 목적 안내를 새로고침 실패 띠 위에 둠
   @override
   Widget build(BuildContext context) {
     final accounts = snapshot.accounts ?? const <Account>[];
@@ -166,8 +170,8 @@ class AccountsScreen extends StatelessWidget {
       child: PullRefreshScrollView(
         scrollKey: const ValueKey('accounts-list'),
         onRefresh: onRefresh,
-        slivers: [
-          const SliverToBoxAdapter(
+        leading: const [
+          SliverToBoxAdapter(
             child: TabPurpose(
               key: ValueKey('accounts-purpose'),
               icon: Icons.account_balance_outlined,
@@ -175,6 +179,8 @@ class AccountsScreen extends StatelessWidget {
               description: '계산에 쓸 계좌를 바꾸고 연결 정보를 확인해요.',
             ),
           ),
+        ],
+        slivers: [
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
               PayseSpace.screenHorizontal,
@@ -751,7 +757,7 @@ class _AccountSelectionPageState extends State<AccountSelectionPage> {
   Future<void> _leave() async {
     if (_c.selectionSave is SaveInProgress) return;
     if (_c.selectionChanged) {
-      final stay = await showConnectionConfirm(
+      final stay = await showConfirmDialog(
         context,
         key: const ValueKey('selection-leave-dialog'),
         title: '저장하지 않은 변경이 있어요',

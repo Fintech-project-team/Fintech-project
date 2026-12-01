@@ -6,8 +6,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/connection/transaction_history.dart';
+import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_tokens.dart';
-import '../../shared/design/underlined_text.dart';
 
 /// 2026-10-30: 아래로 당겨 새로고침 한 번의 결과(29-2 명세 '새로고침 반영 기준').
 sealed class PullRefreshResult {
@@ -38,135 +38,27 @@ final class PullRefreshSkipped extends PullRefreshResult {
 /// 2026-10-30: 공통 금융 정보를 다시 받는 함수. 진행 중에 다시 부르면 같은 요청의 결과를 기다린다.
 typedef PullRefresh = Future<PullRefreshResult> Function();
 
-/// 2026-10-30: 홈 새로고침 실패 띠와 같은 면의 안내 띠. 높이는 내용에 맞추고 위아래 16dp, 제목-설명 4dp, 설명-'다시 시도'
-/// 8dp다. [onRetry]가 있을 때만 '다시 시도'를 두며, 터치 영역(48dp)은 글자 위아래로 겹쳐 놓아 아래 여백을 더하지 않는다.
-class NoticeBand extends StatelessWidget {
-  /// 2026-10-30: 제목 [title], 설명 [body], 다시 시도 [onRetry], 다시 시도 키 [retryKey]로 만든다.
-  const NoticeBand({
-    required this.title,
-    required this.body,
-    this.onRetry,
-    this.retryKey = const ValueKey('tx-retry'),
-    super.key,
-  });
-
-  final String title;
-  final String body;
-  final VoidCallback? onRetry;
-  final Key retryKey;
-
-  static const double _vertical = PayseSpace.x4;
-  static const TextStyle _retryStyle = TextStyle(
-    fontSize: 14,
-    height: 20 / 14,
-    fontWeight: FontWeight.w700,
-  );
-
-  /// 2026-10-30: 띠를 반환한다.
-  @override
-  Widget build(BuildContext context) {
-    final retry = onRetry;
-    final lineHeight = MediaQuery.textScalerOf(context).scale(14) * 20 / 14;
-    final touch = lineHeight > PayseSize.touchMin
-        ? lineHeight
-        : PayseSize.touchMin;
-    final overflow = (touch - lineHeight) / 2;
-    final content = Padding(
-      padding: const EdgeInsets.only(bottom: _vertical),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 14,
-              height: 20 / 14,
-              fontWeight: FontWeight.w600,
-              color: PayseColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            body,
-            style: const TextStyle(
-              fontSize: 13,
-              height: 19 / 13,
-              color: PayseColors.textSecondary,
-            ),
-          ),
-          if (retry != null) ...[
-            const SizedBox(height: PayseSpace.x2),
-            SizedBox(height: lineHeight),
-          ],
-        ],
-      ),
-    );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        PayseSpace.screenHorizontal,
-        _vertical,
-        PayseSpace.screenHorizontal,
-        0,
-      ),
-      decoration: const BoxDecoration(
-        color: PayseColors.insufficientNoticeSurface,
-        border: Border(bottom: BorderSide(color: PayseColors.border)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
-            child: Icon(
-              Icons.error_outline,
-              size: 18,
-              color: PayseColors.error,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: retry == null
-                ? content
-                : Stack(
-                    children: [
-                      content,
-                      Positioned(
-                        left: 0,
-                        bottom: _vertical - overflow,
-                        height: touch,
-                        child: TextButton(
-                          key: retryKey,
-                          onPressed: retry,
-                          style: TextButton.styleFrom(
-                            minimumSize: Size(44, touch),
-                            padding: EdgeInsets.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            foregroundColor: PayseColors.textPrimary,
-                            textStyle: _retryStyle,
-                          ),
-                          child: const UnderlinedText('다시 시도'),
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 2026-10-30: 아래로 당겨 새로고침하는 목록(시안 R-1~R-6, 실기기 확인 반영). [onRefresh]가 있으면 목록 위로 당길 수 있다.
+/// 아래로 당겨 새로고침하는 목록(시안 R-1~R-6, 실기기 확인 반영). [onRefresh]가 있으면 목록 위로 당길 수 있다.
 /// 당기는 동안은 문구 없이 원형 표시가 당긴 만큼 차오르고, 기준 거리([triggerDistance])에 닿으면 진하게 바뀐다. 손을 뗄 때만
 /// 요청하고, 놓기 전에 기준 아래로 되돌리면 취소다. 요청 중에는 같은 자리에서 회전하며 [slowAfter]가 지나도 끝나지 않을 때만
 /// '새로고침 중…'을 페이드인한다. 성공하면 즉시 반영하고 같은 자리에서 체크와 '최신 정보를 확인했어요.'로 바꿔 [doneHold] 뒤
-/// 접는다. 실패하면 접고 [slivers] 위에 '새로고침하지 못했어요' 띠와 다시 시도를 둔다. 표시 자리는 목록 위쪽 바깥에 생겨
+/// 접는다. 실패하면 접고 [leading] 아래·[slivers] 위에 홈과 같은 새로고침 실패 띠를 둔다. 표시 자리는 목록 위쪽 바깥에 생겨
 /// 목록을 밀지 않으며, 아이콘 자리와 한 줄 문구 자리를 늘 확보해 문구 유무로 위치가 바뀌지 않는다. 최소 대기는 두지 않는다.
 /// 시각 문구와 별도로 스크린리더에 시작·완료·실패를 알린다.
+///
+/// @created 2026-10-30
+/// @usedBy TransactionsScreen, PeriodFlowScreen, AccountsScreen 외 1곳
+/// @modified 2026-12-01 - 실패 띠를 목적 안내([leading]) 아래에 두고 홈 실패 띠와 같은 모양·문구로 맞춤
 class PullRefreshScrollView extends StatefulWidget {
-  /// 2026-10-30: 목록 [slivers], 새로고침 [onRefresh], 성공 뒤 처리 [onDone], 스크롤 [controller], 목록 키 [scrollKey]로 만든다.
+  /// 목록 [slivers], 위에 고정할 목적 안내 [leading], 새로고침 [onRefresh], 성공 뒤 처리 [onDone],
+  /// 스크롤 [controller], 목록 키 [scrollKey]로 만든다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy TransactionsScreen.build, PeriodFlowScreen.build, AccountsScreen.build 외 2곳
+  /// @modified 2026-12-01 - 실패 띠보다 위에 둘 [leading] 추가
   const PullRefreshScrollView({
     required this.slivers,
+    this.leading = const [],
     this.onRefresh,
     this.onDone,
     this.controller,
@@ -175,6 +67,9 @@ class PullRefreshScrollView extends StatefulWidget {
   });
 
   final List<Widget> slivers;
+
+  /// 실패 띠보다 위에 그릴 목적 안내 sliver. 없으면 실패 띠가 목록 맨 위다.
+  final List<Widget> leading;
   final PullRefresh? onRefresh;
   final ValueChanged<TransactionHistoryReady>? onDone;
   final ScrollController? controller;
@@ -362,7 +257,11 @@ class _PullRefreshScrollViewState extends State<PullRefreshScrollView> {
     }
   }
 
-  /// 2026-10-30: 목록을 반환한다.
+  /// 표시 자리 → 목적 안내 → 실패 띠 → 목록 순서의 목록을 반환한다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy Flutter State
+  /// @modified 2026-12-01 - 실패 띠를 목적 안내 아래로 옮김
   @override
   Widget build(BuildContext context) {
     final refreshable = widget.onRefresh != null;
@@ -390,14 +289,16 @@ class _PullRefreshScrollViewState extends State<PullRefreshScrollView> {
                   ),
           ),
         if (refreshable) const SliverToBoxAdapter(key: _center),
+        ...widget.leading,
         if (_failed)
           SliverToBoxAdapter(
             child: NoticeBand(
               key: const ValueKey('refresh-failed'),
-              title: '새로고침하지 못했어요',
-              body: '이전 정보를 보여드려요.',
-              retryKey: const ValueKey('refresh-retry'),
-              onRetry: () => _start(reveal: true),
+              title: '새 정보를 불러오지 못했어요',
+              body: '이전에 불러온 정보를 보여드려요',
+              actionLabel: '다시 시도',
+              actionKey: const ValueKey('refresh-retry'),
+              onAction: () => _start(reveal: true),
             ),
           ),
         ...widget.slivers,

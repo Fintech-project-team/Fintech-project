@@ -350,8 +350,15 @@ void main() {
     final list = find.byKey(const ValueKey('transactions-list'));
     await _pull(tester, list);
     await tester.pumpAndSettle();
-    expect(find.text('새로고침하지 못했어요'), findsOneWidget);
-    expect(find.text('이전 정보를 보여드려요.'), findsOneWidget);
+    expect(find.text('새 정보를 불러오지 못했어요'), findsOneWidget);
+    expect(find.text('이전에 불러온 정보를 보여드려요'), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('refresh-failed'))).top,
+      greaterThanOrEqualTo(
+        tester.getRect(find.byKey(const ValueKey('tx-purpose'))).bottom,
+      ),
+      reason: '실패 띠는 목적 안내 아래',
+    );
     expect(find.text('최신 정보를 확인했어요.'), findsNothing);
     expect(
       find.byKey(const ValueKey('refresh-indicator')),
@@ -381,7 +388,7 @@ void main() {
     repo.hold!.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('새로고침하지 못했어요'), findsNothing);
+    expect(find.text('새 정보를 불러오지 못했어요'), findsNothing);
     expect(find.text('최신 정보를 확인했어요.'), findsOneWidget);
     expect(
       find.textContaining('10월 20일 09:00 기준'),
@@ -407,7 +414,7 @@ void main() {
     await _openTab(tester, repo);
     await _pull(tester, find.byKey(const ValueKey('transactions-list')));
     await tester.pumpAndSettle();
-    expect(find.text('새로고침하지 못했어요'), findsOneWidget);
+    expect(find.text('새 정보를 불러오지 못했어요'), findsOneWidget);
     expect(find.textContaining('10월 19일 12:00 기준'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('inner-tab-accounts')));
     await tester.pumpAndSettle();
@@ -475,7 +482,7 @@ void main() {
     await _pull(tester, find.byKey(const ValueKey('accounts-list')));
     await tester.pumpAndSettle();
     expect(repo.pageCalls, hasLength(1));
-    expect(find.text('새로고침하지 못했어요'), findsOneWidget);
+    expect(find.text('새 정보를 불러오지 못했어요'), findsOneWidget);
     expect(
       find.text('계좌 4개 · 10월 19일 12:00 기준'),
       findsOneWidget,
