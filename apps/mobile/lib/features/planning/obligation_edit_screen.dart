@@ -248,9 +248,14 @@ class _ObligationEditScreenState extends State<ObligationEditScreen> {
     };
   }
 
-  /// 2026-11-03: 입력칸·안내를 반환한다.
+  /// 입력칸·안내를 반환한다. 화면 높이가 낮으면 미리보기를 본문 끝에 둔다.
+  ///
+  /// @created 2026-11-03
+  /// @usedBy Flutter State
+  /// @modified 2026-12-01 - 낮은 화면(키보드·큰 글자)에서 미리보기를 본문 끝으로 옮김
   @override
   Widget build(BuildContext context) {
+    final compact = EditBottom.compactOf(context);
     final facts = _c.facts;
     final draft = _c.draft;
     final problems = _c.problems;
@@ -413,11 +418,23 @@ class _ObligationEditScreenState extends State<ObligationEditScreen> {
                       ),
                     ),
                     if (shortfall != null) _ShortfallNote(shortfall),
+                    if (compact)
+                      Padding(
+                        padding: gap,
+                        child: EditPreview(
+                          key: const ValueKey('edit-preview-inline'),
+                          verb: _verb,
+                          preview: _c.preview,
+                          unchanged: _c.unchanged,
+                          laterNote: _laterNote(),
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
             EditBottom(
+              compact: compact,
               verb: _verb,
               cancelLabel: facts != null && !facts.withdrawn && !_c.locked
                   ? '예정 지출 취소하기'
@@ -474,12 +491,20 @@ String _delta(int krw) => krw == 0
     ? '현재 금액 변화 없음'
     : '${krw > 0 ? '+' : '−'}${formatKrwDigits(krw.abs())}원';
 
-/// 2026-11-03: 하단 고정 영역(위 선 → 미리보기 → 버튼). 예정 지출·남겨둘 돈 편집이 함께 쓴다.
-/// 2026-11-03: 취소는 밑줄 글자 대신 저장 버튼 왼쪽 같은 크기의 테두리 버튼 [cancelLabel]이다(혜연 결정). 한 줄에 들어가지 않으면
-/// 저장 버튼을 위로 쌓는다.
+/// 하단 고정 영역(위 선 → 미리보기 → 버튼). 예정 지출·남겨둘 돈 편집이 함께 쓴다. 취소는 저장 버튼 왼쪽 같은 크기의
+/// 테두리 버튼 [cancelLabel]이며 한 줄에 들어가지 않으면 저장 버튼을 위로 쌓는다. 화면 높이가 낮으면(키보드·큰 글자)
+/// 미리보기를 빼고 버튼만 두며, 미리보기는 편집 화면이 본문 끝에 [EditPreview]로 그린다.
+///
+/// @created 2026-11-03
+/// @usedBy _ObligationEditScreenState.build, _ReserveEditScreenState.build
+/// @modified 2026-12-01 - 낮은 화면에서 미리보기를 본문으로 옮겨 입력칸이 가려지지 않게 함
 class EditBottom extends StatelessWidget {
-  /// 2026-11-03: 동작 이름 [verb], 미리보기 [preview](null이면 다시 계산 안내), 바꾼 내용 없음 [unchanged], 다음 월급일 뒤
-  /// 설명 [laterNote], 버튼 [label]·[onPressed], 취소 버튼 [cancelLabel](null이면 없음)·[onCancel]로 만든다.
+  /// 동작 이름 [verb], 미리보기 [preview](null이면 다시 계산 안내), 바꾼 내용 없음 [unchanged], 다음 월급일 뒤
+  /// 설명 [laterNote], 버튼 [label]·[onPressed], 취소 버튼 [cancelLabel](null이면 없음)·[onCancel], 낮은 화면 [compact]로 만든다.
+  ///
+  /// @created 2026-11-03
+  /// @usedBy _ObligationEditScreenState.build, _ReserveEditScreenState.build
+  /// @modified 2026-12-01 - 낮은 화면 [compact] 추가
   const EditBottom({
     super.key,
     required this.verb,
@@ -490,6 +515,7 @@ class EditBottom extends StatelessWidget {
     required this.onPressed,
     this.cancelLabel,
     this.onCancel,
+    this.compact = false,
   });
 
   final String verb;
@@ -501,16 +527,30 @@ class EditBottom extends StatelessWidget {
   final String? cancelLabel;
   final VoidCallback? onCancel;
 
-  /// 2026-11-03: 영역을 반환한다.
+  /// 낮은 화면이라 미리보기를 빼고 버튼만 둘지. 편집 화면이 [compactOf]로 정해 넘긴다
+  /// (이 영역은 키보드 높이를 뺀 Scaffold 본문 안에 있어 직접 재면 키보드를 알 수 없다).
+  final bool compact;
+
+  /// 이 높이(dp)보다 화면에서 키보드를 뺀 높이가 낮으면 미리보기를 본문으로 옮긴다.
+  static const double compactBelow = 560;
+
+  /// [context] 화면에서 키보드를 뺀 높이가 [compactBelow]보다 낮은지 반환한다. Scaffold 바깥 문맥에서 불러야 키보드 높이가 보인다.
+  ///
+  /// @created 2026-12-01
+  /// @usedBy _ObligationEditScreenState.build, _ReserveEditScreenState.build
+  static bool compactOf(BuildContext context) {
+    final height = MediaQuery.sizeOf(context).height;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return height - keyboard < compactBelow;
+  }
+
+  /// 영역을 반환한다. 낮은 화면이면 버튼만 둔다.
+  ///
+  /// @created 2026-11-03
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 미리보기를 [EditPreview]로 나누고 낮은 화면에서는 빼도록 함
   @override
   Widget build(BuildContext context) {
-    final p = preview;
-    final note = switch (p) {
-      _ when unchanged => '바꾼 내용이 없어요.',
-      PreviewUnavailable(:final reason?) => reason,
-      PreviewReady() => laterNote,
-      _ => null,
-    };
     return Container(
       decoration: const BoxDecoration(
         color: PayseColors.background,
@@ -529,45 +569,97 @@ class EditBottom extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (p == null)
-              const Text(
-                '최신 정보를 불러오면 쓸 수 있는 돈을 다시 계산해 보여드려요.',
-                key: ValueKey('edit-preview-pending'),
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: PayseColors.textPrimary,
-                ),
-              )
-            else ...[
-              PreviewLine(
-                label: '지금 쓸 수 있는 돈',
-                amount: switch (p) {
-                  PreviewReady(:final nowKrw) => nowKrw,
-                  PreviewUnavailable(:final nowKrw) => nowKrw,
-                },
+            if (!compact) ...[
+              EditPreview(
+                verb: verb,
+                preview: preview,
+                unchanged: unchanged,
+                laterNote: laterNote,
               ),
-              const SizedBox(height: 2),
-              PreviewLine(
-                key: const ValueKey('edit-preview-after'),
-                label: '$verb하면',
-                strong: true,
-                amount: p is PreviewReady && !unchanged ? p.afterKrw : null,
-                same: unchanged && p is PreviewReady ? p.nowKrw : null,
-                delta: p is PreviewReady && !unchanged
-                    ? _delta(p.deltaKrw)
-                    : null,
-              ),
+              const SizedBox(height: PayseSpace.x3),
             ],
-            if (note != null) ...[
-              const SizedBox(height: PayseSpace.x1),
-              Text(note, style: PayseTypography.caption),
-            ],
-            const SizedBox(height: PayseSpace.x3),
             _buttons(context),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 편집 미리보기(지금 쓸 수 있는 돈 → '…하면' 금액·변화량, 안내 한 줄). 평소에는 [EditBottom] 안에,
+/// 낮은 화면에서는 편집 화면 본문 끝에 둔다.
+///
+/// @created 2026-12-01
+/// @usedBy EditBottom.build, _ObligationEditScreenState.build, _ReserveEditScreenState.build
+class EditPreview extends StatelessWidget {
+  /// 동작 이름 [verb], 미리보기 [preview](null이면 다시 계산 안내), 바꾼 내용 없음 [unchanged],
+  /// 다음 월급일 뒤 설명 [laterNote]로 만든다.
+  ///
+  /// @created 2026-12-01
+  /// @usedBy EditBottom.build, _ObligationEditScreenState.build, _ReserveEditScreenState.build
+  const EditPreview({
+    super.key,
+    required this.verb,
+    required this.preview,
+    required this.unchanged,
+    required this.laterNote,
+  });
+
+  final String verb;
+  final PlanPreview? preview;
+  final bool unchanged;
+  final String? laterNote;
+
+  /// 미리보기 줄과 안내를 반환한다.
+  ///
+  /// @created 2026-12-01
+  /// @usedBy Flutter 위젯 트리
+  @override
+  Widget build(BuildContext context) {
+    final p = preview;
+    final note = switch (p) {
+      _ when unchanged => '바꾼 내용이 없어요.',
+      PreviewUnavailable(:final reason?) => reason,
+      PreviewReady() => laterNote,
+      _ => null,
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (p == null)
+          const Text(
+            '최신 정보를 불러오면 쓸 수 있는 돈을 다시 계산해 보여드려요.',
+            key: ValueKey('edit-preview-pending'),
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.5,
+              color: PayseColors.textPrimary,
+            ),
+          )
+        else ...[
+          PreviewLine(
+            label: '지금 쓸 수 있는 돈',
+            amount: switch (p) {
+              PreviewReady(:final nowKrw) => nowKrw,
+              PreviewUnavailable(:final nowKrw) => nowKrw,
+            },
+          ),
+          const SizedBox(height: 2),
+          PreviewLine(
+            key: const ValueKey('edit-preview-after'),
+            label: '$verb하면',
+            strong: true,
+            amount: p is PreviewReady && !unchanged ? p.afterKrw : null,
+            same: unchanged && p is PreviewReady ? p.nowKrw : null,
+            delta: p is PreviewReady && !unchanged ? _delta(p.deltaKrw) : null,
+          ),
+        ],
+        if (note != null) ...[
+          const SizedBox(height: PayseSpace.x1),
+          Text(note, style: PayseTypography.caption),
+        ],
+      ],
     );
   }
 }
