@@ -118,6 +118,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
   /// @created 2026-10-29
   /// @usedBy _AccountRenameSheetState.build
   /// @modified 2026-12-01 - 저장 실패·저장 불가를 design.md 저장 실패 띠(StatusNotice)로 바꿈
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Widget? _band() {
     if (_c.reload == ReloadStatus.failed) {
       return NoticeBand(
@@ -141,9 +142,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
         key: const ValueKey('rename-band-outdated'),
         title: '저장 전에 정보가 바뀌었어요',
         body: '최신 정보를 불러온 뒤 다시 저장해 주세요. 입력한 내용은 그대로 남아 있어요.',
-        actionLabel: _c.reload == ReloadStatus.loading
-            ? '불러오는 중'
-            : '최신 정보 불러오기',
+        actionLabel: _c.reload == ReloadStatus.loading ? '불러오는 중' : '다시 불러오기',
         actionKey: const ValueKey('rename-reload'),
         onAction: _c.reload == ReloadStatus.loading ? null : _reload,
       ),
@@ -162,6 +161,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
   /// @created 2026-10-29
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -267,7 +267,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                       controller: _input,
                       hintText: account?.productName,
                       errorText: _c.specialsOnly
-                          ? '한글, 영문, 숫자, 이모지를 1자 이상 넣어주세요.'
+                          ? '한글, 영문, 숫자, 이모지를 1자 이상 넣어 주세요.'
                           : null,
                       enabled: !busy,
                       autofocus: true,

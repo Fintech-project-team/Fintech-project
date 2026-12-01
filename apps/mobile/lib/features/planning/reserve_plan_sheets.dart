@@ -158,6 +158,7 @@ class _PlanSheet extends StatelessWidget {
 /// @created 2026-11-04
 /// @usedBy _PlanPickSheetState.build, _PlanRowSheetState.build
 /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+/// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
 Widget _applyButton(VoidCallback? onPressed) => SizedBox(
   height: 52,
   child: FilledButton(
@@ -172,7 +173,7 @@ Widget _applyButton(VoidCallback? onPressed) => SizedBox(
       ),
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
     ),
-    child: const KoText('적용하기'),
+    child: const KoText('적용'),
   ),
 );
 

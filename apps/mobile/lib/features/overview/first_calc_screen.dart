@@ -12,6 +12,7 @@ import 'composition_bar.dart';
 import 'cycle_moon.dart';
 import 'finance_line_icon.dart';
 import 'home_calculation.dart';
+import 'home_screen.dart' show asOfLabel;
 import 'slide_switch.dart';
 
 /// 2026-10-27: 01-3 첫 계산 설명(1/4 계좌 잔액 → 2/4 모아둘 돈 → 3/4 예정 지출 → 4/4 결과).
@@ -528,6 +529,7 @@ class _Heading extends StatelessWidget {
   /// @created 2026-10-27
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     final basis = asOf;
@@ -566,10 +568,7 @@ class _Heading extends StatelessWidget {
           ),
           if (basis != null) ...[
             const SizedBox(height: 6),
-            KoText(
-              '${financialAsOfLabel(basis)} 금융정보 기준',
-              style: DetailTypography.secondary,
-            ),
+            KoText(asOfLabel(basis), style: DetailTypography.secondary),
           ],
         ],
       ),

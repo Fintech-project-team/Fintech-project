@@ -109,7 +109,7 @@ void main() {
       findsOneWidget,
     );
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('생각보다 오래 걸리고 있어요.\n조금만 더 기다려주세요.'), findsOneWidget);
+    expect(find.text('생각보다 오래 걸리고 있어요.\n조금만 더 기다려 주세요.'), findsOneWidget);
     expect(find.text('거래를\n살펴보고 있어요'), findsOneWidget);
   });
 
@@ -137,7 +137,7 @@ void main() {
     expect(find.text('이제 쓸 수 있는 돈을 확인해 보세요.'), findsOneWidget);
     expect(find.text('거래 1,284건을 확인했어요'), findsOneWidget);
     expect(find.text('반복 후보 7개를 찾았어요'), findsOneWidget);
-    expect(find.text('첫 계산이 준비되었어요'), findsOneWidget);
+    expect(find.text('첫 계산이 준비됐어요'), findsOneWidget);
     expect(find.byKey(const ValueKey('analysis-retry')), findsNothing);
     expect(find.text('거래 내역을 정리하고 있어요'), findsNothing);
     expect(_art(tester), AnalysisArt.done);
@@ -222,7 +222,7 @@ void main() {
     final row = tester.widget<Opacity>(
       find
           .ancestor(
-            of: find.text('첫 계산이 준비되었어요'),
+            of: find.text('첫 계산이 준비됐어요'),
             matching: find.byType(Opacity),
           )
           .first,

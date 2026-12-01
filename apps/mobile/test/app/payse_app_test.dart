@@ -59,7 +59,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('pin-setup-pad')), findsOneWidget);
-    expect(find.text('앱 비밀번호 6자리를\n만들어주세요'), findsOneWidget);
+    expect(find.text('앱 비밀번호 6자리를\n만들어 주세요'), findsOneWidget);
   });
 
   testWidgets(

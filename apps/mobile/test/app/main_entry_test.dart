@@ -12,7 +12,7 @@ import '../data/calculation_input_adapter_test.dart' show salaryOf;
 import '../features/connection/connection_test_support.dart';
 
 const _selectHeading = '어느 금융사의 정보를\n불러올까요?';
-const _accountsHeading = '쓸 수 있는 돈을 계산할\n계좌를 골라주세요';
+const _accountsHeading = '쓸 수 있는 돈을 계산할\n계좌를 골라 주세요';
 const _offline = ValueKey('load-error-offline');
 const _unavailable = ValueKey('load-error-unavailable');
 
@@ -145,7 +145,7 @@ void main() {
     expect(tester.takeException(), isA<StateError>());
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.byKey(_unavailable), findsOneWidget);
-    expect(find.text('지금은 금융사 정보를\n받을 수 없어요'), findsOneWidget);
+    expect(find.text('지금은 금융 정보를\n받을 수 없어요'), findsOneWidget);
   });
 
   group('three entry conditions', () {
@@ -212,10 +212,7 @@ void main() {
       await pumpEntry(tester, _loads([const FinancialUnavailable()]));
 
       expect(find.byKey(_unavailable), findsOneWidget);
-      expect(
-        find.text('고른 금융사나 저장된 정보는 바뀌지 않았어요. 계속 안 되면 앱을 닫았다가 다시 열어주세요.'),
-        findsOneWidget,
-      );
+      expect(find.text('계속 안 되면 앱을 닫았다가 다시 열어 주세요.'), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text(_accountsHeading), findsNothing);
       expect(find.text(_selectHeading), findsNothing);
@@ -460,7 +457,7 @@ void main() {
         ..loadResults.addAll([FinancialOk(_homeJson())]);
       await pumpEntry(tester, repo);
       expect(find.text('월급 입금 확인 필요'), findsOneWidget);
-      final reason = find.textContaining('예정된 월급의 입금 여부를 확인할 정보가 없어요');
+      final reason = find.textContaining('예정된 월급의 입금 여부를 확인하지 못했어요');
       expect(reason, findsOneWidget);
 
       final hold = _holdNext(repo);

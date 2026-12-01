@@ -26,12 +26,13 @@ class _LogoutActionState extends State<LogoutAction> {
   /// @created 2026-11-02
   /// @usedBy _LogoutActionState.build
   /// @modified 2026-12-01 - 실패·안내 알림을 화면 아래 기본 알림 대신 떠 있는 차콜 알림으로 보임
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Future<void> _logout() async {
     final confirmed = await confirmChoice(
       context,
-      message: '로그아웃 하시겠습니까?',
-      cancelLabel: '아니오',
-      confirmLabel: '네',
+      message: '로그아웃할까요?',
+      cancelLabel: '취소',
+      confirmLabel: '로그아웃',
       confirmKey: const ValueKey('logout-confirm'),
     );
     if (!confirmed || !mounted) return;
