@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'ko_text.dart';
 import 'payse_tokens.dart';
 
 /// 2026-10-21: PIN 입력 화면 본문(design.md §5 PinPad). 제목 → 6자리 점 → 점 아래 안내·오류 → 키패드.
@@ -43,12 +44,16 @@ class PinPad extends StatelessWidget {
   final String? auxiliaryLabel;
   final VoidCallback? onAuxiliary;
 
-  /// 2026-10-21: 세로 배치를 반환한다. 높이가 정해진 부모 안에서 키패드를 아래에 붙인다.
+  /// 세로 배치를 반환한다. 높이가 정해진 부모 안에서 키패드를 아래에 붙인다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(
+        KoText(
           title,
           textAlign: TextAlign.center,
           style: const TextStyle(
@@ -76,7 +81,7 @@ class PinPad extends StatelessWidget {
         ),
         if (secondaryMessage != null) ...[
           const SizedBox(height: PayseSpace.x1),
-          Text(
+          KoText(
             secondaryMessage!,
             key: const ValueKey('pin-secondary-message'),
             textAlign: TextAlign.center,
@@ -208,7 +213,11 @@ class _PinMessage extends StatelessWidget {
   final String text;
   final bool isError;
 
-  /// 2026-10-21: 가운데 정렬한 안내 한 줄을 반환한다.
+  /// 가운데 정렬한 안내 한 줄을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final color = isError ? PayseColors.error : PayseColors.textSecondary;
@@ -222,7 +231,7 @@ class _PinMessage extends StatelessWidget {
           const SizedBox(width: PayseSpace.x1),
         ],
         Flexible(
-          child: Text(
+          child: KoText(
             text,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, height: 1.5, color: color),
@@ -248,14 +257,18 @@ class _Keypad extends StatelessWidget {
   final String? auxiliaryLabel;
   final VoidCallback? onAuxiliary;
 
-  /// 2026-10-21: 네 줄의 키를 반환한다.
+  /// 네 줄의 키를 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     Widget digit(int d) => _Key(
       key: ValueKey('pin-key-$d'),
       semanticLabel: '$d',
       onTap: () => onDigit(d),
-      child: Text(
+      child: KoText(
         '$d',
         style: const TextStyle(
           fontSize: 26,
@@ -270,7 +283,7 @@ class _Keypad extends StatelessWidget {
             key: const ValueKey('pin-key-auxiliary'),
             semanticLabel: auxiliaryLabel!,
             onTap: onAuxiliary!,
-            child: Text(
+            child: KoText(
               auxiliaryLabel!,
               textAlign: TextAlign.center,
               style: const TextStyle(

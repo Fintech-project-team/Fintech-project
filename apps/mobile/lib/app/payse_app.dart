@@ -37,6 +37,7 @@ import '../features/connection/connection_presentation_policy.dart';
 import '../features/my_info/my_info_screen.dart' show AppVersionReader;
 import '../shared/design/floating_notice.dart';
 import '../shared/design/font_licenses.dart';
+import '../shared/design/ko_text.dart';
 import '../shared/design/payse_theme.dart';
 import 'dev/dev_demo_accounts.dart';
 import 'dev/dev_user_fixtures.dart';
@@ -580,8 +581,12 @@ class _PayseAppState extends State<PayseApp> with WidgetsBindingObserver {
     }
   }
 
-  /// 2026-10-20: 개발 환경 전용 진입 버튼을 반환한다. 릴리스 빌드에서는 호출되지 않는다.
-  /// 2026-10-23: 홈과 연결 흐름(12-1·01-1)에서 같은 개발 설정을 연다.
+  /// 개발 환경 전용 진입 버튼을 반환한다. 릴리스 빌드에서는 호출되지 않는다.
+  ///
+  /// @created 2026-10-20
+  /// @usedBy _PayseAppState._devEntryOrNull
+  /// @modified 2026-10-23 - 홈과 연결 흐름(12-1·01-1)에서 같은 개발 설정을 연다.
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Widget _devEntry(BuildContext context) {
     return Column(
       key: const ValueKey('dev-entry'),
@@ -596,7 +601,7 @@ class _PayseAppState extends State<PayseApp> with WidgetsBindingObserver {
               ),
             ),
           ),
-          child: const Text('개발 설정'),
+          child: const KoText('개발 설정'),
         ),
       ],
     );
@@ -646,8 +651,12 @@ class _StorageFailedState extends State<_StorageFailed> {
     }
   }
 
-  /// 2026-11-01: 안내 문장과 다시 시도 버튼을 반환한다.
-  /// 2026-11-02: 이 기기의 로그인 정보 지우기 버튼을 더한다.
+  /// 안내 문장과 다시 시도 버튼을 반환한다.
+  ///
+  /// @created 2026-11-01
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-11-02 - 이 기기의 로그인 정보 지우기 버튼을 더한다.
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -659,22 +668,22 @@ class _StorageFailedState extends State<_StorageFailed> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              const KoText(
                 '기기에 저장된 로그인 정보를 읽지 못했어요',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
-              const Text('다시 시도해 주세요. 문제가 계속되면 이 기기의 로그인 정보를 지울 수 있어요.'),
+              const KoText('다시 시도해 주세요. 문제가 계속되면 이 기기의 로그인 정보를 지울 수 있어요.'),
               const SizedBox(height: 24),
               OutlinedButton(
                 onPressed: _clearing ? null : widget.onRetry,
-                child: const Text('다시 시도'),
+                child: const KoText('다시 시도'),
               ),
               const SizedBox(height: 12),
               TextButton(
                 key: const ValueKey('storage-clear'),
                 onPressed: _clearing ? null : _clear,
-                child: const Text('이 기기의 로그인 정보 지우기'),
+                child: const KoText('이 기기의 로그인 정보 지우기'),
               ),
             ],
           ),

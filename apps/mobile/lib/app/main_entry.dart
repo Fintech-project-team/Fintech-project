@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../data/analysis/analysis_wait_session.dart';
+import '../data/coachmark_record_store.dart';
 import '../data/connection/financial_api.dart';
 import '../data/connection/transaction_history.dart';
 import '../data/connection/user_snapshot_repository.dart';
-import '../data/first_calc_record_store.dart';
-import '../data/salary_notice_api.dart';
-import '../data/coachmark_record_store.dart';
 import '../data/financial_snapshot.dart';
 import '../data/financial_snapshot_repository.dart';
+import '../data/first_calc_record_store.dart';
 import '../data/http/api_transport.dart';
+import '../data/salary_notice_api.dart';
 import '../features/connection/analysis_wait_screen.dart';
 import '../features/connection/connection_flow.dart';
 import '../features/connection/connection_illustration.dart';
@@ -19,6 +19,7 @@ import '../features/my_info/my_info_screen.dart' show AppVersionReader;
 import '../features/overview/home_screen.dart' show HomeRefresh;
 import '../features/overview/pull_refresh.dart';
 import '../features/overview/slide_switch.dart';
+import '../shared/design/ko_text.dart';
 import '../shared/design/payse_tokens.dart';
 import '../shared/design/primary_button.dart';
 import 'app_shell.dart';
@@ -503,7 +504,11 @@ class _LoadError extends StatelessWidget {
   final bool offline;
   final bool secureConnection;
 
-  /// 2026-10-21: 실패 안내와 다시 시도 버튼을 반환한다.
+  /// 실패 안내와 다시 시도 버튼을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     if (secureConnection) {
@@ -541,7 +546,7 @@ class _LoadError extends StatelessWidget {
               PayseSpace.screenHorizontal,
               PayseSpace.x6,
             ),
-            child: Text(
+            child: KoText(
               offline
                   ? '고른 금융사나 저장된 정보는 바뀌지 않았어요.'
                   : '고른 금융사나 저장된 정보는 바뀌지 않았어요. 계속 안 되면 앱을 닫았다가 다시 열어주세요.',

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ko_text.dart';
 import 'payse_tokens.dart';
 import 'underlined_text.dart';
 
@@ -51,6 +52,7 @@ class NoticeBand extends StatelessWidget {
   ///
   /// @created 2026-10-26
   /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final body = this.body;
@@ -94,7 +96,7 @@ class NoticeBand extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          KoText(
                             title,
                             style: const TextStyle(
                               fontSize: 14,
@@ -104,7 +106,7 @@ class NoticeBand extends StatelessWidget {
                             ),
                           ),
                           if (body != null)
-                            Text(
+                            KoText(
                               body,
                               style: const TextStyle(
                                 fontSize: 13,

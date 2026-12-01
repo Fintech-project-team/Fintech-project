@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ko_text.dart';
 import 'payse_tokens.dart';
 
 /// 되돌리기 어려운 선택 전에 한 번 묻는 확정 규격 확인 창을 띄운다.
@@ -14,6 +15,7 @@ import 'payse_tokens.dart';
 /// @modified 2026-12-01 - 연결 흐름 밖에서도 쓰도록 공통 위젯으로 옮기고 설명을 생략할 수 있게 함
 /// [body] 설명 문장. null이면 제목만 보인다.
 /// 반환: 차콜 버튼 true, 테두리 버튼 false, 바깥을 눌러 닫으면 null.
+/// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
 Future<bool?> showConfirmDialog(
   BuildContext context, {
   required Key key,
@@ -44,7 +46,7 @@ Future<bool?> showConfirmDialog(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
+            KoText(
               title,
               style: const TextStyle(
                 fontSize: 17,
@@ -55,7 +57,7 @@ Future<bool?> showConfirmDialog(
             ),
             if (body != null) ...[
               const SizedBox(height: 6),
-              Text(
+              KoText(
                 body,
                 style: const TextStyle(
                   fontSize: 14,
@@ -80,7 +82,7 @@ Future<bool?> showConfirmDialog(
                     shape: shape,
                     textStyle: label,
                   ),
-                  child: Text(secondaryLabel),
+                  child: KoText(secondaryLabel),
                 );
                 final primary = FilledButton(
                   key: primaryKey,
@@ -95,7 +97,7 @@ Future<bool?> showConfirmDialog(
                     shape: shape,
                     textStyle: label,
                   ),
-                  child: Text(primaryLabel),
+                  child: KoText(primaryLabel),
                 );
                 final half = (constraints.maxWidth - PayseSpace.x2) / 2;
                 final scaler = MediaQuery.textScalerOf(context);

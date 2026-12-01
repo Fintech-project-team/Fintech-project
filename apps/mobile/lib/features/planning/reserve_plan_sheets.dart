@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_text_field.dart';
 import '../../shared/design/payse_tokens.dart';
+import '../../shared/design/underlined_text.dart';
 import '../connection/salary_settings_screen.dart' show GroupedDigitsFormatter;
 import '../overview/calculation_detail_screen.dart' show mdText;
 import '../overview/transaction_sheets.dart' show RadioRow;
 import 'reserve_edit.dart';
-import '../../shared/design/underlined_text.dart';
 
 /// 2026-11-04: 지출 선택창에서 고른 결과(예정 지출과 이 돈에서 쓸 금액).
 typedef PlanPick = ({String obligationId, int amountKrw});
@@ -51,7 +52,11 @@ class _PlanSheet extends StatelessWidget {
   final Widget? link;
   final bool divider;
 
-  /// 2026-11-04: 시트를 반환한다.
+  /// 시트를 반환한다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -81,7 +86,7 @@ class _PlanSheet extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
+                  child: KoText(
                     title,
                     style: const TextStyle(
                       fontSize: 17,
@@ -105,7 +110,7 @@ class _PlanSheet extends StatelessWidget {
               PayseSpace.screenHorizontal,
               PayseSpace.x1,
             ),
-            child: Text(
+            child: KoText(
               meta,
               key: const ValueKey('plan-sheet-meta'),
               style: PayseTypography.caption,
@@ -148,7 +153,11 @@ class _PlanSheet extends StatelessWidget {
   }
 }
 
-/// 2026-11-04: 차콜 '적용하기' 버튼. [onPressed]가 null이면 비활성이다.
+/// 차콜 '적용하기' 버튼. [onPressed]가 null이면 비활성이다.
+///
+/// @created 2026-11-04
+/// @usedBy _PlanPickSheetState.build, _PlanRowSheetState.build
+/// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
 Widget _applyButton(VoidCallback? onPressed) => SizedBox(
   height: 52,
   child: FilledButton(
@@ -163,7 +172,7 @@ Widget _applyButton(VoidCallback? onPressed) => SizedBox(
       ),
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
     ),
-    child: const Text('적용하기'),
+    child: const KoText('적용하기'),
   ),
 );
 
@@ -184,7 +193,11 @@ class _AmountField extends StatelessWidget {
   final bool over;
   final ValueChanged<String> onChanged;
 
-  /// 2026-11-04: 입력칸과 안내 줄을 반환한다.
+  /// 입력칸과 안내 줄을 반환한다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final style = PayseTypography.caption;
@@ -209,7 +222,7 @@ class _AmountField extends StatelessWidget {
               color: PayseColors.textPrimary,
               fontFeatures: PayseTypography.tabular,
             ),
-            trailing: const Text(
+            trailing: const KoText(
               '원',
               style: TextStyle(
                 fontSize: 17,
@@ -223,7 +236,7 @@ class _AmountField extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
+                child: KoText(
                   over ? '최대 금액보다 많아요.' : left ?? '',
                   key: const ValueKey('plan-amount-left'),
                   style: over
@@ -232,7 +245,7 @@ class _AmountField extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: PayseSpace.x3),
-              Text(
+              KoText(
                 '최대 ${formatKrw(maxKrw)}',
                 key: const ValueKey('plan-amount-max'),
                 style: style,
@@ -378,7 +391,11 @@ class _PlanRowSheetState extends State<PlanRowSheet> {
   void _release() =>
       Navigator.of(context).pop<PlanRowAction>(const PlanRowRelease());
 
-  /// 2026-11-04: 시트를 반환한다.
+  /// 시트를 반환한다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
@@ -408,7 +425,7 @@ class _PlanRowSheetState extends State<PlanRowSheet> {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            child: const Text('사용 계획 해제'),
+            child: const KoText('사용 계획 해제'),
           ),
         ),
         children: [
@@ -417,7 +434,7 @@ class _PlanRowSheetState extends State<PlanRowSheet> {
             child: Row(
               children: [
                 const Expanded(
-                  child: Text(
+                  child: KoText(
                     '이 돈에서 쓸 금액',
                     style: TextStyle(
                       fontSize: 15,
@@ -425,7 +442,7 @@ class _PlanRowSheetState extends State<PlanRowSheet> {
                     ),
                   ),
                 ),
-                Text(
+                KoText(
                   formatKrw(item.amountKrw),
                   style: const TextStyle(
                     fontSize: 15,

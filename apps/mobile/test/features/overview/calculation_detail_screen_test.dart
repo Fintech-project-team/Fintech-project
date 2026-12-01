@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:payse/shared/design/ko_text.dart';
 import 'package:payse/data/financial_snapshot.dart';
 import 'package:payse_calculation/payse_calculation.dart' as calc;
 import 'package:payse/shared/design/amount_format.dart';
@@ -11,6 +12,7 @@ import 'package:payse/shared/design/payse_theme.dart';
 
 import '../../data/calculation_input_adapter_test.dart' show alphaWithReceipt;
 import '../../data/connection/connection_test_utils.dart';
+import '../../support/drawn_text.dart';
 
 // 02-2 계산 내역(#28 2단계). 입력은 공통 더미 사본(메모리)이며 원본 파일은 바꾸지 않는다.
 const mainAccount = '6069b37a-abf5-56fc-8bf0-153f5301fd1c';
@@ -94,7 +96,7 @@ Future<void> expandAll(WidgetTester tester) async {
 
 /// 2026-10-26: [row] 행 안에 [text]가 한 번 보이는지 확인한다.
 void expectIn(String row, String text) => expect(
-  find.descendant(of: find.byKey(ValueKey(row)), matching: find.text(text)),
+  find.descendant(of: find.byKey(ValueKey(row)), matching: findDrawnText(text)),
   findsWidgets,
   reason: '$row 안의 $text',
 );
@@ -109,15 +111,19 @@ void useWidth(WidgetTester tester, double width) {
 void main() {
   testWidgets('① 정상: 기간·시간축·3구간 바·영수증 합계를 계산 결과 그대로 보인다', (tester) async {
     await tester.pumpWidget(detail(ready(withExcludedInsurance())));
-    expect(find.text('계산 내역'), findsOneWidget);
-    expect(find.text('9/25 – 10/24'), findsOneWidget);
-    expect(find.text('다음 월급일 10/25 · 10월 19일 12:00 기준'), findsOneWidget);
-    expect(find.textContaining('기준일'), findsNothing, reason: '같은 날짜를 반복하지 않는다');
-    expect(find.textContaining('금융정보 기준'), findsNothing);
-    expect(find.text('10/19 기준'), findsOneWidget);
-    expect(find.text('10/25 월급일'), findsOneWidget);
+    expect(findDrawnText('계산 내역'), findsOneWidget);
+    expect(findDrawnText('9/25 – 10/24'), findsOneWidget);
+    expect(findDrawnText('다음 월급일 10/25 · 10월 19일 12:00 기준'), findsOneWidget);
     expect(
-      tester.getRect(find.text('10/25 월급일')).right,
+      findDrawnTextContaining('기준일'),
+      findsNothing,
+      reason: '같은 날짜를 반복하지 않는다',
+    );
+    expect(findDrawnTextContaining('금융정보 기준'), findsNothing);
+    expect(findDrawnText('10/19 기준'), findsOneWidget);
+    expect(findDrawnText('10/25 월급일'), findsOneWidget);
+    expect(
+      tester.getRect(findDrawnText('10/25 월급일')).right,
       closeTo(
         tester.view.physicalSize.width / tester.view.devicePixelRatio - 24,
         0.5,
@@ -134,19 +140,23 @@ void main() {
       expect(tester.getSize(find.byWidget(e.widget)).height, 6);
       expect(tester.getSize(find.byWidget(e.widget)).width, greaterThan(0));
     }
-    expect(find.textContaining('쓸 수 있는 돈'), findsNWidgets(2));
-    expect(find.textContaining('계산에 포함한 계좌'), findsOneWidget);
+    expect(findDrawnTextContaining('쓸 수 있는 돈'), findsNWidgets(2));
+    expect(findDrawnTextContaining('계산에 포함한 계좌'), findsOneWidget);
 
-    expect(find.text('2,000,000원'), findsOneWidget);
-    expect(find.text('−340,000원'), findsOneWidget);
-    expect(find.text('−360,000원'), findsOneWidget);
-    expect(find.text('1,300,000원'), findsOneWidget);
+    expect(findDrawnText('2,000,000원'), findsOneWidget);
+    expect(findDrawnText('−340,000원'), findsOneWidget);
+    expect(findDrawnText('−360,000원'), findsOneWidget);
+    expect(findDrawnText('1,300,000원'), findsOneWidget);
     expect(
-      find.text('현재 비상금 400,000원 중 60,000원은 수리비에 쓸 금액이에요.'),
+      findDrawnText('현재 비상금 400,000원 중 60,000원은 수리비에 쓸 금액이에요.'),
       findsOneWidget,
     );
-    expect(find.textContaining('월세'), findsNothing, reason: '처음에는 모두 접혀 있다');
-    expect(find.text('처음 금액'), findsNothing);
+    expect(
+      findDrawnTextContaining('월세'),
+      findsNothing,
+      reason: '처음에는 모두 접혀 있다',
+    );
+    expect(findDrawnText('처음 금액'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('receipt-scheduled')));
     await tester.pump();
     final receiptLines = find.descendant(
@@ -173,18 +183,26 @@ void main() {
         reason: '이중선 바로 위에 회색 구분선을 두지 않는다',
       );
     }
-    expect(find.textContaining('월세'), findsOneWidget);
-    expect(find.text('예정일 10/22 · 국민은행 ····0001'), findsOneWidget);
-    expect(find.text('D-3'), findsOneWidget);
+    expect(findDrawnTextContaining('월세'), findsOneWidget);
+    expect(findDrawnText('예정일 10/22 · 국민은행 ····0001'), findsOneWidget);
+    expect(findDrawnText('D-3'), findsOneWidget);
     expect(
-      find.text('예정일 10/18 지남 · 국민은행 ····0001 · 현재 비상금에서 사용 예정'),
+      findDrawnText('예정일 10/18 지남 · 국민은행 ····0001 · 현재 비상금에서 사용 예정'),
       findsOneWidget,
     );
-    expect(find.text('처음 금액'), findsOneWidget, reason: '일부 납부 내역은 항목 안에 바로');
+    expect(
+      findDrawnText('처음 금액'),
+      findsOneWidget,
+      reason: '일부 납부 내역은 항목 안에 바로',
+    );
 
-    expect(find.text('참고 내역'), findsOneWidget);
-    expect(find.text('따로 빼지 않아요'), findsOneWidget);
-    expect(find.textContaining('출금 완료'), findsNothing, reason: '참고 내역은 접혀 있다');
+    expect(findDrawnText('참고 내역'), findsOneWidget);
+    expect(findDrawnText('따로 빼지 않아요'), findsOneWidget);
+    expect(
+      findDrawnTextContaining('출금 완료'),
+      findsNothing,
+      reason: '참고 내역은 접혀 있다',
+    );
     final reference = tester.getRect(
       find.byKey(const ValueKey('detail-reference')),
     );
@@ -195,18 +213,18 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('detail-reference-toggle')));
     await tester.pump();
-    expect(find.textContaining('출금 완료'), findsOneWidget);
-    expect(find.text('계좌에서 이미 빠져나갔어요'), findsOneWidget);
+    expect(findDrawnTextContaining('출금 완료'), findsOneWidget);
+    expect(findDrawnText('계좌에서 이미 빠져나갔어요'), findsOneWidget);
     expect(
-      find.text('150,000원'),
+      findDrawnText('150,000원'),
       findsNothing,
       reason: '부분 납부를 섞은 합계를 만들지 않는다',
     );
-    expect(find.textContaining('다음 기간 지출'), findsOneWidget);
-    expect(find.text('10/25부터'), findsOneWidget);
+    expect(findDrawnTextContaining('다음 기간 지출'), findsOneWidget);
+    expect(findDrawnText('10/25부터'), findsOneWidget);
 
     expect(
-      find.textContaining('제외 계좌 지출'),
+      findDrawnTextContaining('제외 계좌 지출'),
       findsNothing,
       reason: '제외 계좌는 접혀 있다',
     );
@@ -221,69 +239,69 @@ void main() {
     await tester.ensureVisible(excluded);
     await tester.tap(excluded);
     await tester.pump();
-    expect(find.textContaining('제외 계좌 지출'), findsOneWidget);
-    expect(find.text('30,000원'), findsOneWidget);
-    expect(find.textContaining('입금 확인 후 반영할 지출'), findsNothing);
+    expect(findDrawnTextContaining('제외 계좌 지출'), findsOneWidget);
+    expect(findDrawnText('30,000원'), findsOneWidget);
+    expect(findDrawnTextContaining('입금 확인 후 반영할 지출'), findsNothing);
     expect(find.byKey(const ValueKey('detail-awaiting-notice')), findsNothing);
-    expect(find.text(CalculationDetailScreen.footnote), findsOneWidget);
+    expect(findDrawnText(CalculationDetailScreen.footnote), findsOneWidget);
   });
 
   testWidgets('펼침: 계좌·남겨둘 돈·일부 출금·묶음 내역을 원천 이름과 계산값으로 보인다', (tester) async {
     await tester.pumpWidget(detail(ready(withExcludedInsurance())));
-    await tester.tap(find.textContaining('계좌 잔액'));
-    await tester.tap(find.textContaining('남겨둘 돈').last);
+    await tester.tap(findDrawnTextContaining('계좌 잔액'));
+    await tester.tap(findDrawnTextContaining('남겨둘 돈').last);
     await tester.pump();
-    expect(find.text('국민은행 ····0001 · 월급 계좌'), findsOneWidget);
-    expect(find.text('1,500,000원'), findsOneWidget);
-    expect(find.text('500,000원'), findsOneWidget);
-    expect(find.textContaining('현재 비상금'), findsWidgets);
-    expect(find.text('설정한 금액'), findsOneWidget);
-    expect(find.text('예정 지출에 쓸 금액 · 예정일 10/18'), findsOneWidget);
-    expect(find.text('−60,000원'), findsOneWidget);
-    expect(find.text('계속 남겨둘 금액'), findsOneWidget);
-    expect(find.text('이체하지 않고 계좌에 남겨둬요.'), findsOneWidget);
-    expect(find.textContaining('으로 설정한'), findsNothing);
-    expect(find.textContaining('로 쓰기로'), findsNothing);
-    expect(find.text('340,000원'), findsOneWidget);
+    expect(findDrawnText('국민은행 ····0001 · 월급 계좌'), findsOneWidget);
+    expect(findDrawnText('1,500,000원'), findsOneWidget);
+    expect(findDrawnText('500,000원'), findsOneWidget);
+    expect(findDrawnTextContaining('현재 비상금'), findsWidgets);
+    expect(findDrawnText('설정한 금액'), findsOneWidget);
+    expect(findDrawnText('예정 지출에 쓸 금액 · 예정일 10/18'), findsOneWidget);
+    expect(findDrawnText('−60,000원'), findsOneWidget);
+    expect(findDrawnText('계속 남겨둘 금액'), findsOneWidget);
+    expect(findDrawnText('이체하지 않고 계좌에 남겨둬요.'), findsOneWidget);
+    expect(findDrawnTextContaining('으로 설정한'), findsNothing);
+    expect(findDrawnTextContaining('로 쓰기로'), findsNothing);
+    expect(findDrawnText('340,000원'), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const ValueKey('receipt-scheduled')));
     await tester.tap(find.byKey(const ValueKey('receipt-scheduled')));
     await tester.pump();
-    expect(find.text('처음 금액'), findsOneWidget);
-    expect(find.text('100,000원'), findsOneWidget);
-    expect(find.text('납부한 금액'), findsOneWidget);
-    expect(find.text('40,000원'), findsOneWidget);
-    expect(find.text('남은 예정 지출'), findsNothing, reason: '남은 금액을 다시 쓰지 않는다');
-    expect(find.text('10/16 출금 · 국민은행 ····0001'), findsOneWidget);
+    expect(findDrawnText('처음 금액'), findsOneWidget);
+    expect(findDrawnText('100,000원'), findsOneWidget);
+    expect(findDrawnText('납부한 금액'), findsOneWidget);
+    expect(findDrawnText('40,000원'), findsOneWidget);
+    expect(findDrawnText('남은 예정 지출'), findsNothing, reason: '남은 금액을 다시 쓰지 않는다');
+    expect(findDrawnText('10/16 출금 · 국민은행 ····0001'), findsOneWidget);
 
     await tester.ensureVisible(
       find.byKey(const ValueKey('detail-reference-toggle')),
     );
     await tester.tap(find.byKey(const ValueKey('detail-reference-toggle')));
     await tester.pump();
-    await tester.ensureVisible(find.textContaining('출금 완료'));
-    await tester.tap(find.textContaining('출금 완료'));
+    await tester.ensureVisible(findDrawnTextContaining('출금 완료'));
+    await tester.tap(findDrawnTextContaining('출금 완료'));
     await tester.ensureVisible(
       find.byKey(const ValueKey('detail-excluded-toggle')),
     );
     await tester.tap(find.byKey(const ValueKey('detail-excluded-toggle')));
     await tester.pump();
-    await tester.ensureVisible(find.textContaining('제외 계좌 지출'));
-    await tester.tap(find.textContaining('제외 계좌 지출'));
+    await tester.ensureVisible(findDrawnTextContaining('제외 계좌 지출'));
+    await tester.tap(findDrawnTextContaining('제외 계좌 지출'));
     await tester.pump();
-    expect(find.text('카드 청구'), findsOneWidget);
-    expect(find.text('10/10 출금 · 국민은행 ····0001'), findsOneWidget);
-    expect(find.text('110,000원'), findsOneWidget);
+    expect(findDrawnText('카드 청구'), findsOneWidget);
+    expect(findDrawnText('10/10 출금 · 국민은행 ····0001'), findsOneWidget);
+    expect(findDrawnText('110,000원'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('group-settled')),
-        matching: find.textContaining('월세'),
+        matching: findDrawnTextContaining('월세'),
       ),
       findsNothing,
       reason: '일부 납부 항목은 출금 완료에 다시 넣지 않는다',
     );
-    expect(find.textContaining('보험료'), findsOneWidget);
-    expect(find.textContaining('하나은행 ····0003'), findsWidgets);
+    expect(findDrawnTextContaining('보험료'), findsOneWidget);
+    expect(findDrawnTextContaining('하나은행 ····0003'), findsWidgets);
   });
 
   testWidgets('② 0원: 노란 구간 없이 2구간, 결과 0원', (tester) async {
@@ -291,8 +309,8 @@ void main() {
     expect(compositionBarStateOf(calculation.result), CompositionBarState.zero);
     await tester.pumpWidget(detail(calculation));
     expect(find.byKey(const ValueKey('composition-bar')), findsOneWidget);
-    expect(find.text('0원'), findsOneWidget);
-    expect(find.textContaining('쓸 수 있는 돈'), findsOneWidget);
+    expect(findDrawnText('0원'), findsOneWidget);
+    expect(findDrawnTextContaining('쓸 수 있는 돈'), findsOneWidget);
   });
 
   testWidgets('③ 음수·잔액 양수: 빼야 할 돈 기준 바, 잔액 위치, 부족 구간과 필요 금액', (tester) async {
@@ -311,18 +329,18 @@ void main() {
     for (final e in shortfallSegments.evaluate()) {
       expect(tester.getSize(find.byWidget(e.widget)).height, 6);
     }
-    expect(find.text('남겨둘 돈 + 예정 지출 700,000원'), findsOneWidget);
-    expect(find.text('계좌 잔액 500,000원'), findsOneWidget);
-    expect(find.text('200,000원 부족'), findsOneWidget);
-    expect(find.text('−200,000원'), findsOneWidget);
+    expect(findDrawnText('남겨둘 돈 + 예정 지출 700,000원'), findsOneWidget);
+    expect(findDrawnText('계좌 잔액 500,000원'), findsOneWidget);
+    expect(findDrawnText('200,000원 부족'), findsOneWidget);
+    expect(findDrawnText('−200,000원'), findsOneWidget);
     expect(
-      find.text('남겨둘 돈과 예정 지출을 모두 확보하려면\n200,000원이 더 필요해요.'),
+      findDrawnText('남겨둘 돈과 예정 지출을 모두 확보하려면\n200,000원이 더 필요해요.'),
       findsOneWidget,
     );
     final result = tester.widget<Text>(
       find.descendant(
         of: find.byKey(const ValueKey('receipt-result')),
-        matching: find.byType(Text),
+        matching: find.byType(KoText),
       ),
     );
     expect(result.style!.color, const Color(0xFFB42318));
@@ -337,10 +355,10 @@ void main() {
     await tester.pumpWidget(detail(calculation));
     expect(find.byKey(const ValueKey('composition-bar')), findsNothing);
     expect(find.byType(ColorChipLabel), findsOneWidget);
-    expect(find.text('0원'), findsOneWidget);
-    expect(find.text('−700,000원'), findsOneWidget);
+    expect(findDrawnText('0원'), findsOneWidget);
+    expect(findDrawnText('−700,000원'), findsOneWidget);
     expect(
-      find.text('남겨둘 돈과 예정 지출을 모두 확보하려면\n700,000원이 더 필요해요.'),
+      findDrawnText('남겨둘 돈과 예정 지출을 모두 확보하려면\n700,000원이 더 필요해요.'),
       findsOneWidget,
     );
   });
@@ -349,8 +367,8 @@ void main() {
     final calculation = ready(withBalances(-100000, 0));
     await tester.pumpWidget(detail(calculation));
     expect(find.byKey(const ValueKey('composition-bar')), findsNothing);
-    expect(find.text('−100,000원'), findsOneWidget);
-    expect(find.text('−800,000원'), findsOneWidget);
+    expect(findDrawnText('−100,000원'), findsOneWidget);
+    expect(findDrawnText('−800,000원'), findsOneWidget);
   });
 
   testWidgets('⑥ 정보 부족(공통 더미): 바 대신 사유 안내, 계산 불가와 설정 보호액을 구분한다', (
@@ -358,25 +376,25 @@ void main() {
   ) async {
     final calculation = ready(readSource('alpha-ready'));
     await tester.pumpWidget(detail(calculation));
-    expect(find.text('계산 기간을 정하지 못했어요'), findsOneWidget);
-    expect(find.text('10월 19일 12:00 기준'), findsOneWidget);
-    expect(find.text('10/19 기준'), findsNothing);
+    expect(findDrawnText('계산 기간을 정하지 못했어요'), findsOneWidget);
+    expect(findDrawnText('10월 19일 12:00 기준'), findsOneWidget);
+    expect(findDrawnText('10/19 기준'), findsNothing);
     expect(find.byKey(const ValueKey('composition-bar')), findsNothing);
     expect(
       find.byKey(const ValueKey('detail-insufficient-notice')),
       findsOneWidget,
     );
-    expect(find.text('지난 월급 입금 정보를 확인할 수 없어 계산하지 않았어요.'), findsOneWidget);
-    expect(find.text('2,000,000원'), findsOneWidget);
-    expect(find.text('계산 불가'), findsNWidgets(2));
-    expect(find.text('현재 비상금'), findsOneWidget);
-    expect(find.text('설정한 금액'), findsOneWidget);
-    expect(find.text('400,000원'), findsOneWidget);
-    expect(find.text('예정 지출에 사용할 금액을 확인할 수 없어요.'), findsOneWidget);
-    expect(find.text('계산할 수 없어요'), findsOneWidget);
-    expect(find.text('확인 필요'), findsNothing);
-    expect(find.text('0원'), findsNothing);
-    expect(find.text('참고 내역'), findsOneWidget);
+    expect(findDrawnText('지난 월급 입금 정보를 확인할 수 없어 계산하지 않았어요.'), findsOneWidget);
+    expect(findDrawnText('2,000,000원'), findsOneWidget);
+    expect(findDrawnText('계산 불가'), findsNWidgets(2));
+    expect(findDrawnText('현재 비상금'), findsOneWidget);
+    expect(findDrawnText('설정한 금액'), findsOneWidget);
+    expect(findDrawnText('400,000원'), findsOneWidget);
+    expect(findDrawnText('예정 지출에 사용할 금액을 확인할 수 없어요.'), findsOneWidget);
+    expect(findDrawnText('계산할 수 없어요'), findsOneWidget);
+    expect(findDrawnText('확인 필요'), findsNothing);
+    expect(findDrawnText('0원'), findsNothing);
+    expect(findDrawnText('참고 내역'), findsOneWidget);
   });
 
   testWidgets('⑥ 정보 부족(예정 지출 숨김): 기간을 알면 기간·시간축을 유지한다', (tester) async {
@@ -398,43 +416,43 @@ void main() {
     }
     expect(calculation.result.u, isNull);
     await tester.pumpWidget(detail(calculation));
-    expect(find.text('9/25 – 10/24'), findsOneWidget);
-    expect(find.text('10/19 기준'), findsOneWidget);
+    expect(findDrawnText('9/25 – 10/24'), findsOneWidget);
+    expect(findDrawnText('10/19 기준'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('detail-insufficient-notice')),
       findsOneWidget,
     );
-    expect(find.text('계산할 수 없어요'), findsOneWidget);
+    expect(findDrawnText('계산할 수 없어요'), findsOneWidget);
   });
 
   testWidgets('⑦ 입금 확인 전: 바 아래 한 곳에 빠진 지출 합계, 예정 지출은 입금 확인 대기', (tester) async {
     await tester.pumpWidget(detail(ready(readSource('salary-wait'))));
+    expect(findDrawnTextContaining('9/25 – 10/24'), findsWidgets);
+    expect(findDrawnText('지난 계산 기간'), findsOneWidget);
     expect(
-      find.textContaining('9/25 – 10/24', findRichText: true),
-      findsWidgets,
+      findDrawnText('오늘 월급일 · 월급 입금 확인 전 · 10월 25일 08:00 기준'),
+      findsOneWidget,
     );
-    expect(find.text('지난 계산 기간'), findsOneWidget);
-    expect(find.text('오늘 월급일 · 월급 입금 확인 전 · 10월 25일 08:00 기준'), findsOneWidget);
     expect(find.byKey(const ValueKey('composition-bar')), findsOneWidget);
-    expect(find.text('아직 월급 입금이 확인되지 않았어요'), findsOneWidget);
+    expect(findDrawnText('아직 월급 입금이 확인되지 않았어요'), findsOneWidget);
     expect(
-      find.text(
+      findDrawnText(
         '아래 지출 410,000원은 현재 금액에 포함하지 않았어요. 입금이 확인되면 다음 월급일까지의 지출과 함께 계산해요.',
       ),
       findsOneWidget,
     );
-    expect(find.text('입금 확인 대기'), findsOneWidget);
-    expect(find.text('−400,000원'), findsOneWidget);
-    expect(find.text('1,600,000원'), findsOneWidget);
-    expect(find.textContaining('입금 확인 후 반영할 지출'), findsOneWidget);
-    expect(find.text('410,000원'), findsOneWidget);
-    expect(find.text('예정일 지남'), findsNothing, reason: '처음에는 접혀 있다');
-    await tester.ensureVisible(find.textContaining('입금 확인 후 반영할 지출'));
-    await tester.tap(find.textContaining('입금 확인 후 반영할 지출'));
+    expect(findDrawnText('입금 확인 대기'), findsOneWidget);
+    expect(findDrawnText('−400,000원'), findsOneWidget);
+    expect(findDrawnText('1,600,000원'), findsOneWidget);
+    expect(findDrawnTextContaining('입금 확인 후 반영할 지출'), findsOneWidget);
+    expect(findDrawnText('410,000원'), findsOneWidget);
+    expect(findDrawnText('예정일 지남'), findsNothing, reason: '처음에는 접혀 있다');
+    await tester.ensureVisible(findDrawnTextContaining('입금 확인 후 반영할 지출'));
+    await tester.tap(findDrawnTextContaining('입금 확인 후 반영할 지출'));
     await tester.pump();
-    expect(find.text('예정일 지남'), findsNWidgets(2));
-    expect(find.text('오늘'), findsOneWidget);
-    expect(find.textContaining('아직 월급 입금이'), findsOneWidget);
+    expect(findDrawnText('예정일 지남'), findsNWidgets(2));
+    expect(findDrawnText('오늘'), findsOneWidget);
+    expect(findDrawnTextContaining('아직 월급 입금이'), findsOneWidget);
   });
 
   testWidgets('시간축 기준 표시: 10% 이하 왼쪽, 90% 이상 오른쪽, 그 사이 점 기준 가운데', (
@@ -507,7 +525,7 @@ void main() {
     }
     expect(calculation.result.salaryCycle?.periodStart, isNotNull);
     await tester.pumpWidget(detail(calculation));
-    final label = tester.getRect(find.text('9/26 기준'));
+    final label = tester.getRect(findDrawnText('9/26 기준'));
     expect(label.left, greaterThanOrEqualTo(24));
   });
 
@@ -524,7 +542,7 @@ void main() {
       await tester.pumpWidget(detail(ready(json()), textScale: scale));
       await expandAll(tester);
       expect(tester.takeException(), isNull);
-      for (final text in tester.widgetList<Text>(find.byType(Text))) {
+      for (final text in tester.widgetList<Text>(find.byType(KoText))) {
         if ((text.data ?? '').endsWith('원')) expect(text.maxLines ?? 1, 1);
       }
     });
@@ -631,7 +649,7 @@ void main() {
       find.byType(CalculationDetailScreen),
     );
     expect(identical(screen.calculation, calculation), isTrue);
-    expect(find.text('1,300,000원'), findsOneWidget);
+    expect(findDrawnText('1,300,000원'), findsOneWidget);
 
     await tester.tap(find.byTooltip('뒤로'));
     await tester.pumpAndSettle();

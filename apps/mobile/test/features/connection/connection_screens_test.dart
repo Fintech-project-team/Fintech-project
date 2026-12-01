@@ -13,11 +13,12 @@ import 'package:payse/features/connection/connection_presentation_policy.dart';
 import 'package:payse/features/connection/connection_screens.dart';
 import 'package:payse/features/overview/home_calculation.dart';
 import 'package:payse/shared/design/institution_mark.dart';
+import 'package:payse/shared/design/ko_text.dart';
 import 'package:payse/shared/design/notice_band.dart';
 import 'package:payse/shared/design/payse_theme.dart';
+import 'package:payse/shared/design/payse_tokens.dart';
 import 'package:payse/shared/design/primary_button.dart';
 import 'package:payse/shared/design/selection_controls.dart';
-import 'package:payse/shared/design/payse_tokens.dart';
 import 'package:payse/shared/design/status_notice.dart';
 
 import '../../data/calculation_input_adapter_test.dart' show alphaWithReceipt;
@@ -570,7 +571,7 @@ void main() {
       expect(find.text('현재 비상금'), findsOneWidget);
       expect(find.text('400,000원'), findsOneWidget);
       final labels = tester
-          .widgetList<Text>(find.byType(Text))
+          .widgetList<Text>(find.byType(KoText))
           .map((t) => t.data)
           .toList();
       expect(
@@ -883,7 +884,14 @@ void main() {
             );
             expect(finder, findsOneWidget);
             expect(
-              tester.renderObject<RenderParagraph>(finder).didExceedMaxLines,
+              tester
+                  .renderObject<RenderParagraph>(
+                    find.descendant(
+                      of: finder,
+                      matching: find.byType(RichText),
+                    ),
+                  )
+                  .didExceedMaxLines,
               isFalse,
               reason: '$text 잘림 없음',
             );

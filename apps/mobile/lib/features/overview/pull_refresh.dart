@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/connection/transaction_history.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_tokens.dart';
 
@@ -367,7 +368,11 @@ class _Indicator extends StatelessWidget {
   final _Mode mode;
   final double progress;
 
-  /// 2026-10-30: 표시를 반환한다.
+  /// 표시를 반환한다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final text = switch (mode) {
@@ -429,7 +434,7 @@ class _Indicator extends StatelessWidget {
               height: lineHeight,
               child: AnimatedSwitcher(
                 duration: PullRefreshScrollView.fade,
-                child: Text(
+                child: KoText(
                   text,
                   key: ValueKey(text),
                   maxLines: 1,

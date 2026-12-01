@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../features/auth/auth_screens.dart';
 import '../shared/design/floating_notice.dart';
+import '../shared/design/ko_text.dart';
 
 /// 2026-11-02: 내 정보 탭의 로그아웃 버튼(최소안). 확인 창에서 '네'를 고르면 [onLogout]을 부르고, 실패 안내가 오면 알림으로 보인다.
 /// 로그아웃이 끝나면 앱이 첫 화면으로 바꾸므로 성공 처리는 하지 않는다. 요청 중에는 다시 누를 수 없다.
@@ -43,13 +44,17 @@ class _LogoutActionState extends State<LogoutAction> {
     }
   }
 
-  /// 2026-11-02: 로그아웃 버튼을 반환한다.
+  /// 로그아웃 버튼을 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return OutlinedButton(
       key: const ValueKey('logout-button'),
       onPressed: _busy ? null : _logout,
-      child: Text(_busy ? '로그아웃하는 중' : '로그아웃'),
+      child: KoText(_busy ? '로그아웃하는 중' : '로그아웃'),
     );
   }
 }

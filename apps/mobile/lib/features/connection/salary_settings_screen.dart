@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../data/financial_snapshot.dart';
 import '../../shared/design/confirm_dialog.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_text_field.dart';
 import '../../shared/design/payse_tokens.dart';
@@ -68,9 +69,12 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
     if (mounted) setState(() {});
   }
 
-  /// 2026-10-28: 저장한다. 성공하면 입력칸을 저장 값으로 맞추고 01-2에 새 Snapshot을 넘기며 저장했다고 알린다.
-  /// 2026-10-29: [SalarySettingsScreen.onSaved]가 있으면 그쪽에 응답 Snapshot을 넘기고 끝낸다.
-  /// 알림은 아래 버튼을 가리지 않게 버튼 위에 띄운다.
+  /// 저장한다. 성공하면 입력칸을 저장 값으로 맞추고 01-2에 새 Snapshot을 넘기며 저장했다고 알린다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy _SalarySettingsScreenState.build
+  /// @modified 2026-10-29 - [SalarySettingsScreen.onSaved]가 있으면 그쪽에 응답 Snapshot을 넘기고 끝낸다. 알림은 아래 버튼을 가리지 않게 버튼 위에 띄운다.
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Future<void> _save() async {
     final next = await _c.submit();
     if (!mounted || next == null) return;
@@ -85,7 +89,7 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
-          content: Text('월급 설정을 저장했어요.'),
+          content: KoText('월급 설정을 저장했어요.'),
           behavior: SnackBarBehavior.floating,
           margin: EdgeInsets.fromLTRB(
             PayseSpace.x4,
@@ -231,6 +235,7 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
   /// @created 2026-10-28
   /// @usedBy Flutter State
   /// @modified 2026-12-01 - 키보드가 열린 동안 하단 막대를 숨기고 금액 칸을 계획 편집과 같은 오른쪽 '0 원'으로 맞춤
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final busy = _c.busy;
@@ -297,7 +302,7 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
                   helperText: '앞으로 받을 것으로 예상하는 금액이며, 현재 잔액에는 더하지 않아요.',
                   trailing: const Padding(
                     padding: EdgeInsets.only(left: PayseSpace.x1),
-                    child: Text(
+                    child: KoText(
                       '원',
                       style: TextStyle(
                         fontSize: 17,
@@ -389,7 +394,11 @@ class _SettingsSection extends StatelessWidget {
 
   final String title;
 
-  /// 2026-10-28: 묶음 이름 줄을 반환한다.
+  /// 묶음 이름 줄을 반환한다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -407,7 +416,7 @@ class _SettingsSection extends StatelessWidget {
       ),
       child: Semantics(
         header: true,
-        child: Text(
+        child: KoText(
           title,
           style: const TextStyle(
             fontSize: 15,
@@ -430,7 +439,11 @@ class _SaveButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
 
-  /// 2026-10-28: 테두리 버튼을 반환한다.
+  /// 테두리 버튼을 반환한다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
@@ -452,7 +465,7 @@ class _SaveButton extends StatelessWidget {
         ),
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
-      child: Text(label),
+      child: KoText(label),
     );
   }
 }
@@ -473,7 +486,11 @@ class _SheetFrame extends StatelessWidget {
   final String helper;
   final Widget child;
 
-  /// 2026-10-28: 시트 내용을 반환한다. 손잡이·제목·도움말은 고정하고 내용만 시트 안에서 스크롤한다.
+  /// 시트 내용을 반환한다. 손잡이·제목·도움말은 고정하고 내용만 시트 안에서 스크롤한다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     const side = PayseSpace.screenHorizontal;
@@ -507,7 +524,7 @@ class _SheetFrame extends StatelessWidget {
                 const SizedBox(height: PayseSpace.x5),
                 Semantics(
                   header: true,
-                  child: Text(
+                  child: KoText(
                     title,
                     style: const TextStyle(
                       fontSize: 17,
@@ -518,7 +535,7 @@ class _SheetFrame extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: PayseSpace.x1),
-                Text(
+                KoText(
                   helper,
                   style: const TextStyle(
                     fontSize: 13,
@@ -597,7 +614,11 @@ class _DayCell extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// 2026-10-28: 날짜 칸을 반환한다.
+  /// 날짜 칸을 반환한다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -620,7 +641,7 @@ class _DayCell extends StatelessWidget {
                     shape: BoxShape.circle,
                   )
                 : null,
-            child: Text(
+            child: KoText(
               '$day',
               style: TextStyle(
                 fontSize: 16,

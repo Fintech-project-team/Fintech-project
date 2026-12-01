@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ko_text.dart';
 import 'payse_tokens.dart';
 
 /// 2026-10-22: 보조 버튼. 흰 바탕 1px borderStrong, 반경 8, 높이 40(터치 48), 14/600.
@@ -14,7 +15,11 @@ class SecondaryButton extends StatelessWidget {
   final String label;
   final VoidCallback onPressed;
 
-  /// 2026-10-22: 테두리 버튼을 반환한다. 시각 높이는 40이고 누름 영역은 48을 유지한다.
+  /// 테두리 버튼을 반환한다. 시각 높이는 40이고 누름 영역은 48을 유지한다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return OutlinedButton(
@@ -31,7 +36,7 @@ class SecondaryButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(PayseRadius.sm),
         ),
       ),
-      child: Text(label),
+      child: KoText(label),
     );
   }
 }
