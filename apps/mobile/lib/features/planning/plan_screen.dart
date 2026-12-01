@@ -265,6 +265,7 @@ class _PlanScreenState extends State<PlanScreen> {
   /// @created 2026-11-02
   /// @usedBy _PlanScreenState.build
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Widget _scheduled(OverviewState state) {
     final calculation = state.calculation;
     final lines = calculation is HomeCalculationReady
@@ -415,10 +416,12 @@ class _PlanScreenState extends State<PlanScreen> {
             ),
           ),
         if (salaryList == null)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: _InfoBand(
-              key: ValueKey('plan-no-salary'),
-              text: '월급 정보를 설정하면 월급 기간별로 볼 수 있어요.',
+              key: const ValueKey('plan-no-salary'),
+              text: inputs?.salary == null
+                  ? '월급 정보를 설정하면 월급 기간별로 볼 수 있어요.'
+                  : '월급 입금을 확인하지 못해 이번 달 기준으로 보여 드려요.',
             ),
           ),
         if (snapshot.obligationsRestricted)
@@ -454,8 +457,8 @@ class _PlanScreenState extends State<PlanScreen> {
                   padding: const EdgeInsets.only(top: 72),
                   child: KoText(
                     snapshot.obligationsRestricted
-                        ? '이 기간에 보여 드릴 수 있는 예정 지출이 없어요'
-                        : '이 기간에 예정된 지출이 없어요',
+                        ? '이 기간에 보여 드릴 수 있는 예정 지출이 없어요.'
+                        : '이 기간에 예정된 지출이 없어요.',
                     key: const ValueKey('plan-empty'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
@@ -478,7 +481,7 @@ class _PlanScreenState extends State<PlanScreen> {
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: PayseSpace.x4),
                     child: KoText(
-                      '이 기간에 남은 예정 지출이 없어요',
+                      '이 기간에 남은 예정 지출이 없어요.',
                       style: PayseTypography.caption,
                     ),
                   ),
@@ -559,6 +562,7 @@ class _PlanScreenState extends State<PlanScreen> {
   /// @created 2026-11-02
   /// @usedBy _PlanScreenState.build
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Widget _reserves(OverviewState state) {
     final snapshot = state.calculation.snapshot;
     final reserves = [
@@ -692,7 +696,7 @@ class _PlanScreenState extends State<PlanScreen> {
                   const Padding(
                     padding: EdgeInsets.only(top: 72),
                     child: KoText(
-                      '남겨둘 돈이 없어요',
+                      '남겨둘 돈이 없어요.',
                       key: ValueKey('plan-reserve-empty'),
                       textAlign: TextAlign.center,
                       style: TextStyle(

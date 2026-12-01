@@ -307,6 +307,7 @@ class _PeriodHeader extends StatelessWidget {
   /// @created 2026-10-26
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     final today = result.context.businessDate;
@@ -326,7 +327,7 @@ class _PeriodHeader extends StatelessWidget {
       final start = cycle!.periodStart;
       final end = cycle.periodEnd!;
       final last = md(end.addDays(-1));
-      title = start == null ? '~ $last' : '${md(start)} – $last';
+      title = start == null ? '~ $last' : '${md(start)} ~ $last';
       if (state == calc.SalaryCycleState.normal) {
         sub = '다음 월급일 ${md(end)} · $asOf';
       } else {

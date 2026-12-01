@@ -225,7 +225,11 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
     if (picked != null) _c.setAccount(picked);
   }
 
-  /// 2026-11-03: 위쪽 안내 띠. 결과 불명은 노랑, 충돌은 노랑(최신 정보 불러오기), 거절은 빨강이다(29-5a와 같은 규칙).
+  /// 위쪽 안내 띠. 결과 불명은 노랑, 충돌은 노랑(최신 정보 불러오기), 거절은 빨강이다(29-5a와 같은 규칙).
+  ///
+  /// @created 2026-11-03
+  /// @usedBy _ReserveEditScreenState.build
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Widget? _band() {
     final save = _c.save;
     final what = switch (save) {
@@ -246,7 +250,7 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
         kind: StatusNoticeKind.versionConflict,
         title: '저장 전에 정보가 바뀌었어요',
         message: '저장하지 않았어요. 최신 정보로 다시 계산한 뒤 확인하고 저장해 주세요. 입력한 내용은 그대로 남아 있어요.',
-        actionLabel: '최신 정보 불러오기',
+        actionLabel: '다시 불러오기',
         onAction: _c.reload,
       ),
       EditReloadFailed() => StatusNotice(
@@ -280,13 +284,13 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
           EditRejection.validation => '입력한 내용을 다시 확인해 주세요.',
           EditRejection.limit || EditRejection.other => '잠시 후 다시 시도해 주세요.',
         },
-        actionLabel: reason == EditRejection.validation ? null : '최신 정보 불러오기',
+        actionLabel: reason == EditRejection.validation ? null : '다시 불러오기',
         onAction: reason == EditRejection.validation ? null : _c.reload,
       ),
       EditReloaded() => const PlanInfoBand(
         key: ValueKey('edit-band-reloaded'),
         title: '최신 정보로 다시 계산했어요',
-        body: '그사이 바뀐 내용을 반영했어요. 아래 금액을 확인하고 다시 저장해 주세요.',
+        body: '그사이 바뀐 내용을 반영했어요. 아래 금액을 확인한 뒤 다시 저장해 주세요.',
       ),
       _ => null,
     };
@@ -298,6 +302,7 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
   /// @usedBy Flutter State
   /// @modified 2026-12-01 - 낮은 화면(키보드·큰 글자)에서 미리보기를 본문 끝으로 옮김
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     final compact = EditBottom.compactOf(context);
@@ -464,7 +469,7 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
               label: _c.busy
                   ? '${_c.cancelPending ? '취소' : _verb}하는 중'
                   : _c.locked
-                  ? '다시 시도하기'
+                  ? '다시 시도'
                   : '$_verb하기',
               onPressed: !_c.canSave
                   ? null

@@ -501,7 +501,7 @@ void main() {
 
       await tester.enterText(field, '!!!');
       await tester.pump();
-      expect(find.text('한글, 영문, 숫자, 이모지를 1자 이상 넣어주세요.'), findsOneWidget);
+      expect(find.text('한글, 영문, 숫자, 이모지를 1자 이상 넣어 주세요.'), findsOneWidget);
       expect(_saveEnabled(tester), isFalse);
 
       await tester.enterText(field, '生活비');

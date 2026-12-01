@@ -134,12 +134,16 @@ class QueryBounds {
     return null;
   }
 
-  /// 2026-10-30: 화면의 기간 제목. 이번 달·월 선택은 '2026년 10월', 그 밖은 선택지 이름이다.
-  /// 2026-10-31: 물려받은 월급 주기는 'M/D – M/D'(원래 경계 그대로)다.
+  /// 화면의 기간 제목. 이번 달·월 선택은 '2026년 10월', 그 밖은 선택지 이름이다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy payse_app, fixture_debug_screen, my_info_screen 외 33곳
+  /// @modified 2026-10-31 - 물려받은 월급 주기는 'M/D – M/D'(원래 경계 그대로)다.
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   String title(PeriodSelection selection) => switch (selection.kind) {
     PeriodKind.thisMonth => _monthTitle(last.substring(0, 7)),
     PeriodKind.month => _monthTitle(selection.month!),
-    PeriodKind.cycle => '${_md(selection.start!)} – ${_md(selection.end!)}',
+    PeriodKind.cycle => '${_md(selection.start!)} ~ ${_md(selection.end!)}',
     _ => selection.name,
   };
 

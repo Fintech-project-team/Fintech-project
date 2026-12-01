@@ -86,7 +86,7 @@ void main() {
       reason: '이번 기간 내역 보기와 헷갈려 글자 진입은 두지 않는다',
     );
     expect(findDrawnText('월급까지 6일'), findsOneWidget);
-    expect(findDrawnText('9/25 – 10/24'), findsOneWidget);
+    expect(findDrawnText('9/25 ~ 10/24'), findsOneWidget);
     expect(findDrawnText('10월 19일 12:00 기준'), findsOneWidget);
     expect(findDrawnTextContaining('1,300,000'), findsOneWidget);
     expectRow('home-row-balance', '계산에 포함한 계좌 잔액');
@@ -177,7 +177,16 @@ void main() {
   testWidgets('정보 부족: 공통 더미(근거 부재)는 통일 문구와 사유를 보이고 0원이 없다', (tester) async {
     await tester.pumpWidget(home(calculate(readSource('alpha-ready'))));
     expect(findDrawnText('아직 계산할 수 없어요'), findsOneWidget);
-    expect(findDrawnText('9/25에 예정된 월급의 입금 여부를 확인할 정보가 없어요.'), findsOneWidget);
+    expect(
+      findDrawnText('9/25에 예정된 월급의 입금 여부를 확인할 정보가 없어요.'),
+      findsNothing,
+      reason: '안내 띠가 펼쳐져 있으면 같은 사유를 금액 아래에 반복하지 않는다',
+    );
+    expect(
+      findDrawnTextContaining('9월 25일에 예정된 월급의 입금 여부를 확인하지 못했어요.'),
+      findsOneWidget,
+      reason: '사유는 안내 띠 안에서 한 번',
+    );
     expect(findDrawnText('월급 입금 확인 필요'), findsOneWidget);
     expect(moonLit(tester), isNull, reason: '주기를 정할 수 없으면 위상 없는 자리 표시');
     expectRow('home-row-balance', '2,000,000원');
@@ -753,8 +762,9 @@ void main() {
       expect(findDrawnText('새 정보를 불러오지 못했어요'), findsOneWidget);
       expect(findDrawnText('아직 계산할 수 없어요'), findsOneWidget);
       expect(
-        findDrawnText('9/25에 예정된 월급의 입금 여부를 확인할 정보가 없어요.'),
+        findDrawnTextContaining('9월 25일에 예정된 월급의 입금 여부를 확인하지 못했어요.'),
         findsOneWidget,
+        reason: '펼친 안내 띠 안의 사유',
       );
       expect(findDrawnText('다시 시도'), findsOneWidget);
       expect(find.byKey(const ValueKey('home-salary-notice')), findsOneWidget);

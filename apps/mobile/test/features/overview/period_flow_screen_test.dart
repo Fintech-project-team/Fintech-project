@@ -70,7 +70,7 @@ Finder _in(String key, String text) => find.descendant(
 void main() {
   testWidgets('정상: 계산 결과의 월급 주기와 계산에 포함한 계좌·카드만, 제외 계좌 거래는 없다', (tester) async {
     await _pump(tester, alphaWithReceipt());
-    expect(findDrawnText('9/25 – 10/24'), findsOneWidget);
+    expect(findDrawnText('9/25 ~ 10/24'), findsOneWidget);
     expect(findDrawnText('이번 월급 주기의 거래'), findsOneWidget);
     final surfaceFinder = find.byKey(const ValueKey('tab-purpose-surface'));
     final surface = tester.widget<Container>(surfaceFinder);
@@ -313,7 +313,7 @@ void main() {
     expect(find.byType(InstrumentPage), findsOneWidget);
     expect(_in('account-tx-title', '입출금 통장'), findsOneWidget);
     expect(findDrawnText('계산에 포함'), findsOneWidget);
-    expect(_in('period-title', '9/25 – 10/24'), findsOneWidget);
+    expect(_in('period-title', '9/25 ~ 10/24'), findsOneWidget);
     final list = find.descendant(
       of: find.byKey(const ValueKey('transactions-list')),
       matching: find.byType(Scrollable),
@@ -347,7 +347,7 @@ void main() {
     expect(_in('account-tx-title', '현대 신용카드'), findsOneWidget);
     expect(findDrawnText('카드 사용·환불'), findsOneWidget);
     expect(
-      _in('period-title', '9/25 – 10/24'),
+      _in('period-title', '9/25 ~ 10/24'),
       findsOneWidget,
       reason: '바꾸기 뒤 기간 유지',
     );
@@ -373,7 +373,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(InstrumentPage), findsNothing);
     expect(_in('flow-chip-kind', '계좌 입출금'), findsOneWidget, reason: '부모 조건 유지');
-    expect(findDrawnText('9/25 – 10/24'), findsOneWidget, reason: '부모 기간 유지');
+    expect(findDrawnText('9/25 ~ 10/24'), findsOneWidget, reason: '부모 기간 유지');
     final accounts = state.value.calculation.snapshot.accounts!;
     expect(
       [

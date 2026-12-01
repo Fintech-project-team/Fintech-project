@@ -160,13 +160,13 @@ void main() {
       final pins = await _pins();
       final vm = PinChangeViewModel(pins);
       await _type(vm, '111111');
-      expect(vm.error, '비밀번호가 맞지 않아요 (1/5)');
+      expect(vm.error, '비밀번호가 맞지 않아요. (1/5)');
       expect(await pins.failureCount(), 1);
       for (var i = 0; i < 4; i++) {
         await _type(vm, '111111');
       }
       expect(vm.recoveryRequired, isTrue);
-      expect(vm.error, '비밀번호를 5번 틀렸어요');
+      expect(vm.error, '비밀번호를 5번 틀렸어요.');
       await _type(vm, _old);
       expect(vm.phase, PinChangePhase.current, reason: '5번 뒤에는 맞는 비밀번호도 받지 않음');
       final reopened = PinChangeViewModel(pins);
@@ -178,13 +178,13 @@ void main() {
       final vm = PinChangeViewModel(await _pins());
       await _type(vm, _old);
       await _type(vm, _old);
-      expect(vm.error, '지금 쓰는 비밀번호와 다르게 만들어주세요');
+      expect(vm.error, '지금 쓰는 비밀번호와 다르게 만들어 주세요.');
       expect(vm.phase, PinChangePhase.create);
       await _type(vm, '123456');
-      expect(vm.error, '같은 숫자나 연속된 숫자는 쓸 수 없어요');
+      expect(vm.error, '같은 숫자나 연속된 숫자는 쓸 수 없어요.');
       await _type(vm, _new);
       await _type(vm, '258037');
-      expect(vm.error, '비밀번호가 일치하지 않아요. 다시 입력해주세요');
+      expect(vm.error, '비밀번호가 일치하지 않아요. 다시 입력해 주세요.');
       expect(vm.phase, PinChangePhase.create);
       expect(vm.completed, isFalse);
     });
@@ -206,13 +206,13 @@ void main() {
       final env = _Env();
       await tester.runAsync(env.init);
       final results = await _pump(tester, env);
-      expect(find.text('지금 쓰는 비밀번호를\n입력해주세요'), findsOneWidget);
+      expect(find.text('지금 쓰는 비밀번호를\n입력해 주세요'), findsOneWidget);
       expect(find.text('비밀번호를 잊었어요'), findsOneWidget);
       await _enter(tester, _old);
-      expect(find.text('새 비밀번호 6자리를\n만들어주세요'), findsOneWidget);
+      expect(find.text('새 비밀번호 6자리를\n만들어 주세요'), findsOneWidget);
       expect(find.text('비밀번호를 잊었어요'), findsNothing);
       await _enter(tester, _new);
-      expect(find.text('새 비밀번호를 한 번 더\n입력해주세요'), findsOneWidget);
+      expect(find.text('새 비밀번호를 한 번 더\n입력해 주세요'), findsOneWidget);
       await _enter(tester, _new);
       expect(results, [true]);
       expect(find.text('열기'), findsOneWidget);
@@ -225,7 +225,7 @@ void main() {
       await _enter(tester, _old);
       await tester.tap(find.byTooltip('뒤로'));
       await tester.pumpAndSettle();
-      expect(find.text('지금 쓰는 비밀번호를\n입력해주세요'), findsOneWidget);
+      expect(find.text('지금 쓰는 비밀번호를\n입력해 주세요'), findsOneWidget);
       await tester.tap(find.byTooltip('뒤로'));
       await tester.pumpAndSettle();
       expect(results, [false]);
@@ -242,8 +242,8 @@ void main() {
       for (var i = 0; i < 5; i++) {
         await _enter(tester, '111111');
       }
-      expect(find.text('비밀번호를 5번 틀렸어요'), findsOneWidget);
-      expect(find.text('본인 확인 후 비밀번호를 다시 만들 수 있어요'), findsOneWidget);
+      expect(find.text('비밀번호를 5번 틀렸어요.'), findsOneWidget);
+      expect(find.text('본인 확인 후 비밀번호를 다시 만들 수 있어요.'), findsOneWidget);
       expect(find.byKey(const ValueKey('pin-key-1')), findsNothing);
       expect(find.text('본인 확인하기'), findsOneWidget);
     });
@@ -268,7 +268,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
       await tester.pumpAndSettle();
-      expect(find.text('앱 비밀번호 6자리를\n만들어주세요'), findsOneWidget);
+      expect(find.text('앱 비밀번호 6자리를\n만들어 주세요'), findsOneWidget);
       await _enter(tester, _new);
       await _enter(tester, _new);
       expect(results, [true]);

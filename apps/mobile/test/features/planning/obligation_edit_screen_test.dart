@@ -188,7 +188,7 @@ void main() {
     await _save(tester);
     expect(find.byKey(const ValueKey('edit-band-unknown')), findsOneWidget);
     expect(find.text('추가 결과를 확인하지 못했어요'), findsOneWidget);
-    expect(_saveLabel(tester), '다시 시도하기');
+    expect(_saveLabel(tester), '다시 시도');
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('edit-label')),
@@ -218,7 +218,7 @@ void main() {
     expect(find.byKey(const ValueKey('edit-band-stale')), findsOneWidget);
     expect(find.byKey(const ValueKey('edit-preview-pending')), findsOneWidget);
     await tester.runAsync(() async {
-      await tester.tap(find.text('최신 정보 불러오기'));
+      await tester.tap(find.text('다시 불러오기'));
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
@@ -430,7 +430,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('edit-band-unknown')), findsOneWidget);
-    expect(_saveLabel(tester), '다시 시도하기');
+    expect(_saveLabel(tester), '다시 시도');
     expect(
       tester
           .widget<FilledButton>(find.byKey(const ValueKey('edit-save')))

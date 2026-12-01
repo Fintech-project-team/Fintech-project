@@ -322,7 +322,7 @@ void main() {
 
     test('경계는 그대로 쓰고 기준일 뒤로는 늘리지 않는다', () {
       expect(bounds.range(cycle), ('2026-09-25', '2026-10-19'));
-      expect(bounds.title(cycle), '9/25 – 10/24');
+      expect(bounds.title(cycle), '9/25 ~ 10/24');
       expect(bounds.monthOf(cycle), isNull, reason: '월 이동 화살표 없음');
     });
 

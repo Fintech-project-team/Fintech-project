@@ -73,7 +73,7 @@ void _consentAll(ConnectionFlowController c, Set<String> codes) {
 }
 
 const _selectHeading = '어느 금융사의 정보를\n불러올까요?';
-const _cardWarning = '쓸 수 있는 돈을 계산하려면 은행을 1곳 이상 골라주세요.';
+const _cardWarning = '쓸 수 있는 돈을 계산하려면 은행을 1곳 이상 골라 주세요.';
 const _consentWarning = '은행 1곳 이상 동의해야 계좌를 불러올 수 있어요.';
 
 void main() {
@@ -326,7 +326,7 @@ void main() {
       );
       expect(find.text('국민은행 제외하고 계속하기'), findsOneWidget);
       expect(_enabled(tester, '국민은행 제외하고 계속하기'), isFalse);
-      expect(find.text('계산할 은행 계좌가 없어요. 은행을 다시 시도해주세요.'), findsOneWidget);
+      expect(find.text('계산할 은행 계좌가 없어요. 은행을 다시 시도해 주세요.'), findsOneWidget);
     });
 
     testWidgets(
@@ -384,10 +384,10 @@ void main() {
         );
         await _show(tester, AccountSelectScreen(controller: c, onSaved: () {}));
         expect(
-          find.text('쓸 수 있는 돈 계산에 넣을 계좌를 골라주세요.\n선택하지 않아도 금융사 연결은 유지돼요.'),
+          find.text('쓸 수 있는 돈 계산에 넣을 계좌를 골라 주세요.\n선택하지 않아도 금융사 연결은 유지돼요.'),
           findsOneWidget,
         );
-        expect(find.text('계산에 사용할 계좌를 1개 이상 골라주세요.'), findsOneWidget);
+        expect(find.text('계산에 사용할 계좌를 1개 이상 골라 주세요.'), findsOneWidget);
         expect(_enabled(tester, '이 계좌로 계산하기'), isFalse);
         expect(
           find.byKey(const ValueKey('excluded-reserve-hint')),
@@ -959,7 +959,7 @@ void main() {
         waits[1].complete();
         await tester.pumpAndSettle();
         expect(find.text('연결할 수 있는 금융사\n9곳을 찾았어요'), findsOneWidget);
-        expect(find.text('이제 불러올 금융사를 골라주세요.'), findsOneWidget);
+        expect(find.text('이제 불러올 금융사를 골라 주세요.'), findsOneWidget);
         expect(step('entry-step-cards', '4곳 찾았어요'), findsOneWidget);
         expect(waits, hasLength(2), reason: '다 찾은 뒤 자동 이동 대기 없음');
         expect(find.text(_selectHeading), findsNothing);
@@ -1015,7 +1015,7 @@ void main() {
       await tester.tap(find.text('계속하기'));
       await tester.pumpAndSettle();
       expect(repo.linkCalls.single.$1, ['bank.kb']);
-      expect(find.text('쓸 수 있는 돈을 계산할\n계좌를 골라주세요'), findsOneWidget);
+      expect(find.text('쓸 수 있는 돈을 계산할\n계좌를 골라 주세요'), findsOneWidget);
       const kbAccount = ValueKey(
         'account-1d383795-5b7c-56f9-9535-ff418040183d',
       );
@@ -1071,7 +1071,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('쓸 수 있는 돈을 계산할\n계좌를 골라주세요'), findsOneWidget);
+      expect(find.text('쓸 수 있는 돈을 계산할\n계좌를 골라 주세요'), findsOneWidget);
       expect(find.byTooltip('뒤로'), findsNothing);
       await tester.tap(
         find.byKey(
