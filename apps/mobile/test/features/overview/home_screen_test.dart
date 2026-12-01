@@ -15,6 +15,7 @@ import 'package:payse/shared/design/payse_theme.dart';
 import '../../data/calculation_input_adapter_test.dart'
     show alphaWithReceipt, salaryOf, septemberSalaryTx;
 import '../../data/connection/connection_test_utils.dart';
+import '../../support/drawn_text.dart';
 
 Widget home(
   HomeCalculation calculation, {
@@ -37,7 +38,7 @@ double? moonLit(WidgetTester tester) =>
 
 /// 2026-10-26: 홈 장부 행 [key] 안에 [text]가 보이는지 확인한다.
 void expectRow(String key, String text) => expect(
-  find.descendant(of: find.byKey(ValueKey(key)), matching: find.text(text)),
+  find.descendant(of: find.byKey(ValueKey(key)), matching: findDrawnText(text)),
   findsOneWidget,
   reason: '$key 행의 $text',
 );
@@ -67,7 +68,7 @@ void main() {
     final r = calculation.result;
     expect(r.b! - r.rEff! - r.e!, r.u, reason: '장부 금액의 합이 U와 같다');
     await tester.pumpWidget(home(calculation));
-    expect(find.textContaining(HomeScreen.amountLabel), findsOneWidget);
+    expect(findDrawnTextContaining(HomeScreen.amountLabel), findsOneWidget);
     expect(
       find.byKey(const ValueKey('amount-label-chip')),
       findsOneWidget,
@@ -77,24 +78,17 @@ void main() {
     expect(chevron, findsOneWidget, reason: '계산 내역 진입 ›는 큰 금액 오른쪽');
     expect(
       tester.getCenter(chevron).dx,
-      greaterThan(
-        tester
-            .getTopRight(find.textContaining('1,300,000', findRichText: true))
-            .dx,
-      ),
+      greaterThan(tester.getTopRight(findDrawnTextContaining('1,300,000')).dx),
     );
     expect(
-      find.text('계산 내역 보기'),
+      findDrawnText('계산 내역 보기'),
       findsNothing,
       reason: '이번 기간 내역 보기와 헷갈려 글자 진입은 두지 않는다',
     );
-    expect(find.text('월급까지 6일'), findsOneWidget);
-    expect(find.text('9/25 – 10/24'), findsOneWidget);
-    expect(find.text('10월 19일 12:00 기준'), findsOneWidget);
-    expect(
-      find.textContaining('1,300,000', findRichText: true),
-      findsOneWidget,
-    );
+    expect(findDrawnText('월급까지 6일'), findsOneWidget);
+    expect(findDrawnText('9/25 – 10/24'), findsOneWidget);
+    expect(findDrawnText('10월 19일 12:00 기준'), findsOneWidget);
+    expect(findDrawnTextContaining('1,300,000'), findsOneWidget);
     expectRow('home-row-balance', '계산에 포함한 계좌 잔액');
     expectRow('home-row-balance', '2,000,000원');
     expectRow('home-row-reserve', '−340,000원');
@@ -103,7 +97,7 @@ void main() {
     expectRow('home-row-scheduled', '월급일 전 2건');
     expect(find.byKey(const ValueKey('composition-bar')), findsOneWidget);
     expect(find.byType(ColorChipLabel), findsNothing, reason: '홈 구성 바는 범례가 없다');
-    expect(find.textContaining('다시 빼지 않아요'), findsNothing);
+    expect(findDrawnTextContaining('다시 빼지 않아요'), findsNothing);
     expect(find.byKey(const ValueKey('home-salary-notice')), findsNothing);
     expect(find.byKey(const ValueKey('home-first-calc-button')), findsNothing);
     expect(find.byKey(const ValueKey('home-negative-notice')), findsNothing);
@@ -160,13 +154,13 @@ void main() {
     }
     await tester.pumpWidget(home(calculate(json)));
     expect(find.byKey(const ValueKey('home-negative-notice')), findsOneWidget);
-    expect(find.text('계획한 금액보다 잔액이 부족해요'), findsOneWidget);
+    expect(findDrawnText('계획한 금액보다 잔액이 부족해요'), findsOneWidget);
     expect(
-      find.text('남겨둘 돈과 예정 지출을 모두 확보하려면 500,000원이 더 필요해요.'),
+      findDrawnText('남겨둘 돈과 예정 지출을 모두 확보하려면 500,000원이 더 필요해요.'),
       findsOneWidget,
     );
-    expect(find.textContaining('−500,000', findRichText: true), findsOneWidget);
-    expect(find.text('0원'), findsNothing);
+    expect(findDrawnTextContaining('−500,000'), findsOneWidget);
+    expect(findDrawnText('0원'), findsNothing);
     expect(find.byKey(const ValueKey('composition-bar')), findsNothing);
     expect(
       find.descendant(
@@ -182,9 +176,9 @@ void main() {
 
   testWidgets('정보 부족: 공통 더미(근거 부재)는 통일 문구와 사유를 보이고 0원이 없다', (tester) async {
     await tester.pumpWidget(home(calculate(readSource('alpha-ready'))));
-    expect(find.text('아직 계산할 수 없어요'), findsOneWidget);
-    expect(find.text('9/25에 예정된 월급의 입금 여부를 확인할 정보가 없어요.'), findsOneWidget);
-    expect(find.text('월급 입금 확인 필요'), findsOneWidget);
+    expect(findDrawnText('아직 계산할 수 없어요'), findsOneWidget);
+    expect(findDrawnText('9/25에 예정된 월급의 입금 여부를 확인할 정보가 없어요.'), findsOneWidget);
+    expect(findDrawnText('월급 입금 확인 필요'), findsOneWidget);
     expect(moonLit(tester), isNull, reason: '주기를 정할 수 없으면 위상 없는 자리 표시');
     expectRow('home-row-balance', '2,000,000원');
     expectRow('home-row-reserve', '계산 불가');
@@ -229,12 +223,12 @@ void main() {
       'confirmation': 'unknown',
     });
     await tester.pumpWidget(home(calculate(json)));
-    expect(find.text(AmountHero.unavailableText), findsOneWidget);
+    expect(findDrawnText(AmountHero.unavailableText), findsOneWidget);
     expect(
-      find.text('월급 예정일이 겹쳐 다음 월급일까지 쓸 수 있는 돈을 계산하지 못했어요.'),
+      findDrawnText('월급 예정일이 겹쳐 다음 월급일까지 쓸 수 있는 돈을 계산하지 못했어요.'),
       findsOneWidget,
     );
-    expect(find.text('0원'), findsNothing);
+    expect(findDrawnText('0원'), findsNothing);
     expect(
       find.byKey(const ValueKey('home-salary-notice')),
       findsNothing,
@@ -265,26 +259,26 @@ void main() {
 
   testWidgets('같은 예정일이어도 회차가 각자 입금 거래로 모두 확인되면 겹침 안내가 없다', (tester) async {
     await tester.pumpWidget(home(calculate(withAugustOnSameDate('confirmed'))));
-    expect(find.text(AmountHero.unavailableText), findsNothing);
-    expect(find.textContaining('월급 예정일이 겹쳐'), findsNothing);
+    expect(findDrawnText(AmountHero.unavailableText), findsNothing);
+    expect(findDrawnTextContaining('월급 예정일이 겹쳐'), findsNothing);
   });
 
   testWidgets('같은 예정일의 앞 회차만 미확인이면 계산을 제한하고 겹침 안내를 보인다', (tester) async {
     await tester.pumpWidget(home(calculate(withAugustOnSameDate('unknown'))));
-    expect(find.text(AmountHero.unavailableText), findsOneWidget);
+    expect(findDrawnText(AmountHero.unavailableText), findsOneWidget);
     expect(
-      find.text('월급 예정일이 겹쳐 다음 월급일까지 쓸 수 있는 돈을 계산하지 못했어요.'),
+      findDrawnText('월급 예정일이 겹쳐 다음 월급일까지 쓸 수 있는 돈을 계산하지 못했어요.'),
       findsOneWidget,
     );
   });
 
   testWidgets('입금 대기 09-14: 월급일 당일 입금 전, 반영 대기 의무를 경고로 알린다', (tester) async {
     await tester.pumpWidget(home(calculate(readSource('salary-wait'))));
-    expect(find.text('오늘은 월급일 · 입금 확인 전'), findsOneWidget);
+    expect(findDrawnText('오늘은 월급일 · 입금 확인 전'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-awaiting-notice')), findsOneWidget);
-    expect(find.text('월급 입금 확인 전이에요'), findsOneWidget);
+    expect(findDrawnText('월급 입금 확인 전이에요'), findsOneWidget);
     expect(
-      find.text(
+      findDrawnText(
         '예정 지출 410,000원은 현재 금액에 포함하지 않았어요. 입금이 확인되면 다음 기간의 지출과 함께 다시 계산해요.',
       ),
       findsOneWidget,
@@ -315,7 +309,7 @@ void main() {
       a['asOf'] = '2026-10-26T09:00:00+09:00';
     }
     await tester.pumpWidget(home(calculate(json)));
-    expect(find.text('월급 입금 확인 전'), findsOneWidget);
+    expect(findDrawnText('월급 입금 확인 전'), findsOneWidget);
   });
 
   testWidgets('정보 부족·미입금 내가 확인한 상태(입력 예시): 상태 라벨과 안내', (tester) async {
@@ -325,20 +319,20 @@ void main() {
         record: HomeSalaryRecord.reportedNotDeposited,
       ),
     );
-    expect(find.text('9/25 예정 월급 미입금 · 내가 확인한 상태'), findsOneWidget);
+    expect(findDrawnText('9/25 예정 월급 미입금 · 내가 확인한 상태'), findsOneWidget);
     expect(
-      find.text('월급 정보 확인 필요'),
+      findDrawnText('월급 정보 확인 필요'),
       findsOneWidget,
       reason: '별도 상태라 통일 문구를 쓰지 않는다',
     );
-    expect(find.text(AmountHero.unavailableText), findsOneWidget);
+    expect(findDrawnText(AmountHero.unavailableText), findsOneWidget);
     expect(moonLit(tester), isNull);
     expect(
-      find.text('현재는 쓸 수 있는 돈을 계산하기 어려워요. 입금되면 아래에서 거래를 선택해 주세요.'),
+      findDrawnText('현재는 쓸 수 있는 돈을 계산하기 어려워요. 입금되면 아래에서 거래를 선택해 주세요.'),
       findsOneWidget,
     );
-    expect(find.text('9/25에 예정된 월급의 입금 여부를 확인할 정보가 없어요.'), findsNothing);
-    expect(find.text(AmountHero.unavailableText), findsOneWidget);
+    expect(findDrawnText('9/25에 예정된 월급의 입금 여부를 확인할 정보가 없어요.'), findsNothing);
+    expect(findDrawnText(AmountHero.unavailableText), findsOneWidget);
     expectRow('home-row-balance', '2,000,000원');
     expect(
       find.byKey(const ValueKey('home-salary-notice')),
@@ -367,7 +361,7 @@ void main() {
         record: HomeSalaryRecord.resolvedAfterFirstCalc,
       ),
     );
-    expect(find.text('처음 계산 과정을 단계별로 보기'), findsOneWidget);
+    expect(findDrawnText('처음 계산 과정을 단계별로 보기'), findsOneWidget);
     expectDisabledButton(tester, 'home-first-calc-button');
     final ledger = tester.getRect(
       find.byKey(const ValueKey('home-row-scheduled')),
@@ -431,9 +425,9 @@ void main() {
     expect(calculation, isA<HomeCalculationDataError>());
     await tester.pumpWidget(home(calculation, onReload: () => reloads++));
     expect(find.byKey(const ValueKey('home-data-error')), findsOneWidget);
-    expect(find.textContaining('원', findRichText: true), findsNothing);
-    expect(find.textContaining('해결'), findsNothing);
-    await tester.tap(find.text('다시 불러오기'));
+    expect(findDrawnTextContaining('원'), findsNothing);
+    expect(findDrawnTextContaining('해결'), findsNothing);
+    await tester.tap(findDrawnText('다시 불러오기'));
     expect(reloads, 1);
   });
 
@@ -584,13 +578,10 @@ void main() {
       );
       await tester.pump();
       expect(find.byKey(const ValueKey('home-loading')), findsOneWidget);
-      expect(find.text('불러오는 중'), findsOneWidget);
-      expect(find.text('금융 정보를 불러오고 있어요'), findsOneWidget);
-      expect(
-        find.textContaining('1,300,000', findRichText: true),
-        findsNothing,
-      );
-      expect(find.text('2,000,000원'), findsNothing);
+      expect(findDrawnText('불러오는 중'), findsOneWidget);
+      expect(findDrawnText('금융 정보를 불러오고 있어요'), findsOneWidget);
+      expect(findDrawnTextContaining('1,300,000'), findsNothing);
+      expect(findDrawnText('2,000,000원'), findsNothing);
       expect(find.byKey(const ValueKey('home-reload')), findsNothing);
       expect(find.byType(MoonSkeleton), findsOneWidget);
       expect(find.byType(LoadingMoon), findsOneWidget);
@@ -626,7 +617,7 @@ void main() {
         ),
       );
       expect(moon.lit, 0.5);
-      expect(find.text('불러오는 중'), findsOneWidget);
+      expect(findDrawnText('불러오는 중'), findsOneWidget);
     });
 
     testWidgets('로딩 틀은 정상 홈과 같은 자리에 놓인다', (tester) async {
@@ -651,9 +642,7 @@ void main() {
             '남겨둘 돈',
             '예정 지출',
           ])
-            name: tester.getRect(
-              find.textContaining(name, findRichText: true).first,
-            ),
+            name: tester.getRect(findDrawnTextContaining(name).first),
           'moon': tester.getRect(
             refresh == HomeRefresh.loading
                 ? find.byType(MoonSkeleton)
@@ -738,15 +727,12 @@ void main() {
           ),
         ),
       );
-      expect(find.text('새 정보를 불러오지 못했어요'), findsOneWidget);
-      expect(find.text('이전에 불러온 정보를 보여드려요'), findsOneWidget);
-      expect(
-        find.textContaining('1,300,000', findRichText: true),
-        findsOneWidget,
-      );
-      expect(find.text('10월 19일 12:00 기준'), findsOneWidget);
+      expect(findDrawnText('새 정보를 불러오지 못했어요'), findsOneWidget);
+      expect(findDrawnText('이전에 불러온 정보를 보여드려요'), findsOneWidget);
+      expect(findDrawnTextContaining('1,300,000'), findsOneWidget);
+      expect(findDrawnText('10월 19일 12:00 기준'), findsOneWidget);
       expectRow('home-row-balance', '2,000,000원');
-      expect(find.textContaining('인터넷'), findsNothing);
+      expect(findDrawnTextContaining('인터넷'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('home-refresh-retry')));
       expect(retries, 1);
     });
@@ -764,10 +750,13 @@ void main() {
           ),
         ),
       );
-      expect(find.text('새 정보를 불러오지 못했어요'), findsOneWidget);
-      expect(find.text('아직 계산할 수 없어요'), findsOneWidget);
-      expect(find.text('9/25에 예정된 월급의 입금 여부를 확인할 정보가 없어요.'), findsOneWidget);
-      expect(find.text('다시 시도'), findsOneWidget);
+      expect(findDrawnText('새 정보를 불러오지 못했어요'), findsOneWidget);
+      expect(findDrawnText('아직 계산할 수 없어요'), findsOneWidget);
+      expect(
+        findDrawnText('9/25에 예정된 월급의 입금 여부를 확인할 정보가 없어요.'),
+        findsOneWidget,
+      );
+      expect(findDrawnText('다시 시도'), findsOneWidget);
       expect(find.byKey(const ValueKey('home-salary-notice')), findsOneWidget);
       expect(moonLit(tester), isNull);
     });
@@ -792,14 +781,14 @@ void main() {
         ),
       );
       expect(find.byKey(const ValueKey('home-load-failed')), findsOneWidget);
-      expect(find.text('금융 정보를 불러오지 못했어요'), findsOneWidget);
-      expect(find.text('정보를 불러온 뒤 쓸 수 있는 돈을 계산할 수 있어요'), findsOneWidget);
-      expect(find.text('아직 계산할 수 없어요'), findsOneWidget);
-      expect(find.text('월급 주기를 확인할 수 없어요'), findsOneWidget);
-      expect(find.text('불러오지 못함'), findsNWidgets(3));
-      expect(find.textContaining('기준'), findsNothing);
-      expect(find.text('다시 시도'), findsOneWidget);
-      expect(find.textContaining('원', findRichText: true), findsNothing);
+      expect(findDrawnText('금융 정보를 불러오지 못했어요'), findsOneWidget);
+      expect(findDrawnText('정보를 불러온 뒤 쓸 수 있는 돈을 계산할 수 있어요'), findsOneWidget);
+      expect(findDrawnText('아직 계산할 수 없어요'), findsOneWidget);
+      expect(findDrawnText('월급 주기를 확인할 수 없어요'), findsOneWidget);
+      expect(findDrawnText('불러오지 못함'), findsNWidgets(3));
+      expect(findDrawnTextContaining('기준'), findsNothing);
+      expect(findDrawnText('다시 시도'), findsOneWidget);
+      expect(findDrawnTextContaining('원'), findsNothing);
       expect(moonLit(tester), isNull);
       expect(find.byKey(const ValueKey('home-detail-button')), findsNothing);
     });

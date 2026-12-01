@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ko_text.dart';
 import 'payse_tokens.dart';
 
 /// 2026-10-20: 화면 폭 차콜 띠 형태의 주요 버튼(확정 홈 '계산 내역 보기').
@@ -24,7 +25,11 @@ class PrimaryButton extends StatelessWidget {
   final EdgeInsetsGeometry contentPadding;
   final bool back;
 
-  /// 2026-10-20: 활성은 차콜 바탕·흰 글자·옐로 화살표, 비활성은 회색 바탕을 반환한다.
+  /// 활성은 차콜 바탕·흰 글자·옐로 화살표, 비활성은 회색 바탕을 반환한다.
+  ///
+  /// @created 2026-10-20
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
@@ -60,7 +65,7 @@ class PrimaryButton extends StatelessWidget {
                     const SizedBox(width: PayseSpace.x4),
                   ],
                   Expanded(
-                    child: Text(
+                    child: KoText(
                       label,
                       textAlign: back ? TextAlign.right : TextAlign.left,
                       style: PayseTypography.button.copyWith(color: foreground),

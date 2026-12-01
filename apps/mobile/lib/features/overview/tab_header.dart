@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
 
 // 2026-11-01: 계좌·카드 탭 세 화면(이번 기간 내역·전체 거래·계좌 관리) 상단의 공통 순서(#163, 혜연 요청)는 목적 안내 →
@@ -24,12 +25,16 @@ class TabScope extends StatelessWidget {
 
   final String text;
 
-  /// 2026-11-01: 범위 문구를 반환한다.
+  /// 범위 문구를 반환한다.
+  ///
+  /// @created 2026-11-01
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Semantics(
       header: true,
-      child: Text(
+      child: KoText(
         text,
         style: const TextStyle(
           fontSize: 14,
@@ -62,7 +67,11 @@ class TabPurpose extends StatelessWidget {
   /// 2026-11-02: 차콜 면 위 설명 글자색(흰색 84%, 코치마크 안내 면 본문과 같음).
   static const Color descriptionColor = Color(0xD6FFFFFF);
 
-  /// 2026-11-02: 안내 영역을 반환한다.
+  /// 안내 영역을 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final text = description;
@@ -86,7 +95,7 @@ class TabPurpose extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text(
+                  child: KoText(
                     title,
                     key: const ValueKey('tab-purpose-title'),
                     style: const TextStyle(
@@ -101,7 +110,7 @@ class TabPurpose extends StatelessWidget {
             ],
           ),
           if (text != null)
-            Text(
+            KoText(
               text,
               key: const ValueKey('tab-purpose-description'),
               style: const TextStyle(
@@ -131,7 +140,11 @@ class TabLinkRow extends StatelessWidget {
   final String? trailing;
   final VoidCallback onTap;
 
-  /// 2026-11-01: 줄을 반환한다.
+  /// 줄을 반환한다.
+  ///
+  /// @created 2026-11-01
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final info = trailing;
@@ -151,7 +164,7 @@ class TabLinkRow extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: PayseSpace.x2,
                   children: [
-                    Text(
+                    KoText(
                       label,
                       style: const TextStyle(
                         fontSize: 14,
@@ -161,7 +174,7 @@ class TabLinkRow extends StatelessWidget {
                       ),
                     ),
                     if (info != null)
-                      Text(
+                      KoText(
                         info,
                         key: const ValueKey('tab-link-trailing'),
                         style: PayseTypography.caption,

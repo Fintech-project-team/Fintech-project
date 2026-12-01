@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/connection/financial_api.dart';
 import '../../data/financial_snapshot.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_text_field.dart';
 import '../../shared/design/payse_tokens.dart';
@@ -156,7 +157,11 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
     };
   }
 
-  /// 2026-10-29: 시트 본문을 반환한다. 키보드가 올라오면 그만큼 위로 올린다.
+  /// 시트 본문을 반환한다. 키보드가 올라오면 그만큼 위로 올린다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -203,7 +208,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                     child: Row(
                       children: [
                         const Expanded(
-                          child: Text(
+                          child: KoText(
                             '계좌 이름 바꾸기',
                             style: TextStyle(
                               fontSize: 17,
@@ -233,7 +238,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                       padding: const EdgeInsets.symmetric(
                         horizontal: PayseSpace.screenHorizontal,
                       ),
-                      child: Text(
+                      child: KoText(
                         '${institutionName(snapshot, account.institutionCode)} '
                         '${account.productName} ····${lastFour(account.maskedNumber)}',
                         key: const ValueKey('rename-target'),
@@ -297,7 +302,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                                     ),
                                     SizedBox(width: PayseSpace.x1),
                                     Expanded(
-                                      child: Text(
+                                      child: KoText(
                                         '한글, 영문, 숫자, 특수문자, 이모지만 쓸 수 있어요.',
                                         style: TextStyle(
                                           fontSize: 12,
@@ -308,7 +313,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                                     ),
                                   ],
                                 )
-                              : Text(
+                              : KoText(
                                   '비워두고 저장하면 원래 이름으로 돌아가요.',
                                   key: const ValueKey('rename-guide'),
                                   style: TextStyle(
@@ -321,7 +326,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                                 ),
                         ),
                         const SizedBox(width: PayseSpace.x3),
-                        Text(
+                        KoText(
                           '${_c.length}/${AccountNicknameRule.maxLength}',
                           key: const ValueKey('rename-count'),
                           style: const TextStyle(
@@ -359,7 +364,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        child: Text(
+                        child: KoText(
                           _c.save is SaveInProgress ? '저장하는 중' : '저장하기',
                         ),
                       ),

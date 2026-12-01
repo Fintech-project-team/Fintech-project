@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/financial_snapshot.dart';
 import '../../data/statement_relations.dart';
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../connection/connection_review.dart' show accountById, lastFour;
@@ -139,7 +140,11 @@ class CardBillScreen extends StatelessWidget {
   final String statementId;
   final List<SourceTransaction> transactions;
 
-  /// 2026-11-02: 화면을 반환한다. 청구를 찾지 못하면(새로고침 뒤 사라짐 등) 안내만 보인다.
+  /// 화면을 반환한다. 청구를 찾지 못하면(새로고침 뒤 사라짐 등) 안내만 보인다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final relations = StatementRelations(snapshot, transactions: transactions);
@@ -152,7 +157,7 @@ class CardBillScreen extends StatelessWidget {
         foregroundColor: PayseColors.textPrimary,
         centerTitle: false,
         titleSpacing: 0,
-        title: const Text(
+        title: const KoText(
           '카드 결제 상세',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
@@ -160,7 +165,7 @@ class CardBillScreen extends StatelessWidget {
       ),
       body: statement == null
           ? const Center(
-              child: Text(
+              child: KoText(
                 '청구 정보를 찾을 수 없어요',
                 key: ValueKey('bill-missing'),
                 style: PayseTypography.caption,
@@ -179,7 +184,11 @@ class _BillBody extends StatelessWidget {
   final StatementRelations relations;
   final Statement statement;
 
-  /// 2026-11-02: 본문을 반환한다.
+  /// 본문을 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final s = statement;
@@ -214,7 +223,7 @@ class _BillBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
+              KoText(
                 card == null
                     ? '카드 정보를 찾을 수 없어요'
                     : '${card.productName} ····${lastFour(card.maskedNumber)}',
@@ -227,8 +236,8 @@ class _BillBody extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: PayseSpace.x2),
-              const Text('이번 청구 금액', style: PayseTypography.caption),
-              Text(
+              const KoText('이번 청구 금액', style: PayseTypography.caption),
+              KoText(
                 formatKrw(s.amountKrw),
                 key: const ValueKey('bill-amount'),
                 style: const TextStyle(
@@ -285,7 +294,7 @@ class _BillBody extends StatelessWidget {
                       bottom: BorderSide(color: PayseColors.dividerSection),
                     ),
                   ),
-                  child: Text(
+                  child: KoText(
                     s.detailCompleteness == 'partial' ? '확인된 청구 항목' : '청구 항목',
                     style: const TextStyle(
                       fontSize: 16,
@@ -297,7 +306,7 @@ class _BillBody extends StatelessWidget {
                 if (!notice.band)
                   Padding(
                     padding: const EdgeInsets.only(top: PayseSpace.x2),
-                    child: Text(
+                    child: KoText(
                       notice.body,
                       key: const ValueKey('bill-note'),
                       style: PayseTypography.caption,
@@ -306,7 +315,7 @@ class _BillBody extends StatelessWidget {
                 if (billedAllMissing(s))
                   Padding(
                     padding: const EdgeInsets.only(top: PayseSpace.x1),
-                    child: Text(
+                    child: KoText(
                       billedMissingNote,
                       key: const ValueKey('bill-billed-missing'),
                       style: PayseTypography.caption,
@@ -339,7 +348,11 @@ class _InfoRow extends StatelessWidget {
   final String value;
   final bool muted;
 
-  /// 2026-11-02: 줄을 반환한다.
+  /// 줄을 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -352,7 +365,7 @@ class _InfoRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 88,
-            child: Text(
+            child: KoText(
               label,
               style: const TextStyle(
                 fontSize: 15,
@@ -363,7 +376,7 @@ class _InfoRow extends StatelessWidget {
           ),
           const SizedBox(width: PayseSpace.x4),
           Expanded(
-            child: Text(
+            child: KoText(
               value,
               key: ValueKey('bill-info-$label'),
               textAlign: TextAlign.right,
@@ -389,7 +402,11 @@ class _BillLineRow extends StatelessWidget {
 
   final BillLine line;
 
-  /// 2026-11-02: 줄을 반환한다.
+  /// 줄을 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final billed = line.billedKrw;
@@ -406,7 +423,7 @@ class _BillLineRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                KoText(
                   line.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -418,9 +435,9 @@ class _BillLineRow extends StatelessWidget {
                   ),
                 ),
                 if (line.sub.isNotEmpty)
-                  Text(line.sub, style: PayseTypography.caption),
+                  KoText(line.sub, style: PayseTypography.caption),
                 if (line.notes.isNotEmpty)
-                  Text(
+                  KoText(
                     line.notes.join(' · '),
                     style: PayseTypography.caption.copyWith(
                       color: PayseColors.textPrimary,
@@ -434,13 +451,13 @@ class _BillLineRow extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
+                KoText(
                   formatKrw(billed),
                   style: PayseTypography.ledgerAmount.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const Text('이번 청구', style: PayseTypography.caption),
+                const KoText('이번 청구', style: PayseTypography.caption),
               ],
             ),
           ],

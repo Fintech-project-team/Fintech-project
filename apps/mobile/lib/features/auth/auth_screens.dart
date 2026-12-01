@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../shared/design/code_timer_field.dart';
 import '../../shared/design/confirm_dialog.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/moon_glyph.dart';
 import '../../shared/design/payse_text_field.dart';
 import '../../shared/design/payse_tokens.dart';
@@ -74,14 +75,18 @@ class _Heading extends StatelessWidget {
 
   final String title;
 
-  /// 2026-10-21: 제목을 반환한다.
+  /// 제목을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: PayseSpace.x2),
       child: Semantics(
         header: true,
-        child: Text(
+        child: KoText(
           title,
           style: const TextStyle(
             fontSize: 22,
@@ -102,7 +107,11 @@ class StartScreen extends StatelessWidget {
 
   final VoidCallback onStart;
 
-  /// 2026-10-21: 달 표시·PAYSE 표기와 시작 버튼을 반환한다.
+  /// 달 표시·PAYSE 표기와 시작 버튼을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return AuthPage(
@@ -114,7 +123,7 @@ class StartScreen extends StatelessWidget {
           const SizedBox(height: PayseSpace.x5),
           Semantics(
             header: true,
-            child: const Text(
+            child: const KoText(
               'PAYSE',
               style: TextStyle(
                 fontSize: 28,
@@ -125,7 +134,7 @@ class StartScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: PayseSpace.x3),
-          const Text(
+          const KoText(
             '다음 월급일까지 쓸 수 있는 돈을\n한눈에 확인해요',
             style: TextStyle(
               fontSize: 17,
@@ -219,7 +228,11 @@ class TermDetailScreen extends StatelessWidget {
 
   final String title;
 
-  /// 2026-10-21: 제목과 본문 자리 안내를 반환한다.
+  /// 제목과 본문 자리 안내를 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return AuthPage(
@@ -228,7 +241,7 @@ class TermDetailScreen extends StatelessWidget {
         children: [
           _Heading(title),
           const SizedBox(height: PayseSpace.x5),
-          const Text(
+          const KoText(
             '약관 본문이 들어갈 자리예요.',
             style: TextStyle(fontSize: 15, color: PayseColors.textSecondary),
           ),
@@ -276,7 +289,11 @@ class _IdentityScreenState extends State<IdentityScreen> {
     if (draft != null) widget.onSubmitted(draft);
   }
 
-  /// 2026-10-21: 제목, 두 입력칸, 인증번호 받기 버튼을 반환한다.
+  /// 제목, 두 입력칸, 인증번호 받기 버튼을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -288,7 +305,7 @@ class _IdentityScreenState extends State<IdentityScreen> {
             const _Heading('본인 확인 정보를\n입력해주세요'),
             if (widget.notice != null) ...[
               const SizedBox(height: 6),
-              Text(
+              KoText(
                 widget.notice!,
                 key: const ValueKey('identity-notice'),
                 style: const TextStyle(

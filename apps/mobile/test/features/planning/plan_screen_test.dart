@@ -5,6 +5,7 @@ import 'package:payse/features/overview/home_calculation.dart';
 import 'package:payse/features/overview/overview_links.dart';
 import 'package:payse/features/planning/card_bill_screen.dart';
 import 'package:payse/features/planning/plan_screen.dart';
+import 'package:payse/shared/design/ko_text.dart';
 import 'package:payse/shared/design/payse_theme.dart';
 
 import '../../data/calculation_input_adapter_test.dart' show alphaWithReceipt;
@@ -60,7 +61,7 @@ String? _title(WidgetTester tester) => tester
     .widget<Text>(
       find.descendant(
         of: find.byKey(const ValueKey('plan-period')),
-        matching: find.byType(Text),
+        matching: find.byType(KoText),
       ),
     )
     .data;

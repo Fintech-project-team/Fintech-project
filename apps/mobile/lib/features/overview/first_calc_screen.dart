@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:payse_calculation/payse_calculation.dart' as calc;
 
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../../shared/design/primary_button.dart';
 import 'calculation_detail_screen.dart';
@@ -449,7 +450,11 @@ class _TopBar extends StatelessWidget {
   final int step;
   final VoidCallback? onSkip;
 
-  /// 2026-10-27: 머리 줄을 반환한다.
+  /// 머리 줄을 반환한다.
+  ///
+  /// @created 2026-10-27
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final skip = onSkip;
@@ -500,7 +505,7 @@ class _TopBar extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                child: const Text('홈으로 가기'),
+                child: const KoText('홈으로 가기'),
               ),
           ],
         ),
@@ -518,7 +523,11 @@ class _Heading extends StatelessWidget {
   final String title;
   final String? asOf;
 
-  /// 2026-10-27: 머리를 반환한다.
+  /// 머리를 반환한다.
+  ///
+  /// @created 2026-10-27
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final basis = asOf;
@@ -532,7 +541,7 @@ class _Heading extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          KoText(
             eyebrow,
             style: const TextStyle(
               fontSize: 14,
@@ -544,7 +553,7 @@ class _Heading extends StatelessWidget {
           const SizedBox(height: 6),
           Semantics(
             header: true,
-            child: Text(
+            child: KoText(
               title,
               style: const TextStyle(
                 fontSize: 24,
@@ -557,7 +566,7 @@ class _Heading extends StatelessWidget {
           ),
           if (basis != null) ...[
             const SizedBox(height: 6),
-            Text(
+            KoText(
               '${financialAsOfLabel(basis)} 금융정보 기준',
               style: DetailTypography.secondary,
             ),
@@ -625,6 +634,7 @@ class _Receipt extends StatelessWidget {
   /// @created 2026-10-27
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 합계 금액이 남는 폭 왼쪽에 놓여 끝선이 안쪽으로 들어가던 배치를 고침
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final u = result;
@@ -690,7 +700,7 @@ class _Receipt extends StatelessWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerRight,
-                          child: Text(
+                          child: KoText(
                             formatKrw(u),
                             key: const ValueKey('first-calc-result'),
                             semanticsLabel: spokenKrw(u),
@@ -707,7 +717,7 @@ class _Receipt extends StatelessWidget {
                 if (u < 0)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text(
+                    child: KoText(
                       '남겨둘 돈과 예정 지출을 모두 확보하려면\n${formatKrw(-u)}이 더 필요해요.',
                       textAlign: TextAlign.right,
                       style: DetailTypography.secondary,
@@ -721,8 +731,12 @@ class _Receipt extends StatelessWidget {
     );
   }
 
-  /// 2026-10-27: 행 [row]와 하위 항목을 반환한다.
-  /// 2026-10-28: 첫 행이 아니면 위에 행 구분선을 둔다. 현재 행([current])만 하위 내역을 펼치고, 지난 행([dim])은 흐리게 한다.
+  /// 행 [row]와 하위 항목을 반환한다.
+  ///
+  /// @created 2026-10-27
+  /// @usedBy _Receipt.build
+  /// @modified 2026-10-28 - 첫 행이 아니면 위에 행 구분선을 둔다. 현재 행([current])만 하위 내역을 펼치고, 지난 행([dim])은 흐리게 한다.
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Widget _row(
     _ReceiptRow row, {
     required int index,
@@ -759,7 +773,7 @@ class _Receipt extends StatelessWidget {
                             style: DetailTypography.row,
                           ),
                           if (row.count != null)
-                            Text(
+                            KoText(
                               '· ${row.count}',
                               style: DetailTypography.secondary.copyWith(
                                 fontWeight: FontWeight.w500,
@@ -770,7 +784,7 @@ class _Receipt extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: PayseSpace.x3),
-                    Text(row.amount, style: DetailTypography.row),
+                    KoText(row.amount, style: DetailTypography.row),
                   ],
                 ),
               ),
@@ -796,7 +810,11 @@ class _Receipt extends StatelessWidget {
     );
   }
 
-  /// 2026-10-27: 하위 항목 한 줄을 반환한다.
+  /// 하위 항목 한 줄을 반환한다.
+  ///
+  /// @created 2026-10-27
+  /// @usedBy _Receipt._row, _HeldGroup.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
   static Widget _itemRow(_Item item) {
     return MergeSemantics(
       child: Row(
@@ -808,7 +826,7 @@ class _Receipt extends StatelessWidget {
               children: [
                 Text.rich(
                   TextSpan(
-                    text: item.name,
+                    text: keepKoreanWords(item.name),
                     children: [
                       if (item.inline != null)
                         TextSpan(
@@ -820,12 +838,12 @@ class _Receipt extends StatelessWidget {
                   style: DetailTypography.body,
                 ),
                 if (item.secondary != null)
-                  Text(item.secondary!, style: DetailTypography.secondary),
+                  KoText(item.secondary!, style: DetailTypography.secondary),
               ],
             ),
           ),
           const SizedBox(width: PayseSpace.x3),
-          Text(item.amount, style: DetailTypography.body),
+          KoText(item.amount, style: DetailTypography.body),
         ],
       ),
     );
@@ -839,7 +857,11 @@ class _StatusLabel extends StatelessWidget {
 
   final String text;
 
-  /// 2026-10-27: 라벨을 반환한다.
+  /// 라벨을 반환한다.
+  ///
+  /// @created 2026-10-27
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -850,7 +872,7 @@ class _StatusLabel extends StatelessWidget {
         color: PayseColors.surfaceMuted,
         borderRadius: BorderRadius.circular(PayseRadius.sm),
       ),
-      child: Text(
+      child: KoText(
         text,
         style: const TextStyle(
           fontSize: 13,
@@ -869,7 +891,11 @@ class _AwaitingBand extends StatelessWidget {
 
   final int totalKrw;
 
-  /// 2026-10-27: 띠를 반환한다.
+  /// 띠를 반환한다.
+  ///
+  /// @created 2026-10-27
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -892,7 +918,7 @@ class _AwaitingBand extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                const KoText(
                   '아직 월급 입금이 확인되지 않았어요',
                   style: TextStyle(
                     fontSize: 15,
@@ -902,7 +928,7 @@ class _AwaitingBand extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                KoText(
                   '입금 확인 후 반영할 지출 ${formatKrw(totalKrw)}은 지금 계산에서 빼지 않아요. '
                   '월급 입금이 확인되면 남은 지출을 반영해 다시 계산해요.',
                   style: const TextStyle(
@@ -933,7 +959,11 @@ class _HeldGroup extends StatelessWidget {
   final String total;
   final List<_Item> items;
 
-  /// 2026-10-27: 묶음 제목·합계와 항목을 반환한다.
+  /// 묶음 제목·합계와 항목을 반환한다.
+  ///
+  /// @created 2026-10-27
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -956,13 +986,13 @@ class _HeldGroup extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 2,
                     children: [
-                      Text(
+                      KoText(
                         '입금 확인 후 반영할 지출',
                         style: DetailTypography.row.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      Text(
+                      KoText(
                         '· $count건',
                         style: DetailTypography.secondary.copyWith(
                           fontWeight: FontWeight.w500,
@@ -972,7 +1002,7 @@ class _HeldGroup extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: PayseSpace.x3),
-                Text(
+                KoText(
                   total,
                   key: const ValueKey('first-calc-held-total'),
                   style: DetailTypography.body,
@@ -1005,7 +1035,11 @@ class _Note extends StatelessWidget {
 
   final String text;
 
-  /// 2026-10-27: 문장을 반환한다.
+  /// 문장을 반환한다.
+  ///
+  /// @created 2026-10-27
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -1015,7 +1049,7 @@ class _Note extends StatelessWidget {
         PayseSpace.screenHorizontal,
         0,
       ),
-      child: Text(
+      child: KoText(
         text,
         style: const TextStyle(
           fontSize: 13,
@@ -1153,7 +1187,11 @@ class _StartScreenState extends State<_StartScreen>
     );
   }
 
-  /// 2026-10-28: 달·안내·홈으로 가기를 반환한다.
+  /// 달·안내·홈으로 가기를 반환한다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final moon = CurvedAnimation(
@@ -1187,7 +1225,7 @@ class _StartScreenState extends State<_StartScreen>
                       ).animate(text),
                       child: const Column(
                         children: [
-                          Text(
+                          KoText(
                             '이제 홈에서 확인하세요',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -1198,7 +1236,7 @@ class _StartScreenState extends State<_StartScreen>
                             ),
                           ),
                           SizedBox(height: PayseSpace.x2),
-                          Text(
+                          KoText(
                             '다음 월급일까지 쓸 수 있는 돈을\n홈에서 확인할 수 있어요.',
                             textAlign: TextAlign.center,
                             style: TextStyle(

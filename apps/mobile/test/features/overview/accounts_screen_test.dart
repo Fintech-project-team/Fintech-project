@@ -11,11 +11,13 @@ import 'package:payse/features/connection/connection_screens.dart';
 import 'package:payse/features/connection/salary_settings_screen.dart';
 import 'package:payse/features/overview/accounts_screen.dart';
 import 'package:payse/features/overview/home_calculation.dart';
+import 'package:payse/shared/design/ko_text.dart';
 import 'package:payse/shared/design/payse_theme.dart';
 import 'package:payse/shared/design/payse_tokens.dart';
 
 import '../../data/connection/connection_test_utils.dart';
 import '../connection/connection_test_support.dart';
+import '../../support/drawn_text.dart';
 
 const _kbDemand = '6069b37a-abf5-56fc-8bf0-153f5301fd1c';
 const _shinhanSavings = '67521b1b-de86-54cf-98ba-91bb04d0a256';
@@ -170,7 +172,7 @@ String _detail(WidgetTester tester, String id) => tester
     .widgetList<Text>(
       find.descendant(
         of: find.byKey(ValueKey('account-detail-$id')),
-        matching: find.byType(Text),
+        matching: find.byType(KoText),
       ),
     )
     .map((t) => t.data)
@@ -355,7 +357,7 @@ void main() {
           .widgetList<Text>(
             find.descendant(
               of: find.byKey(const ValueKey('account-detail-$_kbDemand')),
-              matching: find.byType(Text),
+              matching: find.byType(KoText),
             ),
           )
           .map((t) => t.data)
@@ -598,10 +600,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byType(AccountSelectScreen), findsOneWidget);
-        expect(
-          find.textContaining('4개 선택', findRichText: true),
-          findsOneWidget,
-        );
+        expect(findDrawnTextContaining('4개 선택'), findsOneWidget);
 
         await tester.tap(find.text('이 계좌로 계산하기'));
         await tester.pumpAndSettle();

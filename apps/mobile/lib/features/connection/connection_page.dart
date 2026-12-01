@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
 
 /// 2026-10-22: 연결 흐름 화면 틀. 위 뒤로 가기 줄 → 본문(화면 여백 안) → 아래 붙는 안내 → 아래 버튼 순서다.
@@ -61,7 +62,11 @@ class ConnectionHeading extends StatelessWidget {
   final String title;
   final String? subtitle;
 
-  /// 2026-10-22: 화면 여백 안에 제목과 보조 문장을 반환한다.
+  /// 화면 여백 안에 제목과 보조 문장을 반환한다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -76,7 +81,7 @@ class ConnectionHeading extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(
+            child: KoText(
               title,
               style: const TextStyle(
                 fontSize: 22,
@@ -88,7 +93,7 @@ class ConnectionHeading extends StatelessWidget {
           ),
           if (subtitle != null) ...[
             const SizedBox(height: PayseSpace.x2),
-            Text(
+            KoText(
               subtitle!,
               style: const TextStyle(
                 fontSize: 15,
@@ -111,7 +116,11 @@ class ConnectionSection extends StatelessWidget {
   final String title;
   final String? caption;
 
-  /// 2026-10-22: 묶음 이름 줄을 반환한다.
+  /// 묶음 이름 줄을 반환한다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -121,12 +130,12 @@ class ConnectionSection extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(title, style: PayseTypography.sectionTitle),
+            child: KoText(title, style: PayseTypography.sectionTitle),
           ),
           if (caption != null)
             Padding(
               padding: const EdgeInsets.only(top: 2, bottom: PayseSpace.x1),
-              child: Text(caption!, style: PayseTypography.caption),
+              child: KoText(caption!, style: PayseTypography.caption),
             ),
         ],
       ),
