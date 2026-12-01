@@ -135,6 +135,31 @@ void main() {
     expect(find.text('인터넷'), findsOneWidget);
   });
 
+  testWidgets('낮은 화면에서는 미리보기를 본문 끝에 두고 아래에는 버튼만 둔다', (tester) async {
+    await _pump(tester);
+    await _fillAdd(tester);
+    expect(find.byKey(const ValueKey('edit-preview-inline')), findsNothing);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 500);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('edit-preview-inline')),
+      find.byKey(const ValueKey('edit-scroll')),
+      const Offset(0, -200),
+    );
+    expect(find.byKey(const ValueKey('edit-preview-inline')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('edit-preview')),
+        matching: find.text('추가하면'),
+      ),
+      findsNothing,
+      reason: '아래 고정 영역은 버튼만',
+    );
+    expect(find.byKey(const ValueKey('edit-save')), findsOneWidget);
+  });
+
   testWidgets('보고 있는 기간 밖 날짜: 예정일 아래 안내, 추가하면 그 날짜의 기간으로 이동', (tester) async {
     await _pump(tester);
     await _fillAdd(tester);

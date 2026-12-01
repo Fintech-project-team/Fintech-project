@@ -287,9 +287,14 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
     };
   }
 
-  /// 2026-11-03: 입력칸·안내를 반환한다.
+  /// 입력칸·안내를 반환한다. 화면 높이가 낮으면 미리보기를 본문 끝에 둔다.
+  ///
+  /// @created 2026-11-03
+  /// @usedBy Flutter State
+  /// @modified 2026-12-01 - 낮은 화면(키보드·큰 글자)에서 미리보기를 본문 끝으로 옮김
   @override
   Widget build(BuildContext context) {
+    final compact = EditBottom.compactOf(context);
     final facts = _c.facts;
     final draft = _c.draft;
     final problems = _c.problems;
@@ -426,11 +431,23 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
                         onOpen: _openPlan,
                       ),
                     ),
+                    if (compact)
+                      Padding(
+                        padding: gap,
+                        child: EditPreview(
+                          key: const ValueKey('edit-preview-inline'),
+                          verb: _verb,
+                          preview: _c.preview,
+                          unchanged: _c.unchanged,
+                          laterNote: null,
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
             EditBottom(
+              compact: compact,
               key: _bottom,
               verb: _verb,
               preview: _c.preview,
