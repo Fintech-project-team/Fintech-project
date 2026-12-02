@@ -1,0 +1,47 @@
+{
+  "id": "PAYSE-MOBILE-FIRST-CALC-243-20261202",
+  "role": "integration",
+  "baseCommit": "4f08caa0239ba19968658361b497194b0ac9d329",
+  "branch": "feat/integration/first-calc-243",
+  "allowedPaths": [
+    "docs/tasks/PAYSE-MOBILE-FIRST-CALC-243-20261202.json",
+    "apps/mobile/lib/features/connection/connection_screens.dart",
+    "apps/mobile/lib/features/connection/connection_page.dart",
+    "apps/mobile/lib/features/connection/analysis_illustration.dart",
+    "apps/mobile/lib/features/connection/analysis_wait_screen.dart",
+    "apps/mobile/lib/features/overview/first_calc_screen.dart",
+    "apps/mobile/test/",
+    "apps/mobile/docs/connection.md",
+    "apps/mobile/docs/overview.md",
+    "apps/mobile/docs/qa-v0.6-checklist.md",
+    "docs/design.md"
+  ],
+  "acceptance": [
+    "목적: 이슈 #243 2-2 묶음(2026-12-02 혜연 승인 재배치). 첫 연결·첫 계산 화면(01-1 계좌 고르기, 01-2 불러온 정보 확인, 분석 대기·완료, 01-3 첫 계산)의 #236 점검 Q-08·Q-03과 12/2 디자인 검토 F8·F9·F11(이 파일들 몫)·F12·F13·F15, 01-3 작은 안내 상태 라벨을 한 번에 고친다. 시안은 docs/research/payse-mockup(F와 Q가 부딪히면 F 기준)",
+    "Q-08(2026-12-02 혜연 결정): 01-1에서 남겨둘 돈이 있는 계좌를 해제할 때 뜨는 '남겨둘 돈이 있는 계좌예요' 안내를 목록 위가 아니라 하단 버튼 바로 위(지금 '최소 1개' 안내가 뜨는 자리)에 둬서, 안내가 생기거나 사라져도 계좌 목록이 위아래로 움직이지 않게 한다. 두 안내가 함께 필요하면 둘 다 버튼 위에 둔다. 저장 실패 안내는 지금처럼 위에 둔다. 안내 문구·확인 창은 바꾸지 않는다",
+    "Q-03(2026-12-01 결정, Codex 검토 A안 + 2026-12-02 혜연 결정): 01-2 예정 지출 목록은 지금처럼 모두 보이고, 줄마다 계산 모듈 분류(ObligationPlacement)에 따른 보조 표시를 단다: 현재 구간 포함 '이번 계산 포함', 정산 완료 '출금 완료', 구간 밖 '다음 기간', 입금 대기 '입금 확인 후 반영', 제외 계좌 '계산 제외', 입금 근거가 없어 구간을 정하지 못하면 '포함 여부 확인 전'. 분류는 화면에서 새로 계산하지 않고 01-2가 이미 받는 계산 결과의 obligationLines를 그대로 읽는다. 예정 지출 묶음 머리 아래에 기간 기준 안내 '다음 월급일(M/D) 전에 나갈 지출만 이번 계산에서 빼요.'를 둔다(월급일을 모르면 '다음 월급일 전에 나갈 지출만 이번 계산에서 빼요.'). 줄 금액은 등록 금액 그대로이며 합계나 차감액처럼 보이는 표시(− 기호 등)를 더하지 않는다. 계산 계약·계산 모듈은 바꾸지 않는다",
+    "F8(12/2 혜연 결정, 일부 적용): 01-3 ③ 예정 지출 단계에 이번 계산에서 빼지 않은 예정 지출이 있으면 건수와 이유만 한 줄로 보인다(항목·금액은 넣지 않음). 이유는 Q-03과 같은 분류 값으로 만든다: 출금 완료는 '이미 나갔거나', 구간 밖은 '월급일(M/D) 이후에 나갈', 제외 계좌는 '계산에서 뺀 계좌에서 나갈'을 있는 것만 이어 '… 예정 지출 n건은 이번 계산에서 빼지 않았어요.'(시안 예: '이미 나갔거나 월급일(10/25) 이후에 나갈 예정 지출 2건은 이번 계산에서 빼지 않았어요.'). 입금 확인 후 반영 지출은 지금처럼 따로 보이므로 이 줄에 세지 않는다. 빠진 것이 없으면 줄을 두지 않는다. 아래 '자세한 내용은 홈의 계산 내역에서…' 안내와 뜻이 겹치지 않게 한다",
+    "01-3 작은 안내(12/2 혜연 결정): 01-3 ①~④ 아래 가운데 회색 작은 안내('금융사에서 받은 잔액 그대로예요', '자세한 내용은 홈의 계산 내역에서 볼 수 있어요', '홈의 계산 내역에서 언제든 다시 볼 수 있어요')를 상태 라벨 모양(surfaceMuted #F1F2F4 바탕, 반경 8, 13/500, 가운데, 마침표 없음)으로 바꾼다. 이미 있는 상태 라벨 부품이 있으면 재사용한다",
+    "F9(2026-12-02 혜연 결정, 연결 화면 전체): 공통 틀 ConnectionPage에서 본문이 스크롤돼 위로 올라갔을 때만 위 막대 아래에 1px 선을 보인다(계산 내역 화면과 같은 규칙, 맨 위면 선 없음). 01-1·01-2·03-7 등 ConnectionPage를 쓰는 화면이 모두 같은 규칙을 따른다",
+    "F11(이 묶음 몫): 01-1·01-2 묶음 머리(connection_screens.dart)와 01-3 줄 이름(first_calc_screen.dart)처럼 Text.rich에 keepKoreanWords를 직접 넣은 곳에서, 화면 글자에는 줄바꿈 방지 문자를 넣되 의미 라벨에는 원문(U+2060 없음)을 넘긴다. 홈·계산 내역·공통 부품의 같은 문제는 2-1 묶음에서 한다",
+    "F12: 분석 대기·완료 그림(analysis_illustration.dart)의 파란 통장·거래표 색을 차콜·회색 단계로 바꾸고, 노랑은 찾은 줄 강조에만 쓴다. 그림 모양과 움직임(F6 안내 애니메이션 포함)은 바꾸지 않는다",
+    "F13: 01-1 머리 부제에서 제목과 거의 같은 첫 줄 '쓸 수 있는 돈 계산에 넣을 계좌를 골라 주세요.'를 빼고 '선택하지 않아도 금융사 연결은 유지돼요.'만 남긴다",
+    "F15: 01-3 ① 계좌 잔액 단계의 계좌 순서를 01-1과 같은 순서로 맞춘다. 금액·합계는 바꾸지 않는다",
+    "문서: connection.md(01-1 안내 위치, 01-2 예정 지출 보조 표시·기간 안내, 연결 화면 스크롤 선, 분석 그림 색), overview.md(01-3 ③ 한 줄, 작은 안내 상태 라벨, ① 순서)를 갱신한다. design.md에 스크롤 경계 선·상태 라벨 규칙이 이미 있으면 적용 화면만 더하고, 없으면 이 묶음에서 쓴 규칙을 적는다. #236 체크리스트 원본은 바꾸지 않고 점검 결과는 저장소 밖 점검 사본에만 적는다",
+    "검증: 위젯·단위 테스트로 Q-08 안내가 생겨도 첫 계좌 줄 위치가 그대로인지, Q-03 분류별 보조 표시와 기간 안내(월급일 있음·없음), 입금 근거 없음의 '포함 여부 확인 전', F8 한 줄의 이유 조합·건수·없을 때 숨김, 01-3 작은 안내 모양, 스크롤했을 때만 선, 의미 라벨에 U+2060 없음, F13 부제, F15 순서를 확인한다. 바뀐 문구를 기대하는 기존 테스트를 갱신한다. 공식 검증은 npm run verify -- --task <이 명세>(mobile:check 포함). 바뀐 선언 주석은 @modified로 기록한다. 테스트폰에서 01-1~01-3을 확인하고, 수정 전(baseCommit) 빌드로 같은 상태의 전후 비교 캡처를 만들어 저장소 밖에 둔다. 서버가 필요한 확인은 모아 두었다가 나중에 한다. TalkBack 확인은 혜연이 나중에 한다",
+    "범위 밖: 계산 모듈·계산 계약·서버 응답, 홈·계산 내역·계획 화면(2-1·2-3), 공통 부품의 F11(2-1), F6(의도된 애니메이션), 01-3 빠진 예정 지출의 항목·금액 목록. 커밋·PR·merge는 혜연 요청 전 실행하지 않는다"
+  ],
+  "readBefore": [
+    "docs/ownership.md",
+    "docs/harness/GATE_MATRIX.md",
+    "docs/harness/CODE_SPEC.md",
+    "docs/EXTENSION_POINTS.md",
+    "docs/ux-writing.md",
+    "docs/design.md",
+    "docs/calculation-rules.md",
+    "apps/mobile/AGENTS.md",
+    "apps/mobile/docs/connection.md",
+    "apps/mobile/docs/overview.md",
+    "docs/harness/AGENT_REVIEW.md"
+  ]
+}

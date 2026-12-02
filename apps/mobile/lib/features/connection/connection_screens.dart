@@ -385,6 +385,7 @@ class SelectAllHeader extends StatelessWidget {
   /// @created 2026-10-27
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
+  /// @modified 2026-12-02 - 의미 라벨에는 줄바꿈 방지 문자 없는 원문을 넘김(F11)
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -405,6 +406,7 @@ class SelectAllHeader extends StatelessWidget {
                       ),
                   ],
                 ),
+                semanticsLabel: picked > 0 ? '$title · $picked$unit 선택' : title,
                 style: PayseTypography.sectionTitle,
               ),
             ),
@@ -1073,6 +1075,7 @@ class AccountSelectScreen extends StatelessWidget {
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+  /// @modified 2026-12-02 - 남겨둘 돈 계좌 해제 안내를 아래 버튼 위로 옮겨 목록이 밀리지 않게 하고(Q-08) 반복 부제를 뺌(F13)
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -1132,23 +1135,11 @@ class AccountSelectScreen extends StatelessWidget {
               children: [
                 const ConnectionHeading(
                   '쓸 수 있는 돈을 계산할\n계좌를 골라 주세요',
-                  subtitle:
-                      '쓸 수 있는 돈 계산에 넣을 계좌를 골라 주세요.\n선택하지 않아도 금융사 연결은 유지돼요.',
+                  subtitle: '선택하지 않아도 금융사 연결은 유지돼요.',
                 ),
                 if (save is SaveFailed) ...[
                   const SizedBox(height: PayseSpace.x4),
                   _saveFailureNotice(save.failure, '계좌 선택', controller),
-                ] else if (noticeAccount != null) ...[
-                  const SizedBox(height: PayseSpace.x4),
-                  StatusNotice(
-                    key: const ValueKey('reserve-notice'),
-                    kind: StatusNoticeKind.warning,
-                    title: '남겨둘 돈이 있는 계좌예요',
-                    message:
-                        '${accountLabel(snapshot, noticeAccount)}을 빼면 이 계좌의 남겨둘 돈'
-                        '(${controller.reservesOf(noticeAccount.accountId).map((r) => r.label).join(', ')})도 '
-                        '계산에서 빠져요.',
-                  ),
                 ],
                 Expanded(
                   child: _paddedList([
@@ -1187,25 +1178,46 @@ class AccountSelectScreen extends StatelessWidget {
                 ),
               ],
             ),
-            bottomNotice: controller.canSaveSelection
-                ? null
-                : const Padding(
-                    key: ValueKey('account-min-note'),
-                    padding: EdgeInsets.fromLTRB(
-                      PayseSpace.screenHorizontal,
-                      PayseSpace.x3,
-                      PayseSpace.screenHorizontal,
-                      PayseSpace.x3,
+            bottomNotice: switch ((
+              save is! SaveFailed ? noticeAccount : null,
+              controller.canSaveSelection,
+            )) {
+              (null, true) => null,
+              (final notice, final canSave) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (notice != null)
+                    StatusNotice(
+                      key: const ValueKey('reserve-notice'),
+                      kind: StatusNoticeKind.warning,
+                      title: '남겨둘 돈이 있는 계좌예요',
+                      message:
+                          '${accountLabel(snapshot, notice)}을 빼면 이 계좌의 남겨둘 돈'
+                          '(${controller.reservesOf(notice.accountId).map((r) => r.label).join(', ')})도 '
+                          '계산에서 빠져요.',
                     ),
-                    child: KoText(
-                      '계산에 사용할 계좌를 1개 이상 골라 주세요.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 20 / 14,
-                        color: PayseColors.textSecondary,
+                  if (!canSave)
+                    const Padding(
+                      key: ValueKey('account-min-note'),
+                      padding: EdgeInsets.fromLTRB(
+                        PayseSpace.screenHorizontal,
+                        PayseSpace.x3,
+                        PayseSpace.screenHorizontal,
+                        PayseSpace.x3,
+                      ),
+                      child: KoText(
+                        '계산에 사용할 계좌를 1개 이상 골라 주세요.',
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 20 / 14,
+                          color: PayseColors.textSecondary,
+                        ),
                       ),
                     ),
-                  ),
+                ],
+              ),
+            },
             bottom: switch (save) {
               SaveInProgress() => const PrimaryButton(
                 label: '저장하고 있어요',
@@ -1228,6 +1240,47 @@ class AccountSelectScreen extends StatelessWidget {
       },
     );
   }
+}
+
+/// 01-2 예정 지출 [obligationId] 줄에 붙일 계산 포함 여부 라벨을 반환한다. 계산 결과 [result]의 분류를 그대로
+/// 읽으며 화면에서 다시 계산하지 않는다. 결과가 없거나 그 지출이 결과에 없으면 null이다.
+///
+/// @created 2026-12-02
+/// @usedBy ConnectionReviewScreen.build
+String? obligationPlacementLabel(
+  calc.CurrentAmountResult? result,
+  String obligationId,
+) {
+  final lines = result?.obligationLines;
+  if (lines == null) return null;
+  for (final line in lines) {
+    if (line.obligationId != obligationId) continue;
+    return switch (line.placement) {
+      null => '포함 여부 확인 전',
+      calc.ObligationPlacement.inCurrentPeriod => '이번 계산 포함',
+      calc.ObligationPlacement.settled => '출금 완료',
+      calc.ObligationPlacement.outsidePeriod => '다음 기간',
+      calc.ObligationPlacement.awaitingSalary => '입금 확인 후 반영',
+      calc.ObligationPlacement.excludedAccount => '계산 제외',
+      calc.ObligationPlacement.cancelled => null,
+    };
+  }
+  return null;
+}
+
+/// 01-2 예정 지출 묶음 머리 아래 기간 기준 안내를 반환한다. 다음 월급일을 알면 'M/D'를 넣고, 모르거나 입금 확인 전
+/// 기준이면 날짜 없이 쓴다.
+///
+/// @created 2026-12-02
+/// @usedBy ConnectionReviewScreen.build
+String obligationPeriodNote(calc.CurrentAmountResult result) {
+  final cycle = result.salaryCycle;
+  final end = cycle?.state == calc.SalaryCycleState.awaitingDeposit
+      ? null
+      : cycle?.periodEnd;
+  return end == null
+      ? '다음 월급일 전에 나갈 지출만 이번 계산에서 빼요.'
+      : '다음 월급일(${end.month}/${end.day}) 전에 나갈 지출만 이번 계산에서 빼요.';
 }
 
 /// 2026-10-27: 01-2에서 받지 못한(재조회로 받을 수 있는) 정보 묶음. 연결 제한 표식이 있는 묶음은 넣지 않는다.
@@ -1326,6 +1379,7 @@ class ConnectionReviewScreen extends StatelessWidget {
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 월급 계좌 미연결 띠 아이콘을 상태 안내(차콜)로 바꿈
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-02 - 예정 지출 묶음에 기간 기준 안내와 줄마다 계산 포함 여부 라벨을 더함(Q-03)
   @override
   Widget build(BuildContext context) {
     final basis = snapshot.asOf.substring(0, 10);
@@ -1459,6 +1513,20 @@ class ConnectionReviewScreen extends StatelessWidget {
             ],
           ),
           const _ReviewSection('예정 지출', FinanceIconKind.scheduled),
+          if (result != null && activeObligations(snapshot).isNotEmpty)
+            Padding(
+              key: const ValueKey('review-obligation-period-note'),
+              padding: const EdgeInsets.fromLTRB(
+                PayseSpace.screenHorizontal,
+                PayseSpace.x2,
+                PayseSpace.screenHorizontal,
+                0,
+              ),
+              child: KoText(
+                obligationPeriodNote(result),
+                style: PayseTypography.caption,
+              ),
+            ),
           ..._group(
             kind: '예정 지출',
             restricted: snapshot.obligationsRestricted,
@@ -1471,6 +1539,7 @@ class ConnectionReviewScreen extends StatelessWidget {
                   name: o.label,
                   detail:
                       '${formatBusinessDate(o.dueDate, basis)} · ${_account(o.withdrawalAccountId)}',
+                  status: obligationPlacementLabel(result, o.obligationId),
                   value: _ReviewValue.amount(formatKrw(o.amountKrw)),
                 ),
             ],
@@ -1774,12 +1843,16 @@ class _ReviewRow extends StatelessWidget {
     this.detail,
     this.value,
     this.note,
+    this.status,
     this.muted = false,
     this.unlinked = false,
   });
 
   final String name;
   final String? detail;
+
+  /// 2026-12-02: 보조 설명 아래 줄에 두는 중립 상태 라벨 글자(예: '이번 계산 포함'). null이면 두지 않는다.
+  final String? status;
   final _ReviewValue? value;
   final String? note;
   final bool muted;
@@ -1792,9 +1865,11 @@ class _ReviewRow extends StatelessWidget {
   /// @created 2026-10-22
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-02 - 보조 설명 아래 줄에 [status] 상태 라벨을 둠(Q-03)
   @override
   Widget build(BuildContext context) {
     final v = value;
+    final label = status;
     return MergeSemantics(
       child: Container(
         margin: const EdgeInsets.symmetric(
@@ -1833,6 +1908,10 @@ class _ReviewRow extends StatelessWidget {
                               if (unlinked) const _StatusLabel('연결 안 함'),
                             ],
                           ),
+                        ],
+                        if (label != null) ...[
+                          const SizedBox(height: PayseSpace.x1),
+                          _StatusLabel(label),
                         ],
                       ],
                     ),
