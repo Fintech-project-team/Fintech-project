@@ -119,10 +119,15 @@ class _SignupFlowState extends State<SignupFlow> {
     onExit: _restartIdentity,
   );
 
-  /// 2026-10-21: 10-4 뒤로 가기. 확인 후 세션 종료가 성공했거나 토큰이 이미 무효일 때만 기기 정보를 지우고 10-2로 간다.
+  /// 10-4 뒤로 가기. 확인 후 세션 종료가 성공했거나 토큰이 이미 무효일 때만 기기 정보를 지우고 10-2로 간다.
   /// 전송 실패만으로 종료 성공 처리하지 않는다(api-contract §2). 종료 중에는 PIN 완료와 중복 요청을 막고,
   /// 기기 정보 정리는 화면이 사라져도 끝까지 수행한다. 화면 이동과 화면용 상태 알림 갱신은 화면이 있을 때만 한다.
-  /// 2026-11-02: 기기 세션을 읽거나 지우지 못하면 이 화면에 머물며 안내한다.
+  /// 기기 세션을 읽거나 지우지 못하거나 세션 종료가 실패하면 10-4에 머물며 안내한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy _SignupFlowState._pin
+  /// @modified 2026-11-02 - 기기 세션을 읽거나 지우지 못하면 이 화면에 머물며 안내
+  /// @modified 2026-12-02 - 세션 종료 실패 알림을 '처음부터 다시 하기를 완료하지 못했어요…'로(Q-37)
   Future<void> _restartIdentity() async {
     if (_restarting.value) return;
     final context = _nav.currentContext!;
@@ -141,7 +146,7 @@ class _SignupFlowState extends State<SignupFlow> {
           stored.accessToken,
         );
         if (result is! AuthOk && result is! AuthSessionInvalid) {
-          _notify(connectionFailedMessage);
+          _notify(restartFailedMessage);
           return;
         }
       }
