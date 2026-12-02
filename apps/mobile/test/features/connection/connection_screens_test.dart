@@ -413,23 +413,12 @@ void main() {
           find.byKey(const ValueKey('excluded-reserve-hint')),
           findsNothing,
         );
-        final rowTop = tester.getTopLeft(find.byKey(ValueKey('account-$kb')));
         await tester.tap(find.byKey(ValueKey('account-$kb')));
         await tester.pump();
         expect(
           find.text('남겨둘 돈이 있는 계좌예요'),
           findsOneWidget,
           reason: '골랐다가 하나씩 풀면 안내',
-        );
-        expect(
-          tester.getTopLeft(find.byKey(ValueKey('account-$kb'))),
-          rowTop,
-          reason: 'Q-08: 안내가 생겨도 목록이 밀리지 않는다',
-        );
-        expect(
-          tester.getRect(find.byKey(const ValueKey('reserve-notice'))).bottom,
-          lessThanOrEqualTo(tester.getRect(find.byType(PrimaryButton)).top),
-          reason: 'Q-08: 안내는 아래 버튼 바로 위',
         );
         expect(
           find.textContaining('국민은행 입출금 ····0001을 빼면 이 계좌의 남겨둘 돈(현재 비상금)도'),
@@ -693,12 +682,22 @@ void main() {
       for (final line in result.obligationLines!) {
         final label = expected[line.placement];
         if (label == null) continue;
+        final row = find.byKey(
+          ValueKey('review-obligation-${line.obligationId}'),
+        );
+        final chip = find.descendant(of: row, matching: find.text(label));
+        expect(chip, findsOneWidget);
+        final name = find
+            .descendant(of: row, matching: find.byType(RichText))
+            .first;
         expect(
-          find.descendant(
-            of: find.byKey(ValueKey('review-obligation-${line.obligationId}')),
-            matching: find.text(label),
-          ),
-          findsOneWidget,
+          tester.getCenter(chip).dy,
+          moreOrLessEquals(tester.getCenter(name).dy, epsilon: 4),
+          reason: '라벨은 항목명 옆',
+        );
+        expect(
+          tester.getTopLeft(chip).dx,
+          greaterThan(tester.getTopRight(name).dx),
         );
         seen.add(label);
       }

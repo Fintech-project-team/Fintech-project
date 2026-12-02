@@ -1075,7 +1075,7 @@ class AccountSelectScreen extends StatelessWidget {
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
-  /// @modified 2026-12-02 - 남겨둘 돈 계좌 해제 안내를 아래 버튼 위로 옮겨 목록이 밀리지 않게 하고(Q-08) 반복 부제를 뺌(F13)
+  /// @modified 2026-12-02 - 제목과 겹치는 부제 첫 줄을 뺌(F13)
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -1140,6 +1140,17 @@ class AccountSelectScreen extends StatelessWidget {
                 if (save is SaveFailed) ...[
                   const SizedBox(height: PayseSpace.x4),
                   _saveFailureNotice(save.failure, '계좌 선택', controller),
+                ] else if (noticeAccount != null) ...[
+                  const SizedBox(height: PayseSpace.x4),
+                  StatusNotice(
+                    key: const ValueKey('reserve-notice'),
+                    kind: StatusNoticeKind.warning,
+                    title: '남겨둘 돈이 있는 계좌예요',
+                    message:
+                        '${accountLabel(snapshot, noticeAccount)}을 빼면 이 계좌의 남겨둘 돈'
+                        '(${controller.reservesOf(noticeAccount.accountId).map((r) => r.label).join(', ')})도 '
+                        '계산에서 빠져요.',
+                  ),
                 ],
                 Expanded(
                   child: _paddedList([
@@ -1178,46 +1189,25 @@ class AccountSelectScreen extends StatelessWidget {
                 ),
               ],
             ),
-            bottomNotice: switch ((
-              save is! SaveFailed ? noticeAccount : null,
-              controller.canSaveSelection,
-            )) {
-              (null, true) => null,
-              (final notice, final canSave) => Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (notice != null)
-                    StatusNotice(
-                      key: const ValueKey('reserve-notice'),
-                      kind: StatusNoticeKind.warning,
-                      title: '남겨둘 돈이 있는 계좌예요',
-                      message:
-                          '${accountLabel(snapshot, notice)}을 빼면 이 계좌의 남겨둘 돈'
-                          '(${controller.reservesOf(notice.accountId).map((r) => r.label).join(', ')})도 '
-                          '계산에서 빠져요.',
+            bottomNotice: controller.canSaveSelection
+                ? null
+                : const Padding(
+                    key: ValueKey('account-min-note'),
+                    padding: EdgeInsets.fromLTRB(
+                      PayseSpace.screenHorizontal,
+                      PayseSpace.x3,
+                      PayseSpace.screenHorizontal,
+                      PayseSpace.x3,
                     ),
-                  if (!canSave)
-                    const Padding(
-                      key: ValueKey('account-min-note'),
-                      padding: EdgeInsets.fromLTRB(
-                        PayseSpace.screenHorizontal,
-                        PayseSpace.x3,
-                        PayseSpace.screenHorizontal,
-                        PayseSpace.x3,
-                      ),
-                      child: KoText(
-                        '계산에 사용할 계좌를 1개 이상 골라 주세요.',
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 20 / 14,
-                          color: PayseColors.textSecondary,
-                        ),
+                    child: KoText(
+                      '계산에 사용할 계좌를 1개 이상 골라 주세요.',
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 20 / 14,
+                        color: PayseColors.textSecondary,
                       ),
                     ),
-                ],
-              ),
-            },
+                  ),
             bottom: switch (save) {
               SaveInProgress() => const PrimaryButton(
                 label: '저장하고 있어요',
@@ -1851,7 +1841,7 @@ class _ReviewRow extends StatelessWidget {
   final String name;
   final String? detail;
 
-  /// 2026-12-02: 보조 설명 아래 줄에 두는 중립 상태 라벨 글자(예: '이번 계산 포함'). null이면 두지 않는다.
+  /// 2026-12-02: 이름 옆에 두는 중립 상태 라벨 글자(예: '이번 계산 포함'). null이면 두지 않는다.
   final String? status;
   final _ReviewValue? value;
   final String? note;
@@ -1865,7 +1855,7 @@ class _ReviewRow extends StatelessWidget {
   /// @created 2026-10-22
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
-  /// @modified 2026-12-02 - 보조 설명 아래 줄에 [status] 상태 라벨을 둠(Q-03)
+  /// @modified 2026-12-02 - 이름 옆에 [status] 상태 라벨을 둠(Q-03)
   @override
   Widget build(BuildContext context) {
     final v = value;
@@ -1890,12 +1880,20 @@ class _ReviewRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        KoText(
-                          name,
-                          style: PayseTypography.ledgerName.copyWith(
-                            color: muted ? PayseColors.textSecondary : null,
-                            fontWeight: muted ? FontWeight.w400 : null,
-                          ),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: PayseSpace.x1,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            KoText(
+                              name,
+                              style: PayseTypography.ledgerName.copyWith(
+                                color: muted ? PayseColors.textSecondary : null,
+                                fontWeight: muted ? FontWeight.w400 : null,
+                              ),
+                            ),
+                            if (label != null) _StatusLabel(label),
+                          ],
                         ),
                         if (detail != null) ...[
                           const SizedBox(height: PayseSpace.x1),
@@ -1908,10 +1906,6 @@ class _ReviewRow extends StatelessWidget {
                               if (unlinked) const _StatusLabel('연결 안 함'),
                             ],
                           ),
-                        ],
-                        if (label != null) ...[
-                          const SizedBox(height: PayseSpace.x1),
-                          _StatusLabel(label),
                         ],
                       ],
                     ),
