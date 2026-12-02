@@ -109,19 +109,23 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
     widget.onSnapshot(next);
   }
 
-  /// 2026-10-28: 01-2로 돌아간다. 저장 값과 다르면 확인 창을 띄우고 '저장 안 하고 나가기'일 때만 나간다. 진행 중에는 나가지 않는다.
+  /// 이전 화면으로 돌아간다. 저장 값과 다르면 확인 창을 띄우고 '변경 취소'일 때만 나간다. 진행 중에는 나가지 않는다.
   /// 저장 알림이 01-2 버튼을 가리지 않게 나가기 전에 닫는다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy _SalarySettingsScreenState.build
+  /// @modified 2026-12-02 - 확인 창 문구를 계획 편집과 같은 '변경을 취소할까요?'·'계속 작성'·'변경 취소'로 맞춤(ux-writing.md 5.2)
   Future<void> _leave() async {
     if (_c.busy) return;
     if (_c.dirty) {
       final stay = await showConfirmDialog(
         context,
         key: const ValueKey('salary-leave-dialog'),
-        title: '저장하지 않은 변경이 있어요',
-        body: '나가면 바꾼 월급 설정이 저장되지 않아요.',
-        secondaryLabel: '저장 안 하고 나가기',
+        title: '변경을 취소할까요?',
+        body: '변경한 내용이 저장되지 않고 사라져요.',
+        secondaryLabel: '변경 취소',
         secondaryKey: const ValueKey('salary-leave'),
-        primaryLabel: '계속 수정하기',
+        primaryLabel: '계속 작성',
         primaryKey: const ValueKey('salary-keep-editing'),
       );
       if (stay != false || !mounted) return;
@@ -228,11 +232,13 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
     };
   }
 
-  /// 제목 → 안내 띠 → '월급 설정' 묶음(월급일·예상 금액·계좌) → 저장 버튼 → 하단 '확인 화면으로 돌아가기'.
+  /// 제목 → 안내 띠 → '월급 설정' 묶음(월급일·예상 금액·계좌) → 저장 버튼 → 하단 막대. 하단 막대는 01-2에서 열면
+  /// '확인 화면으로 돌아가기', 다른 곳([SalarySettingsScreen.onSaved]가 있음)에서 열면 '돌아가기'다.
   /// 키보드가 열려 있으면 하단 막대를 숨겨 입력칸·저장 버튼을 가리지 않는다(뒤로 가기·위 '‹'는 그대로).
   ///
   /// @created 2026-10-28
   /// @usedBy Flutter State
+  /// @modified 2026-12-02 - 01-2 밖에서 열면 하단 막대 문구를 '돌아가기'로 바꿈(Q-25)
   /// @modified 2026-12-01 - 키보드가 열린 동안 하단 막대를 숨기고 금액 칸을 계획 편집과 같은 오른쪽 '0 원'으로 맞춤
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
@@ -343,7 +349,7 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
             ? null
             : PrimaryButton(
                 key: const ValueKey('salary-done'),
-                label: '확인 화면으로 돌아가기',
+                label: widget.onSaved == null ? '확인 화면으로 돌아가기' : '돌아가기',
                 back: true,
                 onPressed: busy ? null : _leave,
               ),
