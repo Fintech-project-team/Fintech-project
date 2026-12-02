@@ -24,6 +24,12 @@ import '../shared/design/payse_tokens.dart';
 import '../shared/design/primary_button.dart';
 import 'app_shell.dart';
 
+/// 진입 조회 중 로딩 원 아래 문구. 홈 새로고침 로딩과 같은 말이다(Q-31).
+///
+/// @created 2026-12-02
+/// @usedBy _MainEntryState._loaded
+const String entryLoadingMessage = '금융 정보를 불러오고 있어요';
+
 /// 2026-10-21: PIN 확인 뒤 들어오는 첫 화면. 스냅샷을 다시 조회해 금융사 미연결이면 연결 자리(#26),
 /// 연결됨이면 하단 탭 홈을 보인다.
 /// 2026-10-22: 스냅샷은 로그인한 사용자의 저장 상태를 따른다(첫 가입 여부로 고정하지 않음).
@@ -365,7 +371,11 @@ class _MainEntryState extends State<MainEntry> {
     );
   }
 
-  /// 2026-10-28: 진입 조회 결과 화면. 조회 중이면 로딩, 실패하면 다시 시도다.
+  /// 진입 조회 결과 화면. 조회 중이면 로딩 원과 기다리는 내용, 실패하면 다시 시도다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy _MainEntryState.build
+  /// @modified 2026-12-02 - 로딩 원 아래에 '금융 정보를 불러오고 있어요'를 보임(Q-31)
   Widget _loaded(BuildContext context) {
     return FutureBuilder<SnapshotLoadResult>(
       key: const ValueKey('entry-load'),
@@ -373,7 +383,21 @@ class _MainEntryState extends State<MainEntry> {
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: PayseSpace.x4),
+                  KoText(
+                    entryLoadingMessage,
+                    key: ValueKey('entry-loading-message'),
+                    style: PayseTypography.caption,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
           );
         }
         if (snapshot.hasError) return _LoadError(onRetry: _reload);

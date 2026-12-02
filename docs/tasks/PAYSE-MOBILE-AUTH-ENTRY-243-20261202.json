@@ -1,0 +1,40 @@
+{
+  "id": "PAYSE-MOBILE-AUTH-ENTRY-243-20261202",
+  "role": "integration",
+  "baseCommit": "41af6357eea8a2bc0d742f1da52dfbd2afc428f3",
+  "branch": "feat/integration/auth-entry-243",
+  "allowedPaths": [
+    "docs/tasks/PAYSE-MOBILE-AUTH-ENTRY-243-20261202.json",
+    "apps/mobile/lib/app/main_entry.dart",
+    "apps/mobile/lib/features/auth/auth_flows.dart",
+    "apps/mobile/lib/features/auth/auth_screens.dart",
+    "apps/mobile/lib/features/auth/auth_view_models.dart",
+    "apps/mobile/lib/shared/design/pin_pad.dart",
+    "apps/mobile/lib/shared/design/code_timer_field.dart",
+    "apps/mobile/test/",
+    "apps/mobile/docs/auth.md",
+    "apps/mobile/docs/overview.md",
+    "apps/mobile/docs/qa-v0.6-checklist.md"
+  ],
+  "acceptance": [
+    "목적: 이슈 #243 1-B 묶음(2026-12-02 혜연 승인 재배치). 로그인·앱 진입 화면의 #236 점검 Q-31·Q-37·Q-29·Q-36을 한 번에 고친다",
+    "Q-31: 앱 비밀번호를 맞게 넣은 뒤 진입 조회가 끝날 때까지의 화면(main_entry.dart 진입 로딩, 지금 흰 화면 가운데 로딩 원만)에 무엇을 기다리는지 알리는 문구를 더한다. 문구는 홈 새로고침 로딩과 같은 '금융 정보를 불러오고 있어요'다. 로딩 원은 두고 그 아래에 문구를 둔다. 조회가 끝나기 전에는 갈 곳(홈·12-1·01-1)을 모르므로 홈 로딩 틀 같은 특정 화면 모양은 쓰지 않는다. 진입 조회를 다시 하는 경우(다시 불러오기·01-2 뒤 재조회)도 같은 화면이다. 대기 시간을 줄이는 일(서버 응답·거래 페이지 수)은 범위 밖이고 서버 점검 때 A와 나눈다",
+    "Q-37(2026-12-01 결정, Codex 검토 A안): 연결이 없어 10-4 '본인 확인을 처음부터 다시'의 세션 종료가 실패하면 10-4에 머무는 지금 동작을 유지하고, 알림 문구만 '연결하지 못했어요. 잠시 후 다시 시도해 주세요.'에서 '처음부터 다시 하기를 완료하지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요.'로 바꾼다. 다른 화면이 같이 쓰는 connectionFailedMessage는 바꾸지 않는다. auth.md §2-1 실패·경합 표에 '10-4 처음부터 다시 하기의 세션 종료 실패: 현재 화면 유지, 위 알림' 행을 더한다(늦게 받은 세션 정리 규칙과 별개)",
+    "Q-29(2026-12-02 혜연 결정): 비밀번호 바꾸기 등에서 틀린 뒤 10분 잠금(11-1)이 뜨면, 그 화면에서 아직 입력하지 않았을 때는 '비밀번호가 맞지 않아요. (n/5)' 빨간 문구를 보이지 않는다. 틀린 횟수는 지금처럼 이어서 세고, 이 화면에서 다시 틀리면 이어진 횟수로 '(n+1/5)'를 보인다. 5번 틀린 상태('비밀번호를 5번 틀렸어요.'와 키패드 숨김)와 저장소 읽기 실패 문구는 그대로 바로 보인다. 앱을 다시 켜서 처음 뜨는 11-1도 같은 규칙이다",
+    "Q-36(2026-12-02 혜연 결정, 흔들림·진동만): 10-3 인증번호가 틀려 '인증번호가 맞지 않아요'(401 AUTH_REJECTED)가 나올 때 앱 비밀번호 오류와 같은 흔들림·진동을 더한다. 입력한 번호는 지우지 않고 그대로 둔다. 형식 오류(422)·시도 제한(429)·연결 실패에는 흔들림·진동을 넣지 않는다. 움직임 줄이기 설정이면 흔들림 없이 진동만, 흔들림 시간·진동 세기는 PinPad와 같다. 가능하면 PinPad의 흔들림을 재사용하고, 공통 위젯을 고치면 PinPad 동작은 바뀌지 않아야 한다",
+    "검증: 각 항목에 위젯·단위 테스트를 더한다(진입 로딩 문구, 10-4 종료 실패 알림 문구와 10-4 유지, 11-1 첫 표시에 실패 문구 없음과 다시 틀리면 이어진 횟수, 5번 틀림·저장소 오류는 바로 표시, 인증번호 불일치일 때만 흔들림과 입력 유지). 바뀐 문구를 기대하는 기존 테스트를 갱신한다. 공식 검증은 npm run verify -- --task <이 명세>(mobile:check 포함). 바뀐 선언 주석은 @modified로 기록한다. 테스트폰에서 Q-31(개발 서버·데모감마 재실행)·Q-37(연결 끊고 10-4)·Q-29·Q-36을 확인하고 점검 사본에 기록한다. E2 로그인·PIN 입력은 혜연이 한다. TalkBack 확인은 혜연이 나중에 한다",
+    "범위 밖: 진입 대기 시간 단축(서버 응답·거래 조회 방식), 늦게 받은 세션 정리 규칙, 인증 API·서버 계약, 다른 화면의 연결 실패 문구, 1-A 편집 화면. 커밋·PR·merge는 혜연 요청 전 실행하지 않는다"
+  ],
+  "readBefore": [
+    "docs/ownership.md",
+    "docs/harness/GATE_MATRIX.md",
+    "docs/harness/CODE_SPEC.md",
+    "docs/EXTENSION_POINTS.md",
+    "docs/ux-writing.md",
+    "docs/design.md",
+    "apps/mobile/AGENTS.md",
+    "apps/mobile/docs/auth.md",
+    "apps/mobile/docs/overview.md",
+    "docs/harness/AGENT_REVIEW.md"
+  ]
+}
