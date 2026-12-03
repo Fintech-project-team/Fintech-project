@@ -187,7 +187,11 @@ void main() {
     testWidgets('승인 취소 행은 + 부호·카드 이름, 라벨은 원거래에만', (tester) async {
       await _pump(tester, s);
       final row = 'tx-${cancel.transactionId}';
-      await tester.ensureVisible(find.byKey(ValueKey(row)));
+      await tester.scrollUntilVisible(
+        find.byKey(ValueKey(row)),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         find.descendant(
           of: find.byKey(ValueKey(row)),
@@ -198,7 +202,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(ValueKey(row)),
-          matching: find.textContaining('승인 취소 · '),
+          matching: find.textContaining(RegExp('^승인 취소[ ·\\n]')),
         ),
         findsOneWidget,
       );
@@ -350,6 +354,18 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('tx-action-거래 수단 변경')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('means-all')), findsOneWidget);
+    });
+
+    testWidgets('거래 종류 조건이 걸린 빈 결과는 종류를 바꾸는 길(Q-24)', (tester) async {
+      await _pump(tester, s);
+      await _sheet(tester, 'chip-type', ['type-cardCancellation']);
+      await _sheet(tester, 'period-title', ['period-month', 'month-2025-10']);
+      expect(find.text('선택한 조건의 거래 내역이 없어요'), findsOneWidget);
+      expect(find.text('기간이나 거래 종류를 바꿔보세요.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('tx-action-거래 수단 변경')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('tx-action-모든 내역 보기')));
+      await tester.pumpAndSettle();
+      expect(_in('chip-type', '모든 내역'), findsOneWidget);
     });
 
     testWidgets('이번 달 거래가 없으면 최근 1년 보기', (tester) async {
