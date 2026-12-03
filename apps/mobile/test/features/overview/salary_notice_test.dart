@@ -140,17 +140,21 @@ Future<(FakeUserFinancialRepository, FinancialSnapshot)> _session(
 
 void main() {
   group('안내 대상', () {
-    testWidgets('① 예정일이 지났는데 입금이 확인되지 않으면 큰 안내와 반영 대기 지출을 보인다', (tester) async {
+    testWidgets('① 예정일이 지났는데 입금이 확인되지 않으면 한 줄 안내와 반영 대기 지출을 보인다(F1)', (
+      tester,
+    ) async {
       final ready = _ready(_dayAfterPayday());
       final notice = salaryNoticeOf(ready.snapshot, ready.result)!;
       expect(notice.kind, SalaryNoticeKind.awaiting);
+      expect(notice.body, isNull, reason: '설명 없이 제목 한 줄');
       await _pump(tester, ready);
-      expect(find.text('월급 입금 확인이 필요해요'), findsOneWidget);
       expect(
-        find.text('10월 25일에 예정된 월급의 입금 여부를 확인하지 못했어요. 월급 정보가 바뀌었다면 수정해 주세요.'),
+        find.text('10월 25일 월급 입금을 확인하지 못했어요'),
         findsOneWidget,
         reason: '날짜는 계산 결과의 확인 회차 예정일',
       );
+      expect(find.text('월급 입금 확인이 필요해요'), findsNothing);
+      expect(find.byKey(const ValueKey('salary-notice-later')), findsOneWidget);
       final waiting = ready.result.placementTotals!.values.firstWhere(
         (t) => t.totalKrw > 0,
       );
@@ -186,6 +190,45 @@ void main() {
         find.byKey(const ValueKey('home-awaiting-notice')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('월급 정보가 없으면 접지 않는 한 줄 띠와 월급 정보 설정 버튼을 보인다(Q-30)', (
+      tester,
+    ) async {
+      final json = readSource('salary-wait');
+      final settings = (json['settings']! as Map<String, Object?>)
+          .cast<String, Object?>();
+      final ready = _ready(
+        FinancialSnapshot.fromJson({
+          ...json,
+          'settings': {
+            ...settings,
+            'salary': {
+              ...(settings['salary']! as Map<String, Object?>),
+              'salaryDay': null,
+            },
+          },
+        }),
+      );
+      expect(ready.result.u, isNull);
+      final notice = salaryNoticeOf(ready.snapshot, ready.result)!;
+      expect(notice.kind, SalaryNoticeKind.missing);
+      expect(notice.foldable, isFalse);
+      final log = <String?>[];
+      await _pump(tester, ready, log: log);
+      expect(find.text('월급 정보를 설정하면 쓸 수 있는 돈을 계산해요'), findsOneWidget);
+      expect(find.text('월급일을 알 수 없어 계산하지 않았어요.'), findsNothing);
+      expect(find.byKey(const ValueKey('salary-notice-later')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('salary-notice-edit')),
+          matching: find.text('월급 정보 설정'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('salary-notice-edit')));
+      await tester.pump();
+      expect(log, ['edit']);
     });
 
     test('④ 입금이 확인된 정상 계산이면 안내가 없다', () {

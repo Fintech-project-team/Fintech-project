@@ -281,34 +281,36 @@ void main() {
     );
   });
 
-  testWidgets('입금 대기 09-14: 월급일 당일 입금 전, 반영 대기 의무를 경고로 알린다', (tester) async {
+  testWidgets('입금 대기 09-14: 월급일 당일 입금 전, 라벨·빗금·막대 아래 문장과 제목만 있는 경고(F1)', (
+    tester,
+  ) async {
     await tester.pumpWidget(home(calculate(readSource('salary-wait'))));
     expect(findDrawnText('오늘은 월급일 · 입금 확인 전'), findsOneWidget);
+    expect(find.byKey(const ValueKey('amount-label-badge')), findsOneWidget);
+    expect(findDrawnText('입금 확인 전 기준'), findsOneWidget);
     expect(find.byKey(const ValueKey('home-awaiting-notice')), findsOneWidget);
     expect(findDrawnText('월급 입금 확인 전이에요'), findsOneWidget);
+    expect(findDrawnTextContaining('입금이 확인되면'), findsNothing);
+    expect(find.byKey(const ValueKey('composition-bar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('composition-bar-hatch')), findsOneWidget);
     expect(
-      findDrawnText(
-        '예정 지출 410,000원은 현재 금액에 포함하지 않았어요. 입금이 확인되면 다음 기간의 지출과 함께 다시 계산해요.',
-      ),
+      find.byKey(const ValueKey('home-awaiting-hatch-chip')),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('composition-bar')), findsOneWidget);
-    expectRow('home-row-scheduled', '입금 확인 대기');
+    expect(findDrawnText('입금 확인 후 410,000원(3건)이 더 빠져요'), findsOneWidget);
+    expectRow('home-row-scheduled', '입금 확인 후 410,000원(3건) 반영');
+    expect(findDrawnText('입금 확인 대기'), findsNothing);
     expectRow('home-row-scheduled', '0원');
     expectRow('home-row-reserve', '−400,000원');
+    final bar = tester.getRect(find.byKey(const ValueKey('composition-bar')));
+    final caption = tester.getRect(
+      find.byKey(const ValueKey('home-awaiting-caption')),
+    );
     final notice = tester.getRect(
       find.byKey(const ValueKey('home-awaiting-notice')),
     );
-    final bar = tester.getRect(find.byKey(const ValueKey('composition-bar')));
-    final ledger = tester.getRect(
-      find.byKey(const ValueKey('home-row-balance')),
-    );
-    expect(notice.top - bar.bottom, closeTo(20, 0.5), reason: '바 → 20 → 경고');
-    expect(
-      ledger.top - notice.bottom,
-      closeTo(21, 0.5),
-      reason: '경고 → 20 → 구분선(1) → 장부',
-    );
+    expect(caption.top - bar.bottom, closeTo(8, 0.5), reason: '바 → 8 → 문장');
+    expect(notice.top, greaterThan(caption.bottom));
   });
 
   testWidgets('입금 대기 09-15: 월급일이 지나도 확인 전이면 미입금 상태', (tester) async {

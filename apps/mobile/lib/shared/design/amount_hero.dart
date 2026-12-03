@@ -13,6 +13,7 @@ class AmountHero extends StatelessWidget {
   /// 2026-10-26: [unavailableLabel]은 정보 부족 금액 자리 문구다. 없으면 [unavailableText]를 쓴다.
   /// 2026-10-31: [labelChip]은 라벨 끝의 8×8 색 칩(null이면 없음), [link]는 금액 바로 아래 둘 진입 버튼이다.
   /// 2026-11-01: [amountTrailing]은 금액 줄 오른쪽 끝에 세로 가운데로 두는 표시(예: 진입 '›', 읽기 제외)다.
+  /// 2026-12-03: [labelBadge]는 라벨 뒤에 붙이는 옅은 노랑 상태 라벨 글자다(예: 홈 입금 확인 전 '입금 확인 전 기준', F1).
   const AmountHero({
     super.key,
     required this.label,
@@ -23,6 +24,7 @@ class AmountHero extends StatelessWidget {
     this.labelChip,
     this.link,
     this.amountTrailing,
+    this.labelBadge,
   });
 
   final String label;
@@ -33,6 +35,7 @@ class AmountHero extends StatelessWidget {
   final Color? labelChip;
   final Widget? link;
   final Widget? amountTrailing;
+  final String? labelBadge;
 
   static const String unavailableText = '계산할 수 없어요';
 
@@ -41,6 +44,7 @@ class AmountHero extends StatelessWidget {
   /// @created 2026-10-20
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
+  /// @modified 2026-12-03 - 라벨 뒤 상태 라벨 [labelBadge]를 두고, 의미 라벨에는 줄바꿈 방지 문자 없는 원문을 넘김(F1·F11)
   @override
   Widget build(BuildContext context) {
     final finance = Theme.of(context).extension<PayseFinanceColors>()!;
@@ -101,8 +105,37 @@ class AmountHero extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (labelBadge case final badge?)
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: DecoratedBox(
+                      key: const ValueKey('amount-label-badge'),
+                      decoration: BoxDecoration(
+                        color: PayseColors.moonYellowSoft,
+                        borderRadius: BorderRadius.circular(PayseRadius.sm),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: PayseSpace.x2,
+                        ),
+                        child: Text(
+                          keepKoreanWords(badge),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            height: 22 / 13,
+                            fontWeight: FontWeight.w500,
+                            color: PayseColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
+          semanticsLabel: labelBadge == null ? label : '$label, $labelBadge',
           style: PayseTypography.amountLabel,
         ),
         const SizedBox(height: PayseSpace.x2),
