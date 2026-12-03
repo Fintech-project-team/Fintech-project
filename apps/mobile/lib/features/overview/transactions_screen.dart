@@ -481,7 +481,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return Center(child: group);
   }
 
-  /// 2026-10-30: 목록 본문(불러오는 중·조회 실패·없음·날짜별 목록).
+  /// 2026-10-30: 목록 본문(불러오는 중·조회 실패·없음·날짜별 목록). 2026-12-03 Q-24: 거래 종류 조건 때문에 비면 종류를 바꾸라는
+  /// 안내와 '모든 내역 보기'(종류 조건 해제)를 둔다.
   List<Widget> _body(List<SourceTransaction> list) {
     switch (_load) {
       case TxLoad.loading:
@@ -525,14 +526,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           title: '선택한 조건의 거래 내역이 없어요',
           body: _fixed
               ? '기간이나 입출금 조건을 바꿔보세요.'
-              : _fixedCard
+              : _fixedCard || _query.type != null
               ? '기간이나 거래 종류를 바꿔보세요.'
               : '기간이나 거래 수단을 바꿔보세요.',
           actions: [
             ('기간 변경', _pickPeriod),
             if (_fixed)
               ('입출금 전체 보기', () => _apply(_query.withType(null)))
-            else if (_fixedCard)
+            else if (_fixedCard || _query.type != null)
               ('모든 내역 보기', () => _apply(_query.withType(null)))
             else
               ('거래 수단 변경', _pickMeans),
@@ -699,7 +700,8 @@ class TxDayHeader extends StatelessWidget {
 }
 
 /// 2026-10-30: 거래 한 줄. 첫 줄 거래명(말줄임)·상태 라벨 … 금액(줄바꿈 없음), 둘째 줄 거래 종류·거래 수단. 위아래 16dp,
-/// 최소 76dp, 아래 연한 선. 누르면 상세 시트.
+/// 최소 76dp, 아래 연한 선. 누르면 상세 시트. 2026-12-03 Q-13·Q-19: 둘째 줄이 한 줄에 다 들어가지 않으면 말줄임 대신
+/// ' · ' 단위로 줄을 바꿔 계좌 끝 4자리와 '할부 n/m'가 잘리지 않게 한다(계좌 관리 보조 줄과 같은 방식).
 class TxRow extends StatelessWidget {
   /// 2026-10-30: 거래명 [name], 둘째 줄 [subtitle], 금액 [amount], 상태 라벨 [labels], 누르기 [onTap]으로 만든다.
   const TxRow({
@@ -741,11 +743,49 @@ class TxRow extends StatelessWidget {
     return width;
   }
 
+  /// 둘째 줄 [text]를 폭 [maxWidth]에 맞춰 ' · ' 조각 단위로 나눈 줄들을 반환한다. 한 줄에 들어가면 그대로 한 줄이다.
+  ///
+  /// @created 2026-12-03
+  /// @usedBy TxRow.build
+  static List<String> captionLines(
+    BuildContext context,
+    String text,
+    double maxWidth,
+  ) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final style = DefaultTextStyle.of(context).style
+        .merge(PayseTypography.caption);
+    bool fits(String line) {
+      final painter = TextPainter(
+        text: TextSpan(text: line, style: style),
+        textScaler: scaler,
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout(maxWidth: maxWidth);
+      final ok = !painter.didExceedMaxLines;
+      painter.dispose();
+      return ok;
+    }
+
+    if (fits(text)) return [text];
+    final lines = <String>[];
+    for (final part in text.split(' · ')) {
+      final joined = lines.isEmpty ? null : '${lines.last} · $part';
+      if (joined != null && fits(joined)) {
+        lines[lines.length - 1] = joined;
+      } else {
+        lines.add(part);
+      }
+    }
+    return lines;
+  }
+
   /// 거래 줄을 반환한다.
   ///
   /// @created 2026-10-30
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-03 - 둘째 줄을 말줄임 대신 ' · ' 단위 줄바꿈(Q-13·Q-19)
   @override
   Widget build(BuildContext context) {
     return InkWell(
@@ -818,11 +858,13 @@ class TxRow extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: 2),
-                  KoText(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: PayseTypography.caption,
+                  LayoutBuilder(
+                    builder: (context, c) => KoText(
+                      captionLines(context, subtitle, c.maxWidth).join('\n'),
+                      key: const ValueKey('tx-row-caption'),
+                      semanticsLabel: subtitle,
+                      style: PayseTypography.caption,
+                    ),
                   ),
                 ],
               ),

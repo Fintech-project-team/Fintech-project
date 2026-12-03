@@ -459,6 +459,10 @@ void main() {
     await _pull(tester, list);
     expect(find.text('최신 정보를 확인했어요.'), findsOneWidget);
     final row = find.textContaining('다솜결수리');
+    for (var i = 0; i < 20 && row.evaluate().isEmpty; i++) {
+      await tester.drag(list, const Offset(0, -200));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(row.first);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('detail-title')), findsOneWidget);
