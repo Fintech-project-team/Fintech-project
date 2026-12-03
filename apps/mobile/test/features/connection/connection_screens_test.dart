@@ -173,6 +173,12 @@ void main() {
       await tester.tap(find.text('계속하기'));
       await tester.pump();
       expect(find.text('연결을 저장하지 못했어요'), findsOneWidget);
+      expect(find.text('고른 내용은 그대로 남아 있어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+      expect(
+        find.textContaining('인터넷'),
+        findsNothing,
+        reason: '#275 원인을 모르는 저장 실패에 인터넷 확인을 붙이지 않음',
+      );
       await tester.tap(find.text('다시 시도'));
       await tester.pump();
       expect(find.text('저장 전에 정보가 바뀌었어요'), findsOneWidget);
@@ -303,6 +309,8 @@ void main() {
         load.complete(const FinancialNetworkFailure('offline'));
         await tester.pump();
         expect(find.text('최신 정보를 불러오지 못했어요'), findsOneWidget);
+        expect(find.text('고른 내용은 그대로 남아 있어요. 다시 불러와 주세요.'), findsOneWidget);
+        expect(find.textContaining('인터넷'), findsNothing, reason: '#275');
         expect(find.text('저장 전에 정보가 바뀌었어요'), findsNothing);
         expect(_enabled(tester, '다시 불러오기'), isTrue);
       },

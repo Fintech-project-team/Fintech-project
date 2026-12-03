@@ -94,12 +94,19 @@ class IdentityViewModel extends ChangeNotifier {
   }
 }
 
-/// 인증·로그아웃 실패 안내 문구. 화면마다 같은 상황은 같은 문구를 쓴다.
+/// 10-3 인증번호 확인이 서비스 불가·연결 실패로 끝났을 때 입력칸 아래 문구.
 ///
 /// @created 2026-11-02
-/// @usedBy Flutter 위젯 트리
+/// @usedBy _CodeScreenState._errorText
 /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
-const String connectionFailedMessage = '연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
+/// @modified 2026-12-03 - 로그아웃과 같이 쓰던 '연결하지 못했어요'를 나눠 못 한 일(인증)을 밝힘(#275)
+const String codeUnavailableMessage = '인증을 마치지 못했어요. 잠시 후 다시 시도해 주세요.';
+
+/// 내 정보 로그아웃에서 서버 세션 종료가 실패했을 때의 안내(토큰은 그대로 둔다).
+///
+/// @created 2026-12-03
+/// @usedBy _PayseAppState._logout
+const String logoutFailedMessage = '로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 /// 10-4 '처음부터 다시 하기'에서 세션 종료가 실패해 10-4에 머물 때의 알림(Q-37, 2026-12-01 결정).
 ///
