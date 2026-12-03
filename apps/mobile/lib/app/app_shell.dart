@@ -320,6 +320,7 @@ class _AppShellState extends State<AppShell> {
   /// 2026-10-20: 탭 내용과 하단 탭 막대를 반환한다.
   /// 2026-10-27: 01-3을 보일 차례면 탭 대신 01-3을 반환한다.
   /// 2026-10-28: 01-3과 홈 탭은 [_transition]으로 바꿔 끼운다.
+  /// 2026-12-03: 하단 탭 막대를 [TabBarFrame]으로 감싸 선택 표시를 위쪽 노란 막대로 그린다(F5).
   @override
   Widget build(BuildContext context) {
     final explainable = _explainable(_calculation);
@@ -387,25 +388,29 @@ class _AppShellState extends State<AppShell> {
           ),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        key: _navKey,
-        selectedIndex: _index,
-        onDestinationSelected: _select,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: '홈'),
-          NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            label: '계좌·카드',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.event_note_outlined),
-            label: '계획',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            label: '내 정보',
-          ),
-        ],
+      bottomNavigationBar: TabBarFrame(
+        index: _index,
+        count: AppShell.tabTitles.length,
+        child: NavigationBar(
+          key: _navKey,
+          selectedIndex: _index,
+          onDestinationSelected: _select,
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.home_outlined), label: '홈'),
+            NavigationDestination(
+              icon: Icon(Icons.account_balance_wallet_outlined),
+              label: '계좌·카드',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.event_note_outlined),
+              label: '계획',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              label: '내 정보',
+            ),
+          ],
+        ),
       ),
     );
     return _transition(
@@ -432,4 +437,74 @@ class _AppShellState extends State<AppShell> {
 
   /// 2026-10-28: 01-3과 홈 탭 사이 전환([slideSwitch]).
   Widget _transition(Widget child) => slideSwitch(context, child);
+}
+
+/// 하단 탭 막대 틀(2026-12-03 F5, 승인 시안 home-c-final). [child] 탭 바 위에 1px border 경계를 긋고, [count]개 탭 중
+/// 선택한 [index] 탭의 가운데 위쪽 끝에 각진 moonYellow 막대(폭 20·높이 3, 안쪽 탭 밑줄과 같은 모양)를 붙인다. 막대는 읽기에서
+/// 뺀다(선택 상태는 탭이 알림).
+///
+/// @created 2026-12-03
+/// @usedBy _AppShellState.build
+class TabBarFrame extends StatelessWidget {
+  /// 선택 [index], 탭 수 [count], 탭 바 [child]로 만든다.
+  ///
+  /// @created 2026-12-03
+  /// @usedBy _AppShellState.build
+  const TabBarFrame({
+    required this.index,
+    required this.count,
+    required this.child,
+    super.key,
+  });
+
+  final int index;
+  final int count;
+  final Widget child;
+
+  /// 선택 막대 폭.
+  static const double barWidth = 20;
+
+  /// 선택 막대 두께.
+  static const double barHeight = 3;
+
+  /// 탭 바와 경계·선택 막대를 반환한다.
+  ///
+  /// @created 2026-12-03
+  /// @usedBy Flutter 위젯 트리
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tab = constraints.maxWidth / count;
+        return Stack(
+          children: [
+            child,
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: ExcludeSemantics(
+                child: SizedBox(
+                  height: 1,
+                  child: ColoredBox(color: PayseColors.border),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: tab * index + (tab - barWidth) / 2,
+              child: const ExcludeSemantics(
+                child: SizedBox(
+                  key: ValueKey('nav-selected-bar'),
+                  width: barWidth,
+                  height: barHeight,
+                  child: ColoredBox(color: PayseColors.moonYellow),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

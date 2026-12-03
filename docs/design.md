@@ -107,6 +107,15 @@
 
 위젯은 금액·비율을 계산하지 않는다. 표시 형식(쉼표, `−`, 원)만 `amount_format.dart`에서 다룬다(CLAUDE.md 16).
 
+### 모양 규칙 (2026-12-03 확정 · #243 2-4, 12/2 디자인 검토 F3·F5)
+
+- 선: 계산(빼기·합계)과 묶음 구분에 쓴다. 장부 합계선, 정보 묶음 아래 1px border, 위 막대 아래 경계가 여기에 든다.
+- 각진 면: 흐름 진행 막대(구성 바 포함), 상태 안내 띠, 탭 선택 표시는 모서리를 둥글리지 않는다.
+- 둥근 모서리(반경 8 이상): 화면 위에 떠 있는 층(시트·확인 창)과 그 자리에서 누르는 작은 컨트롤(칩·상태 라벨·저장 버튼)에만 쓴다. 이 묶음은 허용 범위만 정했고 기존 시트·칩·라벨·버튼 모양은 바꾸지 않았다.
+- 뒤로 가기는 ‹ 하나(chevron_left 28, 터치 48)다. 화면이 직접 두지 않은 기본 뒤로 가기도 테마(`actionIconTheme`)로 같은 ‹를 쓴다. 줄·화면 이동 표시는 › 하나이며 →는 쓰지 않는다.
+- 하단 탭(코드 `app_shell.dart`의 `TabBarFrame`, 승인 시안 home-c-final): 흰 바탕, 위 1px border 경계. 고른 탭은 탭 바 위쪽 끝에 붙는 각진 moonYellow 막대(폭 20·높이 3, 안쪽 탭 밑줄과 같은 모양)와 아이콘·글자 textPrimary(글자 12/700), 고르지 않은 탭은 아이콘 borderStrong(흰 바탕 대비 3:1 이상)·글자 textSecondary(글자 12/500). 12/3 기기 확인 뒤 혜연 요청으로 막대 아래 모서리 둥글림을 빼고 고르지 않은 아이콘을 연하게 했다. 막대와 경계는 읽지 않는다. 탭 순서·아이콘·글자·높이는 그대로다. 이전 기준: Material 기본 노란 알약 표시.
+- 안쪽 탭(코드 `InnerTab`, 계좌·카드·계획 공통): 선택 밑줄은 moonYellow 3dp 각진 막대다. 길이·두께·색·위치는 그대로다. 이전 기준: 위 모서리 반경 3.
+
 ## 6. 02-2 계산 내역·구성 바·홈 장부 (2026-10-26 확정)
 
 시안은 디자인 캔버스 v82의 02-2(Main·DetailNormal·NormalAllOpen·Normal320·Normal320Large·PartialFolded·PartialAllOpen·WaitingFirst·DetailWaiting·Waiting320·Waiting320Large), BarStates, 홈 상태별 보드다. 금액·건수·합계는 계산 패키지 결과를 그대로 쓰고 화면에서 비율 외의 금액을 만들지 않는다. 코드: `apps/mobile/lib/features/overview/calculation_detail_screen.dart`, `composition_bar.dart`.
@@ -259,7 +268,7 @@
 
 시안: 디자인 캔버스 'PAYSE 계좌 탭·계좌 이름 시안'의 '29-2 거래 내역 · 계좌 관리 (최신)' 줄과 '29-2 실기기 확인용' 줄. 코드: `apps/mobile/lib/features/overview/accounts_cards_screen.dart`, `transactions_screen.dart`, `transaction_sheets.dart`. 규칙: `apps/mobile/docs/accounts-transactions.md` §4.
 
-- 탭: 하단 '계좌·카드'. 제목 '계좌·카드' 24/700(위 24dp) → 12dp 안쪽 탭 '거래 내역 / 계좌 관리'(높이 48, 간격 24, 15 고르면 700·textPrimary와 아래 3dp moonYellow 막대(위 반경 3), 아니면 500·textSecondary, 아래 1px border).
+- 탭: 하단 '계좌·카드'. 제목 '계좌·카드' 24/700(위 24dp) → 12dp 안쪽 탭 '거래 내역 / 계좌 관리'(높이 48, 간격 24, 15 고르면 700·textPrimary와 아래 3dp moonYellow 막대(2026-12-03부터 각진 막대, 이전 위 반경 3), 아니면 500·textSecondary, 아래 1px border).
 - 조건 줄: 가운데 '‹ 2026년 10월 ▾ ›'(17/700, 화살표 터치 48, 폭이 모자라면 제목 말줄임). 최근 기간은 제목 아래 실제 범위 13 textSecondary, 화살표 없음. 8dp 아래 칩(높이 36·반경 20·1px borderStrong·14/500·▾ 16, 터치 48, 간격 8, 넘치면 다음 줄). 10dp 아래 기준 줄 13 textSecondary.
 - 목록: 날짜 머리 14/600 textSecondary(위 16dp, 최소 36, 아래 1px dividerSection). 행 위아래 16dp·최소 76·아래 1px dividerRow. 거래명 15/22·600 한 줄 말줄임 + 8dp 상태 라벨(surfaceMuted·높이 22·좌우 8·반경 8·13/500 textSecondary), 2dp 아래 둘째 줄 13 textSecondary 한 줄 말줄임 … 16dp 금액 15/700 tabular(줄바꿈 없음). 거래명 자리가 56dp보다 좁으면 라벨을 거래명 아래 줄로 내린다.
 - 시트(기간·거래 수단·거래 종류·입출금): §7 바텀시트. 손잡이 → 제목 17/700 + 닫기 48 → 내용(스크롤) → 보조 문구 13(0개 경고는 error) → 고정 '적용'(높이 52·반경 8·차콜, 비활성 surfaceMuted). 초기화 버튼 없음. 선택 행 터치 48, 거래 수단은 체크(묶음은 일부 선택 표시), 나머지는 라디오. 거래 수단은 '계좌 전체'·'카드 전체' 머리(52dp, 15/600) 위에만 1px dividerSection, 묶음 안 항목(48dp)·은행 이름은 36dp 들여쓰기에 행 사이 선 없음, 카드 묶음 앞 8dp. 월 선택은 연도별 4칸 격자(고른 달 차콜·흰 글자, 양 끝 달 아래 '20일부터'·'19일까지' 11).
