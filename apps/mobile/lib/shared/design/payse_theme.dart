@@ -110,7 +110,11 @@ class PayseFinanceColors extends ThemeExtension<PayseFinanceColors> {
   }
 }
 
-/// 2026-10-20: PAYSE 라이트 테마를 만든다. 인자 없음. 다크 테마는 지원하지 않는다.
+/// PAYSE 라이트 테마를 만든다. 인자 없음. 다크 테마는 지원하지 않는다.
+///
+/// @created 2026-10-20
+/// @usedBy PayseApp, 화면 위젯 테스트
+/// @modified 2026-12-03 - 하단 탭 알약 표시를 없애고 선택 글자·아이콘 색을 정함(F5, 고르지 않은 아이콘은 borderStrong), 기본 뒤로 가기를 ‹로(F3)
 ThemeData buildPayseTheme() {
   const scheme = ColorScheme.light(
     primary: PayseColors.charcoal,
@@ -144,6 +148,8 @@ ThemeData buildPayseTheme() {
       elevation: 0,
       scrolledUnderElevation: 0,
     ),
+    navigationBarTheme: _navigationBarTheme,
+    actionIconTheme: _actionIconTheme,
     dividerTheme: const DividerThemeData(
       color: PayseColors.dividerRow,
       thickness: 1,
@@ -152,3 +158,43 @@ ThemeData buildPayseTheme() {
     extensions: const [PayseFinanceColors.light],
   );
 }
+
+/// 하단 탭 테마(2026-12-03 F5). Material 기본 노란 알약 대신 앱 셸 `TabBarFrame`이 탭 바 위쪽 노란 막대를 그린다(home-c-final).
+/// 테마를 다시 만들어도 같은 값으로 비교되도록 한 번만 만든다(아니면 테마 전환 애니메이션이 돈다).
+///
+/// @created 2026-12-03
+/// @usedBy buildPayseTheme
+final NavigationBarThemeData _navigationBarTheme = NavigationBarThemeData(
+  backgroundColor: PayseColors.background,
+  surfaceTintColor: Colors.transparent,
+  shadowColor: Colors.transparent,
+  elevation: 0,
+  indicatorColor: Colors.transparent,
+  labelTextStyle: WidgetStateProperty.resolveWith(
+    (states) => TextStyle(
+      fontSize: 12,
+      fontWeight: states.contains(WidgetState.selected)
+          ? FontWeight.w700
+          : FontWeight.w500,
+      color: states.contains(WidgetState.selected)
+          ? PayseColors.textPrimary
+          : PayseColors.textSecondary,
+    ),
+  ),
+  iconTheme: WidgetStateProperty.resolveWith(
+    (states) => IconThemeData(
+      size: 24,
+      color: states.contains(WidgetState.selected)
+          ? PayseColors.textPrimary
+          : PayseColors.borderStrong,
+    ),
+  ),
+);
+
+/// 기본 아이콘 테마(2026-12-03 F3). 화면이 직접 두지 않은 기본 뒤로 가기도 앱의 ‹(28)로 맞춘다. 한 번만 만든다.
+///
+/// @created 2026-12-03
+/// @usedBy buildPayseTheme
+final ActionIconThemeData _actionIconTheme = ActionIconThemeData(
+  backButtonIconBuilder: (_) => const Icon(Icons.chevron_left, size: 28),
+);
