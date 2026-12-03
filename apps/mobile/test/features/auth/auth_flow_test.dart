@@ -8,7 +8,7 @@ import 'package:payse/data/auth/auth_repository.dart';
 import 'package:payse/data/auth/credential_stores.dart';
 import 'package:payse/data/auth/fake_auth_repository.dart';
 import 'package:payse/features/auth/auth_view_models.dart'
-    show connectionFailedMessage, restartFailedMessage;
+    show codeUnavailableMessage, logoutFailedMessage, restartFailedMessage;
 import 'package:payse/shared/design/pin_pad.dart' show ErrorShake;
 import 'package:payse/shared/design/primary_button.dart';
 
@@ -460,7 +460,7 @@ void main() {
       expect(h.spy.endCalls, 1);
       expect(find.text(restartFailedMessage), findsOneWidget);
       expect(
-        find.text(connectionFailedMessage),
+        find.text(codeUnavailableMessage),
         findsNothing,
         reason: '다른 화면 공통 문구가 아닌 10-4 전용 문구',
       );
@@ -658,7 +658,8 @@ void main() {
       await fillIdentity(tester, _account.name, '01099990000');
       await submitCode(tester, '000001');
 
-      expect(find.text('연결하지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+      expect(find.text('인증을 마치지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+      expect(find.text(logoutFailedMessage), findsNothing);
       expect(
         find.byKey(const ValueKey('code-field')),
         findsOneWidget,

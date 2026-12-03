@@ -924,6 +924,7 @@ class _LoadRow extends StatelessWidget {
 /// @usedBy InstitutionLoadingScreen.build, AccountSelectScreen.build
 /// @modified 2026-10-23 - 버전 충돌 뒤 다시 읽기에 실패했으면 [controller]의 상태로 그 사실을 알린다.
 /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+/// @modified 2026-12-03 - 다시 시도 가능 실패·다시 읽기 실패에서 인터넷 단정을 빼고 월급 정보·계좌 이름과 같은 틀로 맞춤(#275)
 Widget _saveFailureNotice(
   ConnectionSaveFailure failure,
   String what,
@@ -932,14 +933,14 @@ Widget _saveFailureNotice(
   ConnectionSaveFailure.retryable => StatusNotice(
     kind: StatusNoticeKind.saveFailed,
     title: '$what을 저장하지 못했어요',
-    message: '인터넷 연결을 확인한 뒤 다시 시도해 주세요. 고른 내용은 그대로 남아 있어요.',
+    message: '고른 내용은 그대로 남아 있어요. 잠시 후 다시 시도해 주세요.',
   ),
   ConnectionSaveFailure.outdated
       when controller.reloadStatus == ReloadStatus.failed =>
     const StatusNotice(
       kind: StatusNoticeKind.versionConflict,
       title: '최신 정보를 불러오지 못했어요',
-      message: '인터넷 연결을 확인한 뒤 다시 불러와 주세요. 고른 내용은 그대로 남아 있어요.',
+      message: '고른 내용은 그대로 남아 있어요. 다시 불러와 주세요.',
     ),
   ConnectionSaveFailure.outdated => const StatusNotice(
     kind: StatusNoticeKind.versionConflict,
