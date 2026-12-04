@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/financial_snapshot.dart';
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../connection/connection_review.dart';
 import 'calculation_detail_screen.dart' show md;
@@ -220,7 +221,11 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
     }
   }
 
-  /// 2026-10-31: 화면을 반환한다.
+  /// 목적 안내·안내 띠·이번 기간 거래 화면을 반환한다.
+  ///
+  /// @created 2026-10-31
+  /// @usedBy Flutter State
+  /// @modified 2026-12-01 - 목적 안내를 새로고침 실패 띠 위에 두고 조회 실패 띠를 홈과 같은 모양·문구로 맞춤
   @override
   Widget build(BuildContext context) {
     final scope = FlowScope.of(_snap);
@@ -244,7 +249,7 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
       scrollKey: const ValueKey('period-list'),
       controller: _scroll,
       onRefresh: widget.links.onRefresh,
-      slivers: [
+      leading: [
         SliverToBoxAdapter(
           child: switch (period) {
             FlowPeriodKnown(:final previous) => TabPurpose(
@@ -260,13 +265,17 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
             ),
           },
         ),
+      ],
+      slivers: [
         if (feed.stale)
           SliverToBoxAdapter(
             child: NoticeBand(
               key: const ValueKey('flow-band-stale'),
-              title: '새로고침하지 못했어요',
-              body: '이전 정보를 보여드려요.',
-              onRetry: feed.collect,
+              title: '새 정보를 불러오지 못했어요',
+              body: '이전에 불러온 정보를 보여드려요',
+              actionLabel: '다시 시도',
+              actionKey: const ValueKey('tx-retry'),
+              onAction: feed.collect,
             ),
           ),
         if (partial)

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/connection/financial_api.dart';
 import '../../data/connection/transaction_history.dart';
 import '../../data/financial_snapshot.dart';
+import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_symbols.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../connection/connection_review.dart';
@@ -254,7 +255,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return '계좌 $na개 · 카드 $nc개';
   }
 
-  /// 2026-10-30: 화면을 반환한다.
+  /// 목적 안내·안내 띠·거래 목록 화면을 반환한다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy Flutter State
+  /// @modified 2026-12-01 - 목적 안내를 새로고침 실패 띠 위에 두고 조회 실패 띠를 홈과 같은 모양·문구로 맞춤
   @override
   Widget build(BuildContext context) {
     final bounds = _bounds;
@@ -268,7 +273,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       controller: _scroll,
       onRefresh: widget.onRefresh,
       onDone: widget.onRefreshed,
-      slivers: [
+      leading: [
         if (!_pinned)
           const SliverToBoxAdapter(
             child: TabPurpose(
@@ -278,13 +283,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               description: '연결한 계좌·카드를 계산 포함 여부와 관계없이 보여줘요.',
             ),
           ),
+      ],
+      slivers: [
         if (_stale)
           SliverToBoxAdapter(
             child: NoticeBand(
               key: const ValueKey('tx-band-stale'),
-              title: '새로고침하지 못했어요',
-              body: '이전 정보를 보여드려요.',
-              onRetry: _collect,
+              title: '새 정보를 불러오지 못했어요',
+              body: '이전에 불러온 정보를 보여드려요',
+              actionLabel: '다시 시도',
+              actionKey: const ValueKey('tx-retry'),
+              onAction: _collect,
             ),
           ),
         if (missing != null && _load == TxLoad.ready)

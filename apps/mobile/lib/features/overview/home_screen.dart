@@ -3,9 +3,10 @@ import 'package:payse_calculation/payse_calculation.dart' as calc;
 
 import '../../shared/design/amount_format.dart';
 import '../../shared/design/amount_hero.dart';
+import '../../shared/design/notice_band.dart';
+import '../../shared/design/payse_tokens.dart';
 import '../../shared/design/primary_button.dart';
 import '../../shared/design/status_notice.dart';
-import '../../shared/design/payse_tokens.dart';
 import 'calculation_detail_screen.dart';
 import 'composition_bar.dart';
 import 'cycle_moon.dart';
@@ -14,7 +15,6 @@ import 'home_skeleton.dart';
 import 'overview_links.dart';
 import 'overview_pages.dart' show openCalculation;
 import 'salary_notice.dart';
-import '../../shared/design/underlined_text.dart';
 
 /// 2026-10-23: 02-1 홈. 공유 계산 결과 [calculation]만 표시하며 금액을 직접 계산하지 않는다.
 /// 데이터 오류·예상하지 못한 오류에서는 이전 금액을 보이지 않고 [onReload]로 다시 불러온다.
@@ -989,117 +989,6 @@ class _HomeError extends StatelessWidget {
           const Spacer(),
           PrimaryButton(label: '다시 불러오기', onPressed: onReload),
         ],
-      ),
-    );
-  }
-}
-
-/// 2026-10-26: 새로고침 실패 안내 띠(design.md §6). 옅은 중립 바탕, 빨간 안내 아이콘, 오른쪽 '다시 시도' 글자 버튼.
-/// 좁은 화면·큰 글자에서는 버튼이 설명 바로 아래로 붙는다. 원인을 모를 수 있어 인터넷 문제로 단정하지 않는다.
-/// 2026-10-27: 01-2도 같은 띠를 쓰도록 공개하고 설명·글자 버튼을 선택으로 바꿨다(같은 원인 문장을 반복하지 않음).
-class NoticeBand extends StatelessWidget {
-  /// 2026-10-26: 제목 [title], 설명 [body], 글자 버튼 [actionLabel]·[onAction]으로 만든다.
-  /// 2026-10-27: [body]·버튼은 생략할 수 있고 버튼 키는 [actionKey]다.
-  const NoticeBand({
-    super.key,
-    required this.title,
-    this.body,
-    this.actionLabel,
-    this.actionKey,
-    this.onAction,
-  });
-
-  final String title;
-  final String? body;
-  final String? actionLabel;
-  final Key? actionKey;
-  final VoidCallback? onAction;
-
-  /// 2026-10-26: 안내 띠를 반환한다.
-  @override
-  Widget build(BuildContext context) {
-    final body = this.body;
-    final action = actionLabel;
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Semantics(
-        liveRegion: true,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            color: PayseColors.insufficientNoticeSurface,
-            border: Border.symmetric(
-              horizontal: BorderSide(color: PayseColors.border),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: PayseSpace.screenHorizontal,
-              vertical: PayseSpace.x3,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 2),
-                  child: Icon(
-                    Icons.error_outline,
-                    size: 18,
-                    color: PayseColors.error,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: PayseSpace.x3,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              height: 20 / 14,
-                              fontWeight: FontWeight.w600,
-                              color: PayseColors.textPrimary,
-                            ),
-                          ),
-                          if (body != null)
-                            Text(
-                              body,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                height: 19 / 13,
-                                color: PayseColors.textSecondary,
-                              ),
-                            ),
-                        ],
-                      ),
-                      if (action != null)
-                        TextButton(
-                          key: actionKey,
-                          onPressed: onAction,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(44, PayseSize.touchMin),
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            foregroundColor: PayseColors.textPrimary,
-                            textStyle: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          child: UnderlinedText(action),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../data/connection/financial_api.dart';
 import '../../data/financial_snapshot.dart';
+import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_text_field.dart';
 import '../../shared/design/payse_tokens.dart';
+import '../../shared/design/status_notice.dart';
 import '../connection/connection_flow_controller.dart';
 import '../connection/connection_review.dart';
 import 'account_rename_controller.dart';
-import 'home_screen.dart' show NoticeBand;
 
 /// 2026-10-29: 02-6 저장 결과. [snapshot]은 저장 응답의 최신 Snapshot, [reverted]는 이름을 지워 원래 이름으로 되돌렸는지다.
 typedef AccountRenameResult = ({FinancialSnapshot snapshot, bool reverted});
@@ -111,7 +112,11 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
     if (next != null) widget.onSnapshot(next);
   }
 
-  /// 2026-10-29: 저장·불러오기 실패 안내 띠를 반환한다. 실패가 없으면 null이다.
+  /// 저장·불러오기 실패 안내 띠를 반환한다. 실패가 없으면 null이다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy _AccountRenameSheetState.build
+  /// @modified 2026-12-01 - 저장 실패·저장 불가를 design.md 저장 실패 띠(StatusNotice)로 바꿈
   Widget? _band() {
     if (_c.reload == ReloadStatus.failed) {
       return NoticeBand(
@@ -124,11 +129,13 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
       );
     }
     return switch (_c.save) {
-      SaveFailed(failure: ConnectionSaveFailure.retryable) => const NoticeBand(
-        key: ValueKey('rename-band-retryable'),
-        title: '계좌 이름을 저장하지 못했어요',
-        body: '입력한 내용은 그대로 남아 있어요. 잠시 후 다시 저장해 주세요.',
-      ),
+      SaveFailed(failure: ConnectionSaveFailure.retryable) =>
+        const StatusNotice(
+          key: ValueKey('rename-band-retryable'),
+          kind: StatusNoticeKind.saveFailed,
+          title: '계좌 이름을 저장하지 못했어요',
+          message: '입력한 내용은 그대로 남아 있어요. 잠시 후 다시 저장해 주세요.',
+        ),
       SaveFailed(failure: ConnectionSaveFailure.outdated) => NoticeBand(
         key: const ValueKey('rename-band-outdated'),
         title: '저장 전에 정보가 바뀌었어요',
@@ -139,10 +146,11 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
         actionKey: const ValueKey('rename-reload'),
         onAction: _c.reload == ReloadStatus.loading ? null : _reload,
       ),
-      SaveFailed(failure: ConnectionSaveFailure.rejected) => const NoticeBand(
+      SaveFailed(failure: ConnectionSaveFailure.rejected) => const StatusNotice(
         key: ValueKey('rename-band-rejected'),
+        kind: StatusNoticeKind.saveFailed,
         title: '계좌 이름을 저장할 수 없어요',
-        body: '입력한 내용을 다시 확인해 주세요.',
+        message: '입력한 내용을 다시 확인해 주세요.',
       ),
       _ => null,
     };

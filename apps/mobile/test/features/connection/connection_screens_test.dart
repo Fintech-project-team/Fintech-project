@@ -13,6 +13,7 @@ import 'package:payse/features/connection/connection_presentation_policy.dart';
 import 'package:payse/features/connection/connection_screens.dart';
 import 'package:payse/features/overview/home_calculation.dart';
 import 'package:payse/shared/design/institution_mark.dart';
+import 'package:payse/shared/design/notice_band.dart';
 import 'package:payse/shared/design/payse_theme.dart';
 import 'package:payse/shared/design/primary_button.dart';
 import 'package:payse/shared/design/selection_controls.dart';
@@ -755,6 +756,15 @@ void main() {
       expect(
         find.byKey(const ValueKey('review-unlinked-band')),
         findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<NoticeBand>(
+              find.byKey(const ValueKey('review-unlinked-band')),
+            )
+            .tone,
+        NoticeBandTone.status,
+        reason: '미연결은 실패가 아닌 상태 안내',
       );
       expect(find.text('월급 계좌의 은행이 연결되지 않았어요'), findsOneWidget);
       expect(

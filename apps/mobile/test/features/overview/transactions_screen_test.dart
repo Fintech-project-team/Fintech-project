@@ -494,20 +494,23 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('새로고침하지 못했어요'), findsOneWidget);
+      expect(find.text('새 정보를 불러오지 못했어요'), findsOneWidget);
+      expect(find.text('이전에 불러온 정보를 보여드려요'), findsOneWidget);
       expect(find.byKey(const ValueKey('tx-retry')), findsOneWidget);
       final band = tester.getRect(find.byKey(const ValueKey('tx-band-stale')));
-      final title = tester.getRect(find.text('새로고침하지 못했어요'));
-      final body = tester.getRect(find.text('이전 정보를 보여드려요.'));
+      final title = tester.getRect(find.text('새 정보를 불러오지 못했어요'));
       final label = tester.getRect(find.text('다시 시도'));
       final touch = tester.getRect(find.byKey(const ValueKey('tx-retry')));
-      expect(title.top - band.top, 16, reason: '위 16dp');
-      expect(body.top - title.bottom, 4, reason: '제목-설명 4dp');
-      expect(label.top - body.bottom, 8, reason: '설명-다시 시도 8dp');
+      final purpose = tester.getRect(find.byKey(const ValueKey('tx-purpose')));
       expect(
-        (band.bottom - 1) - label.bottom,
-        16,
-        reason: '아래 16dp(아래 선 1px 제외)',
+        band.top,
+        greaterThanOrEqualTo(purpose.bottom),
+        reason: '목적 안내 아래',
+      );
+      expect(
+        label.left,
+        greaterThan(title.left),
+        reason: '오른쪽 글자 버튼(홈 띠와 같은 모양)',
       );
       expect(touch.height, 48, reason: '터치 영역 유지');
       expect(

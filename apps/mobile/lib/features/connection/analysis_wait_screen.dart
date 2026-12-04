@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/analysis/analysis_wait_session.dart';
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/floating_notice.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../../shared/design/primary_button.dart';
 import '../../shared/design/secondary_button.dart';
@@ -274,17 +275,19 @@ class _AnalysisWaitScreenState extends State<AnalysisWaitScreen>
     return _slow ? _slowSubtitle : _receivedSubtitle;
   }
 
-  /// 2026-11-05: 결과 줄의 다시 시도. 결과 확인 불가면 중복 실행 안내 창에서 '다시 분석하기'를 누를 때만, 이전 요청 만료면
+  /// 결과 줄의 다시 시도. 결과 확인 불가면 중복 실행 안내 창에서 '다시 분석하기'를 누를 때만, 이전 요청 만료면
   /// 다시 분석을 시작한 뒤 짧게 알린다.
+  ///
+  /// @created 2026-11-05
+  /// @usedBy _AnalysisWaitScreenState.build(결과 줄 다시 시도)
+  /// @modified 2026-12-01 - 실패·안내 알림을 화면 아래 기본 알림 대신 떠 있는 차콜 알림으로 보임
   Future<void> _retry(AnalysisFinished result) async {
     switch (result.outcome) {
       case AnalysisOutcome.outcomeUnknown:
         if (await _confirmDuplicateRetry(context) && mounted) widget.onRetry();
       case AnalysisOutcome.expired:
         widget.onRetry();
-        ScaffoldMessenger.maybeOf(
-          context,
-        )?.showSnackBar(const SnackBar(content: Text('현재 거래 내역으로 다시 분석해요.')));
+        showFloatingNotice(context, '현재 거래 내역으로 다시 분석해요.');
       case AnalysisOutcome.failed || AnalysisOutcome.interpreted:
         widget.onRetry();
     }

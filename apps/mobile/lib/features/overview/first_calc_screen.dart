@@ -620,7 +620,11 @@ class _Receipt extends StatelessWidget {
   final List<_ReceiptRow> rows;
   final int result;
 
-  /// 2026-10-27: 영수증을 반환한다.
+  /// 영수증을 반환한다. 합계 '쓸 수 있는 돈' 금액도 위 금액들과 같은 오른쪽 끝선에 둔다.
+  ///
+  /// @created 2026-10-27
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 합계 금액이 남는 폭 왼쪽에 놓여 끝선이 안쪽으로 들어가던 배치를 고침
   @override
   Widget build(BuildContext context) {
     final u = result;
@@ -682,7 +686,7 @@ class _Receipt extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: PayseSpace.x3),
-                      Flexible(
+                      Expanded(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerRight,

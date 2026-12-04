@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../shared/design/code_timer_field.dart';
+import '../../shared/design/confirm_dialog.dart';
 import '../../shared/design/moon_glyph.dart';
 import '../../shared/design/payse_text_field.dart';
 import '../../shared/design/payse_tokens.dart';
@@ -625,8 +626,13 @@ Future<bool> confirmRestartIdentity(BuildContext context) => confirmChoice(
   confirmKey: const ValueKey('restart-identity-confirm'),
 );
 
-/// 2026-11-02: 두 버튼 확인 창(10-4 처음부터 다시 하기와 같은 틀). [message] 아래 [cancelLabel]·[confirmLabel]을 두고,
-/// 확인을 고르면 true를 반환한다. 바깥을 눌러 닫으면 false다.
+/// 두 버튼 확인 창을 띄우고 확인을 골랐는지 반환한다. [message]를 제목으로, [cancelLabel]을 테두리 버튼,
+/// [confirmLabel]을 차콜 버튼으로 둔다.
+///
+/// @created 2026-11-02
+/// @usedBy confirmRestartIdentity, _LogoutActionState._logout, _StorageFailedState._clear
+/// @modified 2026-12-01 - 기본 AlertDialog 대신 design.md 확정 규격 확인 창(showConfirmDialog)으로 그림
+/// 반환: 확인 true, 취소·바깥을 눌러 닫기 false.
 Future<bool> confirmChoice(
   BuildContext context, {
   required String message,
@@ -634,34 +640,14 @@ Future<bool> confirmChoice(
   required String confirmLabel,
   required Key confirmKey,
 }) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: PayseColors.background,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(PayseRadius.lg),
-      ),
-      content: Text(
-        message,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          style: TextButton.styleFrom(
-            foregroundColor: PayseColors.textSecondary,
-          ),
-          child: Text(cancelLabel),
-        ),
-        TextButton(
-          key: confirmKey,
-          onPressed: () => Navigator.of(context).pop(true),
-          style: TextButton.styleFrom(foregroundColor: PayseColors.textPrimary),
-          child: Text(confirmLabel),
-        ),
-      ],
-    ),
+  final result = await showConfirmDialog(
+    context,
+    key: const ValueKey('confirm-choice'),
+    title: message,
+    secondaryLabel: cancelLabel,
+    secondaryKey: const ValueKey('confirm-choice-cancel'),
+    primaryLabel: confirmLabel,
+    primaryKey: confirmKey,
   );
   return result ?? false;
 }
