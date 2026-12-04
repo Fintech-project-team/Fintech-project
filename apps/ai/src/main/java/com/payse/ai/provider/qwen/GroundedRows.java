@@ -1,4 +1,4 @@
-package com.payse.ai.testing;
+package com.payse.ai.provider.qwen;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,9 +16,9 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 감마 한 요청의 원천 근거 선택지를 만들고, 모델이 선택한 항목을 공개 저장 계약으로 복원한다.
+ * 한 분석 요청의 원천 근거 선택지를 만들고, 모델이 선택한 항목을 공개 저장 계약으로 복원한다.
  * @created 2026-11-30
- * @usedBy LocalLlmSmoke.countTokens, LocalLlmSmoke.complete
+ * @usedBy QwenGateway.countInput, QwenGateway.generate
  */
 public final class GroundedRows {
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -119,18 +119,27 @@ public final class GroundedRows {
     private final List<Row> rows = new ArrayList<>();
     private final String policyVersion;
 
-    /** 공개 기준어 색인은 실제 적요에서 확인되는 문자 후보만 제안한다. */
+    /**
+     * 공개 기준어 색인은 실제 적요에서 확인되는 문자 후보만 제안한다.
+     * @created 2026-11-30
+     * @usedBy catalogue, Row.addText
+     */
     private record Cue(String label, Pattern expression) {}
-    /** 동일 행의 출처와 의미를 모델이 함께 선택할 수 있는 근거다. */
+    /**
+     * 동일 행의 출처와 의미를 모델이 함께 선택할 수 있는 근거다.
+     * @created 2026-11-30
+     * @usedBy Row.add, Row.restore
+     */
     private record Proof(String code, Set<String> ids, String reason) {}
 
     /**
      * 입력과 공개 허용 코드의 일치 및 각 행의 근거 범위를 확인한다.
      * @created 2026-11-30
-     * @usedBy LocalLlmSmoke.countTokens
+     * @usedBy QwenGateway.countInput
      */
     public GroundedRows(ObjectNode schema, JsonNode original) {
-        var properties = schema.at("/properties/output/properties");
+        var properties = schema.has("properties") && schema.path("properties").has("output")
+            ? schema.at("/properties/output/properties") : schema.path("properties");
         policyVersion = properties.at("/meaningPolicyVersion/enum/0").asString();
         var publicValues = properties.at("/items/items/properties/meaning/properties/value/enum");
         Set<String> meanings = new LinkedHashSet<>();
@@ -145,7 +154,7 @@ public final class GroundedRows {
     /**
      * 항목 하나의 근거·허용 분류·보존 제안에 사용하는 모델 지침이다.
      * @created 2026-11-30
-     * @usedBy LocalLlmSmoke.countTokens
+     * @usedBy QwenGateway.countInput
      */
     public static String instructions(ObjectNode packet) {
         if (packet.has("단일분류")) {
@@ -164,12 +173,18 @@ public final class GroundedRows {
         return SINGLE_RULES;
     }
 
-    /** Keep other items, unrelated account identifiers and their text out of each model sequence. */
+    /**
+     * Keep other items, unrelated account identifiers and their text out of each model sequence.
+     * @created 2026-11-30
+     * @usedBy QwenGateway.countInput
+     */
     public List<ObjectNode> sequences() {
         return rows.stream().map(row -> {
             ObjectNode prompt = JSON.createObjectNode();
             prompt.set("task", input.get("semanticTaskKind"));
-            if (input.has("asOf")) prompt.set("asOf", input.get("asOf"));
+            if (input.has("asOf")) {
+                prompt.set("asOf", input.get("asOf"));
+            }
             var missing = prompt.putArray("unavailableReferences");
             for (JsonNode ref : input.path("unavailableReferences")) {
                 if (ref.equals(row.packet.at("/target/originalTransactionId"))
@@ -182,11 +197,17 @@ public final class GroundedRows {
             for (String optional : List.of("transactions", "relations", "existingClassifications", "candidateKey",
                     "targetTransactionId")) {
                 JsonNode value = item.path(optional);
-                if (value.isNull() || value.isArray() && value.isEmpty()) item.remove(optional);
+                if (value.isNull() || value.isArray() && value.isEmpty()) {
+                    item.remove(optional);
+                }
             }
-            if (row.verifiedMeaning != null) item.put("확인된사건", CATALOG.get(row.verifiedMeaning).label());
+            if (row.verifiedMeaning != null) {
+                item.put("확인된사건", CATALOG.get(row.verifiedMeaning).label());
+            }
             compactEvidence(item);
-            if (row.recurring) compactRecurringEvidence(item);
+            if (row.recurring) {
+                compactRecurringEvidence(item);
+            }
             prompt.set("원천", item);
             String proposal = row.proposal();
             if (row.verifiedMeaning != null || row.open.isEmpty() || !UNKNOWN.containsKey(proposal)
@@ -209,17 +230,25 @@ public final class GroundedRows {
      */
     static void compactEvidence(ObjectNode item) {
         var transactions = item.path("transactions");
-        if (!transactions.isArray() || transactions.size() < 2) return;
+        if (!transactions.isArray() || transactions.size() < 2) {
+            return;
+        }
         ObjectNode common = (ObjectNode) transactions.get(0).deepCopy();
         common.remove("transactionId");
         var names = List.copyOf(common.propertyNames());
         for (String name : names) {
             JsonNode first = common.get(name);
-            if (!transactions.valueStream().allMatch(tx -> first.equals(tx.get(name)))) common.remove(name);
+            if (!transactions.valueStream().allMatch(tx -> first.equals(tx.get(name)))) {
+                common.remove(name);
+            }
         }
-        if (common.isEmpty()) return;
+        if (common.isEmpty()) {
+            return;
+        }
         item.set("transactions공통필드", common);
-        for (var tx : transactions) common.propertyNames().forEach(((ObjectNode) tx)::remove);
+        for (var tx : transactions) {
+            common.propertyNames().forEach(((ObjectNode) tx)::remove);
+        }
     }
 
     /**
@@ -229,9 +258,13 @@ public final class GroundedRows {
      */
     static void compactRecurringEvidence(ObjectNode item) {
         var transactions = item.path("transactions");
-        if (!transactions.isArray() || transactions.size() < 2) return;
+        if (!transactions.isArray() || transactions.size() < 2) {
+            return;
+        }
         var names = transactions.get(0).propertyNames();
-        if (names.isEmpty() || !transactions.valueStream().allMatch(tx -> tx.propertyNames().equals(names))) return;
+        if (names.isEmpty() || !transactions.valueStream().allMatch(tx -> tx.propertyNames().equals(names))) {
+            return;
+        }
         var table = item.putObject("transactionsTable");
         var storedNames = new ArrayList<>(names);
         if (names.contains("bookingDate") && names.contains("withdrawalDate")
@@ -244,12 +277,18 @@ public final class GroundedRows {
         var values = table.putArray("rows");
         for (var transaction : transactions) {
             var row = values.addArray();
-            for (String name : storedNames) row.add(transaction.get(name));
+            for (String name : storedNames) {
+                row.add(transaction.get(name));
+            }
         }
         item.remove("transactions");
     }
 
-    /** One format for independent decisions submitted together to a single local provider call. */
+    /**
+     * One format for independent decisions submitted together to a single local provider call.
+     * @created 2026-11-30
+     * @usedBy QwenGateway.generate
+     */
     public String sequenceGrammar() {
         var alternatives = new ArrayList<String>();
         Map<List<String>, String> menus = new LinkedHashMap<>();
@@ -271,7 +310,11 @@ public final class GroundedRows {
             + definitions;
     }
 
-    /** Bind an independent model decision to its original row and explicitly selected source window. */
+    /**
+     * Bind an independent model decision to its original row and explicitly selected source window.
+     * @created 2026-11-30
+     * @usedBy QwenGateway.restore
+     */
     public ObjectNode restoreSequences(List<String> codes) {
         require(codes.size() == rows.size());
         var wire = JSON.createObjectNode();
@@ -288,7 +331,9 @@ public final class GroundedRows {
             require(choice != null);
             var eligible = row.eligibleLabels();
             require(eligible.contains(raw[0]));
-            if (choice.equals("accept")) choice = row.proposal();
+            if (choice.equals("accept")) {
+                choice = row.proposal();
+            }
             int qualifier = choice.lastIndexOf('_');
             boolean reviewChoice = qualifier > 0 && UNKNOWN.containsKey(choice.substring(0, qualifier));
             boolean paid = reviewChoice && choice.endsWith("_cost");
@@ -321,10 +366,12 @@ public final class GroundedRows {
             for (String value : List.of("PAYSE-evidence-2/separate/" + slots, SINGLE_RULES, CUES)) {
                 digest.update(value.getBytes(StandardCharsets.UTF_8));
             }
-            for (Class<?> type : List.of(GroundedRows.class, Row.class, PurposeText.class, LocalLlmSmoke.class)) {
+            for (Class<?> type : List.of(GroundedRows.class, Row.class, PurposeText.class, QwenGateway.class)) {
                 try (var bytes = type.getResourceAsStream(type.getSimpleName().equals("Row")
                         ? "GroundedRows$Row.class" : type.getSimpleName() + ".class")) {
-                    if (bytes == null) throw new IllegalStateException("MISSING_GROUNDED_CLASS");
+                    if (bytes == null) {
+                        throw new IllegalStateException("MISSING_GROUNDED_CLASS");
+                    }
                     digest.update(bytes.readAllBytes());
                 }
             }
@@ -337,7 +384,7 @@ public final class GroundedRows {
     /**
      * ID·근거·의미·유보·보존을 현재 요청에서 복원한다. 잘못된 선택은 기술 오류다.
      * @created 2026-11-30
-     * @usedBy LocalLlmSmoke.complete
+     * @usedBy QwenGateway.generate
      */
     public ObjectNode restore(ObjectNode wire) {
         JsonNode values = wire.get("rows");
@@ -352,7 +399,11 @@ public final class GroundedRows {
         return root;
     }
 
-    /** 한 항목 안에서만 유효한 문구·사건·관계 및 모델 출력의 대응표다. */
+    /**
+     * 한 항목 안에서만 유효한 문구·사건·관계 및 모델 출력의 대응표다.
+     * @created 2026-11-30
+     * @usedBy GroundedRows
+     */
     private static final class Row {
         private final ObjectNode packet;
         private final String key;
@@ -371,50 +422,93 @@ public final class GroundedRows {
         private final List<String> descriptions = new ArrayList<>();
         private boolean explicitRecordConflict;
 
+        /**
+         * 한 항목에서 명시된 목적들이 서로 양립할 수 있는지 확인한다.
+         * @created 2026-11-30
+         * @usedBy Row.eligibleLabels, Row.proposal
+         */
         private boolean conflictingPurposes(String text) {
-            if (explicitRecordConflict) return true;
-            if (options.isEmpty()) return false;
+            if (explicitRecordConflict) {
+                return true;
+            }
+            if (options.isEmpty()) {
+                return false;
+            }
             var conflict = CONFLICT.matcher(text);
             while (conflict.find()) {
-                if (!DISMISSED_CONFLICT.matcher(text).region(conflict.end(), text.length()).lookingAt()) return true;
+                if (!DISMISSED_CONFLICT.matcher(text).region(conflict.end(), text.length()).lookingAt()) {
+                    return true;
+                }
             }
             return false;
         }
 
-        /** 원금과 이자는 같은 대출 상환의 구성 금액이다. 다른 명시 목적이 섞이면 일반 규칙을 따른다. */
+        /**
+         * 원금과 이자는 같은 대출 상환의 구성 금액이다. 다른 명시 목적이 섞이면 일반 규칙을 따른다.
+         * @created 2026-11-30
+         * @usedBy Row.eligibleLabels, Row.proposal
+         */
         private boolean loanInstallment(String text) {
             return options.containsKey("loan_repayment") && LOAN_PURPOSES.containsAll(options.keySet())
                 && LOAN_COMPONENTS.matcher(text).find() && direction.equals("out");
         }
 
-        /** 용역을 맡기고 지불한 사실을 물건 구입이나 용역 수입으로 바꾸지 않는다. */
+        /**
+         * 용역을 맡기고 지불한 사실을 물건 구입이나 용역 수입으로 바꾸지 않는다.
+         * @created 2026-11-30
+         * @usedBy Row.eligibleLabels, Row.proposal
+         */
         private boolean unlistedPaidWork(String text) {
-            if (!LABOR_CONSIDERATION.matcher(text).find() || GOODS_PURCHASE.matcher(text).find()) return false;
+            if (!LABOR_CONSIDERATION.matcher(text).find() || GOODS_PURCHASE.matcher(text).find()) {
+                return false;
+            }
             return direction.equals("out") && options.keySet().stream().noneMatch(code ->
                 EXPENSE.contains(code) && !code.equals("retail") || PAID.contains(code));
         }
 
-        /** 한 거래의 방향, 또는 모든 반복 근거가 동의한 방향만 의미의 제약으로 사용한다. */
+        /**
+         * 한 거래의 방향, 또는 모든 반복 근거가 동의한 방향만 의미의 제약으로 사용한다.
+         * @created 2026-11-30
+         * @usedBy Row
+         */
         private static String evidenceDirection(ObjectNode packet, boolean recurring) {
-            if (!recurring) return packet.at("/target/direction").asString("");
+            if (!recurring) {
+                return packet.at("/target/direction").asString("");
+            }
             var transactions = packet.path("transactions");
-            if (transactions.isEmpty()) return "";
+            if (transactions.isEmpty()) {
+                return "";
+            }
             String first = transactions.get(0).path("direction").asString("");
             return transactions.valueStream().allMatch(tx -> first.equals(tx.path("direction").asString(""))) ? first : "";
         }
 
-        /** 입금 성격의 의미를 전부 출금인 원천에, 지출 성격의 의미를 전부 입금인 원천에 제안하지 않는다. */
+        /**
+         * 입금 성격의 의미를 전부 출금인 원천에, 지출 성격의 의미를 전부 입금인 원천에 제안하지 않는다.
+         * @created 2026-11-30
+         * @usedBy Row.eligibleLabels
+         */
         private boolean oppositeFlow(String meaning) {
             return direction.equals("out") && (INCOME.contains(meaning) || RECEIVED.contains(meaning))
                 || direction.equals("in") && (EXPENSE.contains(meaning) || PAID.contains(meaning));
         }
 
-        /** Restrict the selectable answers only where the current source or protocol settles the question. */
+        /**
+         * Restrict the selectable answers only where the current source or protocol settles the question.
+         * @created 2026-11-30
+         * @usedBy sequences, sequenceGrammar, restoreSequences
+         */
         private List<String> eligibleLabels() {
-            if (verifiedMeaning != null) return List.of(CATALOG.get(verifiedMeaning).label());
+            if (verifiedMeaning != null) {
+                return List.of(CATALOG.get(verifiedMeaning).label());
+            }
             String text = String.join(" ", descriptions);
-            if (conflictingPurposes(text)) return List.of(reviewLabel("근거상충"));
-            if (loanInstallment(text)) return List.of(CATALOG.get("loan_repayment").label(), "목적불명");
+            if (conflictingPurposes(text)) {
+                return List.of(reviewLabel("근거상충"));
+            }
+            if (loanInstallment(text)) {
+                return List.of(CATALOG.get("loan_repayment").label(), "목적불명");
+            }
             if (SHARED_CHARGE.matcher(text).find() && (options.size() >= 2 || NO_ITEM_PRICES.matcher(text).find())) {
                 String shared = reviewLabel("목록밖");
                 if (shared.equals("목록밖") && !recurring && verifiedBasic == null
@@ -434,11 +528,15 @@ public final class GroundedRows {
             if (options.size() == 1 && options.containsKey("personal_transfer") && PurposeText.personalGift(text)) {
                 return List.of(CATALOG.get("personal_transfer").label());
             }
-            if (unlistedPaidWork(text)) return List.of(recurring || verifiedBasic != null ? "목록밖" : "목록밖지출");
+            if (unlistedPaidWork(text)) {
+                return List.of(recurring || verifiedBasic != null ? "목록밖" : "목록밖지출");
+            }
             String ranked = proposal();
             if (ranked.equals("unlisted_cost") && (COMBINED.matcher(text).find()
                     || options.isEmpty() && (OUTSIDE_SERVICE.matcher(text).find() || COMMISSIONED_WORK.matcher(text).find()))) {
-                if (!COMBINED.matcher(text).find() || options.size() < 2) return List.of("목록밖지출");
+                if (!COMBINED.matcher(text).find() || options.size() < 2) {
+                    return List.of("목록밖지출");
+                }
                 return List.of(reviewLabel("목록밖"));
             }
             // An explicitly named event resolves a confusable venue, product or original payment.
@@ -464,11 +562,17 @@ public final class GroundedRows {
                 && !label.equals(reviewLabel("근거상충")) || label.equals("목록밖소득") && !label.equals(reviewLabel("목록밖")));
             eligible.removeIf(label -> STRUCTURED.contains(DECISIONS.get(label)));
             eligible.removeIf(label -> negated.contains(DECISIONS.get(label)) && !options.containsKey(DECISIONS.get(label)));
-            if (ranked.equals("bonus")) eligible.remove(CATALOG.get("salary").label());
-            if (options.isEmpty() || oppositeFlow(ranked)) eligible.remove("단서채택");
+            if (ranked.equals("bonus")) {
+                eligible.remove(CATALOG.get("salary").label());
+            }
+            if (options.isEmpty() || oppositeFlow(ranked)) {
+                eligible.remove("단서채택");
+            }
             eligible.removeIf(label -> oppositeFlow(DECISIONS.get(label)));
             if (!recurring) {
-                if (direction.equals("out") && !"I".equals(verifiedBasic)) eligible.remove("목적불명소득");
+                if (direction.equals("out") && !"I".equals(verifiedBasic)) {
+                    eligible.remove("목적불명소득");
+                }
                 if (direction.equals("in") && !"E".equals(verifiedBasic)) {
                     eligible.remove("목록밖지출");
                     eligible.remove("목적불명지출");
@@ -477,42 +581,85 @@ public final class GroundedRows {
             return eligible;
         }
 
-        /** Conflicting purposes can still agree on a basic income or expense claim. */
+        /**
+         * Conflicting purposes can still agree on a basic income or expense claim.
+         * @created 2026-11-30
+         * @usedBy Row.eligibleLabels, Row.proposal
+         */
         private String reviewLabel(String base) {
-            if (recurring || verifiedBasic != null || options.size() < 2) return base;
+            if (recurring || verifiedBasic != null || options.size() < 2) {
+                return base;
+            }
             String flow = packet.at("/target/direction").asString("");
-            if (flow.equals("out") && EXPENSE.containsAll(options.keySet())) return base + "지출";
-            if (flow.equals("in") && INCOME.containsAll(options.keySet())) return base + "소득";
+            if (flow.equals("out") && EXPENSE.containsAll(options.keySet())) {
+                return base + "지출";
+            }
+            if (flow.equals("in") && INCOME.containsAll(options.keySet())) {
+                return base + "소득";
+            }
             return base;
         }
 
-        /** Rank publicly named observations before asking the model to accept, revise or abstain. */
+        /**
+         * Rank publicly named observations before asking the model to accept, revise or abstain.
+         * @created 2026-11-30
+         * @usedBy sequences, restoreSequences
+         */
         private String proposal() {
-            if (verifiedMeaning != null) return verifiedMeaning;
+            if (verifiedMeaning != null) {
+                return verifiedMeaning;
+            }
             String text = String.join(" ", descriptions);
-            if (conflictingPurposes(text)) return "conflict";
-            if (META.matcher(text).find()) return "missing";
-            if (loanInstallment(text)) return "loan_repayment";
-            if (unlistedPaidWork(text)) return "unlisted_cost";
+            if (conflictingPurposes(text)) {
+                return "conflict";
+            }
+            if (META.matcher(text).find()) {
+                return "missing";
+            }
+            if (loanInstallment(text)) {
+                return "loan_repayment";
+            }
+            if (unlistedPaidWork(text)) {
+                return "unlisted_cost";
+            }
             if (COMBINED.matcher(text).find() && (options.size() >= 2 || text.contains("함께")
-                    || text.contains("세목") || text.contains("별도"))) return "unlisted_cost";
-            if (options.containsKey("deposit_maturity")) return "deposit_maturity";
-            if (options.containsKey("account_refund") && !options.containsKey("reimbursement")) return "account_refund";
-            if (options.containsKey("retail") && GOODS_PURCHASE.matcher(text).find() && !options.containsKey("groceries"))
+                    || text.contains("세목") || text.contains("별도"))) {
+                return "unlisted_cost";
+            }
+            if (options.containsKey("deposit_maturity")) {
+                return "deposit_maturity";
+            }
+            if (options.containsKey("account_refund") && !options.containsKey("reimbursement")) {
+                return "account_refund";
+            }
+            if (options.containsKey("retail") && GOODS_PURCHASE.matcher(text).find() && !options.containsKey("groceries")) {
                 return "retail";
+            }
             if (options.containsKey("bonus") || options.containsKey("public_benefit")) {
                 return options.containsKey("bonus") ? "bonus" : "public_benefit";
             }
-            if (options.containsKey("bank_fee")) return "bank_fee";
-            if (options.containsKey("reimbursement")) return "reimbursement";
-            if (options.containsKey("groceries") && options.containsKey("retail")) return "groceries";
-            if (!options.isEmpty()) return options.keySet().iterator().next();
+            if (options.containsKey("bank_fee")) {
+                return "bank_fee";
+            }
+            if (options.containsKey("reimbursement")) {
+                return "reimbursement";
+            }
+            if (options.containsKey("groceries") && options.containsKey("retail")) {
+                return "groceries";
+            }
+            if (!options.isEmpty()) {
+                return options.keySet().iterator().next();
+            }
             if (COMMISSIONED_WORK.matcher(text).find() && !"in".equals(packet.at("/target/direction").asString(""))) {
                 return "unlisted_cost";
             }
-            if (OUTSIDE_SERVICE.matcher(text).find() && SERVICE_CONSIDERATION.matcher(text).find()) return "unlisted_cost";
+            if (OUTSIDE_SERVICE.matcher(text).find() && SERVICE_CONSIDERATION.matcher(text).find()) {
+                return "unlisted_cost";
+            }
             if (PURCHASE.matcher(text).find() && (OUTSIDE_SERVICE.matcher(text).find()
-                    || text.matches("(?s).*(?:서비스|용역|대행|대여료|수선료|대리료).*"))) return "unlisted_cost";
+                    || text.matches("(?s).*(?:서비스|용역|대행|대여료|수선료|대리료).*"))) {
+                return "unlisted_cost";
+            }
             return "missing";
         }
 
@@ -538,7 +685,9 @@ public final class GroundedRows {
             if (!recurring) {
                 mandatory.add(id);
                 String original = target.path("originalTransactionId").asString("");
-                if (refs.contains(original)) mandatory.add(original);
+                if (refs.contains(original)) {
+                    mandatory.add(original);
+                }
             }
             for (String ref : refs) {
                 JsonNode tx = target;
@@ -584,7 +733,9 @@ public final class GroundedRows {
                 }
                 if (current != null) {
                     for (var entry : BASIC.entrySet()) {
-                        if (entry.getValue().equals(current)) verifiedBasic = entry.getKey();
+                        if (entry.getValue().equals(current)) {
+                            verifiedBasic = entry.getKey();
+                        }
                     }
                     if (current.equals("internal_transfer") && pair.isEmpty() && correctedPurpose && !options.isEmpty()) {
                         verifiedBasic = "missing";
@@ -596,10 +747,18 @@ public final class GroundedRows {
                     verifiedBasic = "E";
                 }
             }
-            if (verifiedBasic != null) packet.put("verifiedBasic", verifiedBasic);
-            if (verifiedMeaning != null) packet.put("verifiedEvent", verifiedMeaning);
-            if (open.isEmpty() && verifiedMeaning == null) packet.put("purposeEvidence", "처리 문구만 있거나 적요가 비어 있음");
-            if (explicitUnusable) packet.put("retentionEvidence", "원천 적요에 자료의 폐기·무효 확정 근거가 있음");
+            if (verifiedBasic != null) {
+                packet.put("verifiedBasic", verifiedBasic);
+            }
+            if (verifiedMeaning != null) {
+                packet.put("verifiedEvent", verifiedMeaning);
+            }
+            if (open.isEmpty() && verifiedMeaning == null) {
+                packet.put("purposeEvidence", "처리 문구만 있거나 적요가 비어 있음");
+            }
+            if (explicitUnusable) {
+                packet.put("retentionEvidence", "원천 적요에 자료의 폐기·무효 확정 근거가 있음");
+            }
         }
 
         /**
@@ -609,7 +768,9 @@ public final class GroundedRows {
          */
         private void addText(JsonNode tx, String ref) {
             String memo = tx.path("description").asString("");
-            if (memo.isBlank()) return;
+            if (memo.isBlank()) {
+                return;
+            }
             String normalized = PurposeText.current(memo);
             if (!normalized.equals(java.text.Normalizer.normalize(memo, java.text.Normalizer.Form.NFKC))) {
                 scopedPurpose = true;
@@ -622,7 +783,9 @@ public final class GroundedRows {
             if (UNUSABLE_SOURCE.matcher(normalized).find() && !NONFINAL.matcher(normalized).find()) {
                 explicitUnusable = true;
             }
-            if (PurposeText.operationOnly(normalized)) return;
+            if (PurposeText.operationOnly(normalized)) {
+                return;
+            }
             open.add(ref);
             if (PurposeText.personalGift(normalized)) {
                 add("personal_transfer", Set.of(ref), "원천에 개인 간 무상 지원 목적이 기재되어 있습니다.");
@@ -642,7 +805,11 @@ public final class GroundedRows {
             }
         }
 
-        /** 같은 의미라도 근거 출처가 다르면 모델이 그 출처를 명시적으로 선택한다. */
+        /**
+         * 같은 의미라도 근거 출처가 다르면 모델이 그 출처를 명시적으로 선택한다.
+         * @created 2026-11-30
+         * @usedBy Row, Row.addText
+         */
         private void add(String code, Set<String> ids, String reason) {
             String option = code;
             if (options.containsKey(option)) {
@@ -655,22 +822,40 @@ public final class GroundedRows {
             options.put(option, new Proof(code, Set.copyOf(ids), reason));
         }
 
-        /** The decoder and the Java verifier share this row-specific public rule. */
+        /**
+         * The decoder and the Java verifier share this row-specific public rule.
+         * @created 2026-11-30
+         * @usedBy Row.restore
+         */
         private List<String> allowedBasic(String code) {
-            if (recurring) return List.of("-");
-            if (verifiedBasic != null) return List.of(verifiedBasic);
+            if (recurring) {
+                return List.of("-");
+            }
+            if (verifiedBasic != null) {
+                return List.of(verifiedBasic);
+            }
             String direction = packet.at("/target/direction").asString("");
-            if (INCOME.contains(code) && direction.equals("in")) return List.of("I");
-            if (EXPENSE.contains(code) && direction.equals("out")) return List.of("E");
+            if (INCOME.contains(code) && direction.equals("in")) {
+                return List.of("I");
+            }
+            if (EXPENSE.contains(code) && direction.equals("out")) {
+                return List.of("E");
+            }
             if (UNKNOWN.containsKey(code)) {
-                if (open.isEmpty()) return List.of("missing");
+                if (open.isEmpty()) {
+                    return List.of("missing");
+                }
                 return direction.equals("out") ? List.of("missing", "E", "conflict", "unlisted")
                     : List.of("missing", "I", "conflict", "unlisted");
             }
             return List.of("missing");
         }
 
-        /** 실제 인용된 원천과 모델이 선택한 판단·이유에서만 저장 객체를 만든다. */
+        /**
+         * 실제 인용된 원천과 모델이 선택한 판단·이유에서만 저장 객체를 만든다.
+         * @created 2026-11-30
+         * @usedBy GroundedRows.restore
+         */
         private void restore(String raw, ObjectNode item, ObjectNode memory) {
             require(raw.startsWith(key + ":"));
             String[] fields = raw.substring(key.length() + 1).split("/", -1);
@@ -679,7 +864,9 @@ public final class GroundedRows {
             require(mask.equals("*") || mask.matches("[+][01]{" + refs.size() + "}"));
             Set<String> cited = new LinkedHashSet<>(mandatory);
             for (int i = 0; i < refs.size(); i++) {
-                if (mask.equals("*") || mask.charAt(i + 1) == '1') cited.add(refs.get(i));
+                if (mask.equals("*") || mask.charAt(i + 1) == '1') {
+                    cited.add(refs.get(i));
+                }
             }
             String chosen = fields[0];
             String meaning = null;
@@ -721,7 +908,11 @@ public final class GroundedRows {
                     default -> throw new IllegalArgumentException("INVALID_GROUNDED_NAME");
                 };
                 require(name == null || name.codePointCount(0, name.length()) <= 80);
-                if (name == null) item.putNull("name"); else item.put("name", name);
+                if (name == null) {
+                    item.putNull("name");
+                } else {
+                    item.put("name", name);
+                }
             } else {
                 require(BASIC.containsKey(fields[1]) || UNKNOWN.containsKey(fields[1]));
                 require(verifiedBasic == null || verifiedBasic.equals(fields[1]));
@@ -738,7 +929,11 @@ public final class GroundedRows {
         }
     }
 
-    /** 의미/기본 분류 코드를 공개 상태·값·사유의 일대일 대응으로 복원한다. */
+    /**
+     * 의미/기본 분류 코드를 공개 상태·값·사유의 일대일 대응으로 복원한다.
+     * @created 2026-11-30
+     * @usedBy Row.restore
+     */
     private static void decision(ObjectNode node, String value, String choice) {
         if (value == null) {
             require(UNKNOWN.containsKey(choice));
@@ -748,12 +943,20 @@ public final class GroundedRows {
         }
     }
 
-    /** 리터럴 이외 문법이 모델 입력 자료에서 만들어지지 않도록 이스케이프한다. */
+    /**
+     * 리터럴 이외 문법이 모델 입력 자료에서 만들어지지 않도록 이스케이프한다.
+     * @created 2026-11-30
+     * @usedBy choices
+     */
     private static String literal(String text) {
         return JSON.writeValueAsString(text);
     }
 
-    /** 서버에 고정된 허용 목록을 로컬 엔진 선택 문법으로 바꾼다. */
+    /**
+     * 서버에 고정된 허용 목록을 로컬 엔진 선택 문법으로 바꾼다.
+     * @created 2026-11-30
+     * @usedBy sequenceGrammar
+     */
     private static String choices(Iterable<String> values) {
         List<String> list = new ArrayList<>();
         values.forEach(v -> list.add(literal(v)));
@@ -761,7 +964,11 @@ public final class GroundedRows {
         return "(" + String.join(" | ", list) + ")";
     }
 
-    /** 공개 기준에 해당하는 단서 표현을 읽는다. 합성 자료와 정답 파일은 열지 않는다. */
+    /**
+     * 공개 기준에 해당하는 단서 표현을 읽는다. 합성 자료와 정답 파일은 열지 않는다.
+     * @created 2026-11-30
+     * @usedBy GroundedRows.CATALOG
+     */
     private static Map<String, Cue> catalogue() {
         Map<String, Cue> result = new LinkedHashMap<>();
         for (String line : CUES.lines().toList()) {
@@ -773,7 +980,11 @@ public final class GroundedRows {
         return java.util.Collections.unmodifiableMap(result);
     }
 
-    /** Use Korean meaning names in the model decision, independently of internal field names. */
+    /**
+     * Use Korean meaning names in the model decision, independently of internal field names.
+     * @created 2026-11-30
+     * @usedBy GroundedRows
+     */
     private static Map<String,String> decisionLabels() {
         Map<String,String> values = new LinkedHashMap<>();
         CATALOG.forEach((code,cue) -> require(values.put(cue.label(),code) == null));
@@ -790,18 +1001,30 @@ public final class GroundedRows {
         return java.util.Collections.unmodifiableMap(values);
     }
 
-    /** 감마 시험 classpath의 공개 자원만 UTF-8로 연다. */
+    /**
+     * 배포 JAR에 포함된 공개 판독 자원만 UTF-8로 읽는다.
+     * @created 2026-11-30
+     * @usedBy catalogue, decisionLabels, GroundedRows
+     */
     private static String resource(String name) {
         try (var stream = GroundedRows.class.getResourceAsStream(name)) {
-            if (stream == null) throw new IllegalStateException("MISSING_GROUNDED_RESOURCE");
+            if (stream == null) {
+                throw new IllegalStateException("MISSING_GROUNDED_RESOURCE");
+            }
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException failure) {
             throw new IllegalStateException("UNREADABLE_GROUNDED_RESOURCE", failure);
         }
     }
 
-    /** 원문이나 임의 입력을 예외에 포함하지 않는다. */
+    /**
+     * 원문이나 임의 입력을 예외에 포함하지 않는다.
+     * @created 2026-11-30
+     * @usedBy GroundedRows, restoreSequences, Row.restore
+     */
     private static void require(boolean condition) {
-        if (!condition) throw new IllegalArgumentException("INVALID_GROUNDED_RESPONSE");
+        if (!condition) {
+            throw new IllegalArgumentException("INVALID_GROUNDED_RESPONSE");
+        }
     }
 }

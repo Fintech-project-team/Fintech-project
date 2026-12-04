@@ -1,4 +1,4 @@
-package com.payse.ai.testing;
+package com.payse.ai.provider.qwen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 감마 전용 생성 제약과 서버 복원 검사가 같은 원천과 보존 규칙을 사용하는지 확인한다.
+ * Qwen 생성 제약과 서버 복원 검사가 같은 원천과 보존 규칙을 사용하는지 확인한다.
  * @created 2026-11-30
  * @usedBy JUnit
  */

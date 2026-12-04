@@ -106,7 +106,7 @@ def _context_tokens(slots):
 
 
 @contextmanager
-def local_engine(server, model, backend_lib, device, benchmark, *, ngram=False, slots=1):
+def local_engine(server, model, backend_lib, device, benchmark, *, ngram=False, slots=1, model_alias=None):
     """Start one authenticated loopback engine and release only the process we own."""
     if slots not in (1, 5, 10):
         raise ValueError("Unsupported local sequence count")
@@ -116,7 +116,7 @@ def local_engine(server, model, backend_lib, device, benchmark, *, ngram=False, 
         keyfile = scratch / "bearer"
         keyfile.touch(mode=0o600)
         keyfile.write_text(key, encoding="ascii")
-        alias = "payse-smoke-" + secrets.token_hex(8)
+        alias = model_alias or "payse-smoke-" + secrets.token_hex(8)
         with socket.socket() as reserved:
             reserved.bind(("127.0.0.1", 0))
             port = reserved.getsockname()[1]
@@ -239,7 +239,8 @@ def main():
     wrapper = API / ("gradlew.bat" if os.name == "nt" else "gradlew")
     slots = SEPARATE_SLOTS if "separate" in profiles else 1
     with local_engine(
-        args.server, args.model, args.backend_lib, args.device, benchmark, slots=slots
+        args.server, args.model, args.backend_lib, args.device, benchmark, slots=slots,
+        model_alias="payse-local-smoke" if "separate" in profiles else None,
     ) as engine:
         scratch, port, key, ready_ms, gpu_before, gpu_ready = engine
         result_path = scratch / "decisions.json"

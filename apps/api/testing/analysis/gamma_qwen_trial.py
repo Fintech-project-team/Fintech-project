@@ -159,7 +159,10 @@ def run(args):
                            qwen_trial=True))
         other_before = owner_state(cluster, owner)
         live = cluster.work / 'live-summary.json'
-        with local_engine(args.server, args.model, args.backend_lib, 'CUDA0', True, slots=slots) as engine:
+        with local_engine(
+            args.server, args.model, args.backend_lib, 'CUDA0', True, slots=slots,
+            model_alias='qwen3.5-9b-q4km-03b74727' if args.profile == 'separate' else None,
+        ) as engine:
             scratch, port, bearer, ready, _, loaded = engine
             master = scratch / 'gamma-trial.key'
             master.write_bytes(secrets.token_bytes(32))

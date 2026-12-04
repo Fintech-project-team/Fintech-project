@@ -59,10 +59,7 @@ tasks.named('test') {
 
 // Share the exact evaluated loopback gateway with the isolated API test classpath.
 tasks.named('compileTestJava') {
-    source files('../ai/testing/LocalLlmSmoke.java', '../ai/testing/GroundedRows.java', '../ai/testing/PurposeText.java')
-}
-tasks.named('processTestResources') {
-    from('../ai/testing') { include 'single-item-rules.md', 'grounded-cues.tsv'; into 'com/payse/ai/testing' }
+    source files('../ai/testing/LocalLlmSmoke.java')
 }
 
 // Explicit, removable synthetic-gamma runner. Normal tests and CI never make paid calls.
@@ -153,6 +150,13 @@ tasks.register('aiArchiveCheck') {
             }
             if (containsPrivateMaterial) {
                 throw new GradleException('Private evaluation material entered AI deployment')
+            }
+            def qwenPath = 'com/payse/ai/provider/qwen/'
+            def qwenAssets = names.findAll { it.startsWith(qwenPath) && !it.endsWith('/') && !it.endsWith('.class') }
+            def expectedQwenAssets = ['grounded-cues.tsv', 'single-item-rules.md'].collect { qwenPath + it }
+            if (!names.contains(qwenPath + 'QwenGateway.class') || !names.contains(qwenPath + 'GroundedRows.class')
+                || qwenAssets.toSet() != expectedQwenAssets.toSet()) {
+                throw new GradleException('Qwen runtime or public inference rules differ from the deployment contract')
             }
             def publicFiles = names.findAll { it.startsWith('com/payse/ai/rules/') && !it.endsWith('/') }
             def expectedPublic = ['criteria.json', 'instructions.txt', 'guidance.md', 'compact-output.md', 'performance.json', 'prompt-guide.json',

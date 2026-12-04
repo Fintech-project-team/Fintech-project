@@ -105,6 +105,20 @@ public final class AiConfigConstants {
         public static final String TRUE_VALUE = "true";
         public static final String FALSE_VALUE = "false";
         public static final String OPENAI = "openai";
+        public static final String QWEN = "qwen";
+        public static final String QWEN_MODEL = "qwen3.5-9b-q4km-03b74727";
+        public static final String LOCAL_PORT = "localPort";
+        public static final String LOCAL_BEARER_FILE = "localBearerFile";
+        public static final String LOCAL_KEY_PATTERN = "[0-9a-f]{64}";
+        public static final String LOCAL_HOST = "127.0.0.1";
+        public static final String LOCAL_MODELS = "/v1/models";
+        public static final String LOCAL_TEMPLATE = "/apply-template";
+        public static final String LOCAL_TOKENIZE = "/tokenize";
+        public static final String LOCAL_COMPLETION = "/completion";
+        public static final int QWEN_SLOTS = 10;
+        public static final int QWEN_INPUT_LIMIT = 12000;
+        public static final int QWEN_OUTPUT_LIMIT = 4000;
+        public static final int QWEN_TIMEOUT_SECONDS = 20;
         public static final String MODEL_PATTERN = "[A-Za-z0-9][A-Za-z0-9._:-]*";
         public static final String BEARER_PATTERN = "[-A-Za-z0-9._~+/]+=*";
 

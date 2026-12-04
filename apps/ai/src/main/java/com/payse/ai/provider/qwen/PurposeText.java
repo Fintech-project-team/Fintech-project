@@ -1,4 +1,4 @@
-package com.payse.ai.testing;
+package com.payse.ai.provider.qwen;
 
 import java.text.Normalizer;
 import java.util.List;
@@ -63,6 +63,11 @@ final class PurposeText {
             + "정해진 정한 정해 지정된 날짜 시간 시각 날짜별 자동화 정례 주기적 계정 계정간 분개분 계정간대체 "
             + "청구 요청 배분 건 분 제 회 차 에 의 로 을 를 한 된 됨 용 등 일 cms pg").split(" "));
 
+    /**
+     * 적요 해석에 쓰는 정적 규칙의 인스턴스 생성을 제한한다.
+     * @created 2026-11-30
+     * @usedBy PurposeText
+     */
     private PurposeText() {}
 
     /**
@@ -74,19 +79,31 @@ final class PurposeText {
         String text = Normalizer.normalize(description, Normalizer.Form.NFKC);
         var confirmed = AFFIRMED.matcher(text);
         int currentStart = -1;
-        while (confirmed.find()) currentStart = confirmed.start(1);
+        while (confirmed.find()) {
+            currentStart = confirmed.start(1);
+        }
         if (currentStart < 0 || UNSETTLED.matcher(text).find(currentStart)
                 || DISAGREEING_RECORDS.matcher(text).find(currentStart)
-                || unresolvedRevision(text) && UNDECIDED_VERSION.matcher(text).find(currentStart)) return text;
+                || unresolvedRevision(text) && UNDECIDED_VERSION.matcher(text).find(currentStart)) {
+            return text;
+        }
         return TRAILING_STOPS.matcher(text.substring(currentStart)).replaceFirst("").strip();
     }
 
-    /** 원문과 정정문 중 어느 판본이 유효한지 명시적으로 판별할 수 없는 경우다. */
+    /**
+     * 원문과 정정문 중 어느 판본이 유효한지 명시적으로 판별할 수 없는 경우다.
+     * @created 2026-11-30
+     * @usedBy PurposeText.current
+     */
     static boolean unresolvedRevision(String memo) {
         return ORIGINAL.matcher(memo).find() && REVISION.matcher(memo).find() && UNDECIDED_VERSION.matcher(memo).find();
     }
 
-    /** 작성자가 두 적요의 충돌을 명시한 경우 분류명을 알아내지 못해도 근거 상충을 표시할 수 있다. */
+    /**
+     * 작성자가 두 적요의 충돌을 명시한 경우 분류명을 알아내지 못해도 근거 상충을 표시할 수 있다.
+     * @created 2026-11-30
+     * @usedBy Row.addText
+     */
     static boolean conflictingRecords(String memo) {
         return DISAGREEING_RECORDS.matcher(memo).find() || unresolvedRevision(memo);
     }
@@ -101,27 +118,43 @@ final class PurposeText {
         boolean[] reachable = new boolean[text.length() + 1];
         reachable[0] = true;
         for (int start = 0; start < text.length(); start++) {
-            if (!reachable[start]) continue;
+            if (!reachable[start]) {
+                continue;
+            }
             for (String term : BANK_TERMS) {
-                if (text.startsWith(term, start)) reachable[start + term.length()] = true;
+                if (text.startsWith(term, start)) {
+                    reachable[start + term.length()] = true;
+                }
             }
         }
         return reachable[text.length()];
     }
 
-    /** Keep open vocabulary within the published evidence requirements for commonly overpredicted meanings. */
+    /**
+     * Keep open vocabulary within the published evidence requirements for commonly overpredicted meanings.
+     * @created 2026-11-30
+     * @usedBy Row.eligibleLabels
+     */
     static boolean supportsOpenChoice(String meaning, String memo) {
         Pattern context = REQUIRED_CONTEXT.get(meaning);
         return context == null || context.matcher(memo).find();
     }
 
-    /** 주기·동일 금액만으로 추정하기 쉬운 반복 의미는 해당 계약이나 자금 목적을 확인한다. */
+    /**
+     * 주기·동일 금액만으로 추정하기 쉬운 반복 의미는 해당 계약이나 자금 목적을 확인한다.
+     * @created 2026-11-30
+     * @usedBy Row.eligibleLabels
+     */
     static boolean supportsRecurringChoice(String meaning, String memo) {
         Pattern context = RECURRING_CONTEXT.get(meaning);
         return context == null || context.matcher(memo).find();
     }
 
-    /** 가족·지인이라는 단서 외에 무상으로 전한 목적까지 명시되어 있는지 확인한다. */
+    /**
+     * 가족·지인이라는 단서 외에 무상으로 전한 목적까지 명시되어 있는지 확인한다.
+     * @created 2026-11-30
+     * @usedBy Row.eligibleLabels, Row.addText
+     */
     static boolean personalGift(String memo) {
         return FAMILY_OR_FRIEND.matcher(memo).find() && GIFT.matcher(memo).find()
             && !UNCONFIRMED_GIFT.matcher(memo).find()

@@ -58,9 +58,6 @@ tasks.register('publicRules') {
 }
 sourceSets.main.resources.srcDir(publicRules)
 sourceSets.test.java.srcDir('testing')
-tasks.named('processTestResources') {
-    from('testing') { include 'single-item-rules.md', 'grounded-cues.tsv'; into 'com/payse/ai/testing' }
-}
 tasks.named('processResources') { dependsOn 'publicRules' }
 
 // Explicit synthetic smoke only. The runner and its fixtures stay outside the runtime JAR.

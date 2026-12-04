@@ -12,13 +12,12 @@ import com.payse.ai.provider.ModelGateway;
 import com.payse.ai.provider.dto.ModelReply;
 import com.payse.ai.provider.dto.TokenUsage;
 import com.payse.ai.transport.ProviderHttp;
+import com.payse.ai.provider.qwen.QwenGateway;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -40,7 +39,7 @@ public class LocalLlmSmoke implements ModelGateway {
     private final int outputLimit;
     private final ObjectNode measurements;
     private final boolean boundEvidence;
-    private GroundedRows grounded;
+    private final ModelGateway separate;
     private ObjectNode wireSchema;
     private ArrayNode tokens;
     private JsonNode counted;
@@ -66,6 +65,9 @@ public class LocalLlmSmoke implements ModelGateway {
         if (!Set.of("full", "separate").contains(profile)) {
             throw new IllegalArgumentException("UNKNOWN_LOCAL_PROFILE");
         }
+        if ("separate".equals(profile)) {
+            return QwenGateway.factory(port, key, timeout, limit);
+        }
         return (instructions, schema) -> new LocalLlmSmoke(uri, key, transport, instructions,
             schema, limit, JSON.createObjectNode().put("profile", profile), false);
     }
@@ -85,6 +87,8 @@ public class LocalLlmSmoke implements ModelGateway {
         this.outputLimit = outputLimit;
         this.measurements = measurements;
         this.boundEvidence = boundEvidence;
+        this.separate = "separate".equals(measurements.path("profile").asString(""))
+            ? new QwenGateway(endpoint, key, "payse-local-smoke", http, schema, outputLimit) : null;
     }
 
     /**
@@ -123,25 +127,11 @@ public class LocalLlmSmoke implements ModelGateway {
      * @usedBy LocalLlmSmoke.countInput
      */
     private long countTokens(JsonNode input) {
-        wireSchema = boundEvidence ? scopeRows(schema, input) : schema;
-        String profile = measurements.path("profile").asString("");
-        boolean separate = "separate".equals(profile);
-        grounded = separate ? new GroundedRows(schema, input) : null;
-        counted = input.deepCopy();
-        if (separate) {
-            var sequences = JSON.createArrayNode();
-            int size = 0;
-            for (ObjectNode packet : grounded.sequences()) {
-                ArrayNode encoded = tokenize(GroundedRows.instructions(packet), packet);
-                if (encoded.size() + 128 > 4096) {
-                    throw new ModelFailure(Provider.INPUT_TOKEN_LIMIT, ModelFailure.Stage.INPUT_COUNT, false);
-                }
-                size += encoded.size();
-                sequences.add(encoded);
-            }
-            tokens = sequences;
-            return size;
+        if (separate != null) {
+            return separate.countInput(input);
         }
+        wireSchema = boundEvidence ? scopeRows(schema, input) : schema;
+        counted = input.deepCopy();
         tokens = tokenize(instructions + "\nJSON Schema:\n" + wireSchema, input);
         return tokens.size();
     }
@@ -247,11 +237,11 @@ public class LocalLlmSmoke implements ModelGateway {
      * @usedBy LocalLlmSmoke.generate
      */
     private ModelReply complete(JsonNode input) {
+        if (separate != null) {
+            return separate.generate(input);
+        }
         if (tokens == null || !input.equals(counted)) {
             throw new ModelFailure(Provider.INVALID_TOKEN_COUNT, ModelFailure.Stage.GENERATION, false);
-        }
-        if ("separate".equals(measurements.path("profile").asString(""))) {
-            return completeSeparated();
         }
         var request = JSON.createObjectNode().put("n_predict", outputLimit).put("temperature", 0)
             .put("seed", 42).put("cache_prompt", false).put("stream", false);
@@ -283,62 +273,6 @@ public class LocalLlmSmoke implements ModelGateway {
             }
         } catch (tools.jackson.core.JacksonException invalid) {
             // 원문이나 파서 예외에 들어 있는 생성 텍스트를 로그로 보내지 않는다.
-        }
-        return new ModelReply(null, usage, Provider.INVALID_PROVIDER_RESPONSE);
-    }
-
-    /**
-     * 한 로컬 생성 요청 안에서 거래별 문맥을 분리하고 원래 행 순번과 실측 토큰을 대조한다.
-     * @created 2026-11-30
-     * @usedBy complete
-     */
-    private ModelReply completeSeparated() {
-        ArrayNode issued = tokens;
-        tokens = null;
-        int count = issued.size();
-        if (count == 0 || count > outputLimit) {
-            throw new ModelFailure(Provider.INVALID_TOKEN_COUNT, ModelFailure.Stage.GENERATION, false);
-        }
-        int perSequence = Math.min(128, outputLimit / count);
-        ObjectNode request = JSON.createObjectNode().put("n_predict", perSequence)
-            .put("temperature", 0).put("seed", 42).put("cache_prompt", false).put("stream", false)
-            .put("grammar", grounded.sequenceGrammar());
-        request.set("prompt", issued);
-        JsonNode response;
-        try {
-            response = http.postLocalBatch(endpoint.resolve("/completion"), key, request);
-        } catch (ProviderHttp.ProviderFailure failure) {
-            throw new ModelFailure(failure.getMessage(), ModelFailure.Stage.GENERATION, failure.mayHaveBeenSent());
-        }
-        List<JsonNode> replies = response.isArray() ? response.valueStream().toList() : List.of(response);
-        if (replies.size() != count) return new ModelReply(null, null, Provider.INVALID_PROVIDER_RESPONSE);
-        List<String> codes = new ArrayList<>(java.util.Collections.nCopies(count, null));
-        long inputCount = 0;
-        long outputCount = 0;
-        boolean complete = true;
-        for (JsonNode row : replies) {
-            long index = row.path("index").asLong(-1);
-            long predicted = row.path("tokens_predicted").asLong(-1);
-            if (!row.path("index").isIntegralNumber() || index < 0 || index >= count
-                    || codes.get((int) index) != null || !row.path("tokens_evaluated").isIntegralNumber()
-                    || row.get("tokens_evaluated").asLong() != issued.get((int) index).size()
-                    || !row.path("tokens_predicted").isIntegralNumber() || predicted < 0 || predicted > perSequence) {
-                return new ModelReply(null, null, Provider.INVALID_PROVIDER_RESPONSE);
-            }
-            codes.set((int) index, row.path("content").asString(""));
-            inputCount += issued.get((int) index).size();
-            outputCount += predicted;
-            complete &= row.path("content").isString() && row.path("stop").asBoolean(false)
-                && !row.path("truncated").asBoolean(false)
-                && Set.of("eos", "word").contains(row.path("stop_type").asString(""));
-        }
-        var usage = new TokenUsage(inputCount, null, outputCount);
-        if (complete) {
-            try {
-                return new ModelReply(grounded.restoreSequences(codes), usage, null);
-            } catch (IllegalArgumentException invalidChoice) {
-                // A rejected generation is never converted to an uncertain classification.
-            }
         }
         return new ModelReply(null, usage, Provider.INVALID_PROVIDER_RESPONSE);
     }

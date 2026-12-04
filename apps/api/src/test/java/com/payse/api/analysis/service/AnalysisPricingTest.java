@@ -107,6 +107,27 @@ class AnalysisPricingTest {
     }
 
     /**
+     * 로컬 추론 비용 0을 장부에 보존하고 외부 모델·KMS의 단가 검증은 독립 적용한다.
+     * @created 2026-12-04
+     * @usedBy JUnit
+     */
+    @Test
+    void requiresZeroInferenceRatesOnlyForLocalQwen() {
+        ObjectNode policy = prices().put("inputMicrosPerMillion", 0).put("cachedMicrosPerMillion", 0)
+            .put("outputMicrosPerMillion", 0).put("countingMicros", 0);
+        var pricing = new AnalysisPricing(policy, Execution.MODEL, true);
+        assertEquals(0, pricing.maximum());
+        assertEquals(0, pricing.cost(new TokenUsage(100, null, 10)));
+        assertEquals(11, pricing.kmsMicros());
+        assertThrows(IllegalArgumentException.class, () -> new AnalysisPricing(policy, Execution.MODEL));
+        for (String field : java.util.List.of("inputMicrosPerMillion", "cachedMicrosPerMillion",
+            "outputMicrosPerMillion", "countingMicros")) {
+            var charged = policy.deepCopy().put(field, 1);
+            assertThrows(IllegalArgumentException.class, () -> new AnalysisPricing(charged, Execution.MODEL, true));
+        }
+    }
+
+    /**
      * 승인 문서를 대신하지 않는 합성 단가를 새 객체로 만든다.
      * @created 2026-11-03
      * @usedBy 테스트 메서드

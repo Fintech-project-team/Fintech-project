@@ -83,6 +83,8 @@ python -B apps/api/testing/analysis/gamma_qwen_trial.py --dataset "<동결 자�
 
 성공 결과는 DB의 암호문과 독립 nonce·감싼 데이터 키를 센 뒤, 시험 API를 재시작하고 새 세션에서 같은 결과 ID와 해석을 확인한다. 집계는 `apps/api/build/gamma-qwen-trial/`에 기록한다. 원천·비공개 정답·임시 키·상세 시험 결과는 배포 JAR와 Git에서 제외한다.
 
+거래별 판독기를 재검증할 때는 위 명령에 `--profile separate`를 추가한다. 이 모드는 일반 API와 같은 Qwen 구현과 공개 규칙을 사용한다. 독립 AI 서버의 기동과 전체 계정 전환 절차는 [Qwen 서버 운영](../../ai/docs/qwen-server.md)을 따른다.
+
 ### 비교 자료
 
 11월 5일의 기존 모델은 `gpt-6-luna`, 11월 30일의 로컬 모델은 `Qwen3.5-9B-Q4_K_M`이다. 원천·입력·정답 지문은 차례로 `90c6162a…`, `841a974f…`, `d6bd6b54…`다. 두 모델에 같은 순서의 거래 의미 15건, 반복 의미 5건, 구독 목적이 명시된 거래 2건을 사용했다. 동시 실행 수는 1이고 공개 지침 지문은 `PAYSE-PROMPT-4:ff27f8e4…`다. 22건은 특정 오답을 확인하는 회귀 사례다.

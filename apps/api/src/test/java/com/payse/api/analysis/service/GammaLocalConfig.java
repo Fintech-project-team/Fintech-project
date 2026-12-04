@@ -153,7 +153,7 @@ public class GammaLocalConfig {
             var service = new AnalysisService(models, pricing.inputLimit());
             String profile = System.getenv().getOrDefault(GammaLocal.QWEN_PROFILE, "full");
             boolean grounded = !"full".equals(profile);
-            String evidenceVersion = grounded ? profile + "-" + com.payse.ai.testing.GroundedRows.version(
+            String evidenceVersion = grounded ? profile + "-" + com.payse.ai.provider.qwen.GroundedRows.version(
                 Integer.parseInt(System.getenv().getOrDefault(GammaLocal.QWEN_SLOTS, "5"))
             ) : "";
             ObjectNode versions = AnalysisJson.JSON.createObjectNode()

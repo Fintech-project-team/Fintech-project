@@ -73,7 +73,7 @@ public final class ProviderHttp {
      * @usedBy LocalLlmSmoke.completeSeparated
      */
     public JsonNode postLocalBatch(URI endpoint, String bearer, JsonNode body) {
-        if (!"http".equals(endpoint.getScheme()) || !"127.0.0.1".equals(endpoint.getHost())
+        if (!"http".equals(endpoint.getScheme()) || !AiConfigConstants.Llm.LOCAL_HOST.equals(endpoint.getHost())
             || endpoint.getPort() < 1 || !"/completion".equals(endpoint.getRawPath())
             || endpoint.getUserInfo() != null || endpoint.getQuery() != null || endpoint.getFragment() != null) {
             throw new IllegalArgumentException("INVALID_LOCAL_BATCH_ENDPOINT");
@@ -82,25 +82,53 @@ public final class ProviderHttp {
     }
 
     /**
-     * 동일한 크기·기한·자격 제약을 적용하고 호출자가 요청한 최상위 JSON 형식을 검증한다.
+     * 금융 원문 전송 전에 지정된 루프백 엔진이 보고하는 모델 이름만 조회한다.
+     * @created 2026-12-04
+     * @usedBy QwenGateway.countInput
+     */
+    public JsonNode localModels(URI endpoint, String bearer) {
+        if (!"http".equals(endpoint.getScheme()) || !AiConfigConstants.Llm.LOCAL_HOST.equals(endpoint.getHost())
+            || endpoint.getPort() < 1 || endpoint.getPort() > 65535
+            || !AiConfigConstants.Llm.LOCAL_MODELS.equals(endpoint.getRawPath())
+            || endpoint.getUserInfo() != null || endpoint.getQuery() != null || endpoint.getFragment() != null) {
+            throw new IllegalArgumentException(AiMessageConstants.Llm.INVALID_LOCAL_MODELS);
+        }
+        return readReply(authorized(endpoint, bearer).GET().build(), false);
+    }
+
+    /**
+     * 공급자에 인증된 JSON 본문을 한 번만 전송한다.
      * @created 2026-11-30
      * @usedBy post, postLocalBatch
+     * @modified 2026-12-04 - 본문 없는 로컬 모델 확인과 응답 크기·기한 검사를 공유
      */
     private JsonNode exchange(URI endpoint, String bearer, JsonNode body, boolean localBatch) {
-        if (bearer == null || !bearer.matches(AiConfigConstants.Http.BEARER_PATTERN)) {
-            throw new ProviderFailure(Provider.CREDENTIAL_UNAVAILABLE, false);
-        }
-
-        HttpRequest request = HttpRequest.newBuilder(endpoint)
-            .timeout(timeout)
-            .header(
-                AiFieldConstants.Http.AUTHORIZATION,
-                AiConfigConstants.Http.BEARER_PREFIX + bearer
-            )
+        HttpRequest request = authorized(endpoint, bearer)
             .header(AiFieldConstants.Http.CONTENT_TYPE, AiConfigConstants.Http.JSON_MEDIA_TYPE)
             .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
             .build();
+        return readReply(request, localBatch);
+    }
 
+    /**
+     * 정해진 기한과 인증 헤더만 붙이고 자격 검증 오류에서 원문을 제거한다.
+     * @created 2026-12-04
+     * @usedBy exchange, localModels
+     */
+    private HttpRequest.Builder authorized(URI endpoint, String bearer) {
+        if (bearer == null || !bearer.matches(AiConfigConstants.Http.BEARER_PATTERN)) {
+            throw new ProviderFailure(Provider.CREDENTIAL_UNAVAILABLE, false);
+        }
+        return HttpRequest.newBuilder(endpoint).timeout(timeout)
+            .header(AiFieldConstants.Http.AUTHORIZATION, AiConfigConstants.Http.BEARER_PREFIX + bearer);
+    }
+
+    /**
+     * 본문 크기와 전체 수신 기한을 제한하고 허용된 최상위 JSON만 반환한다.
+     * @created 2026-12-04
+     * @usedBy exchange, localModels
+     */
+    private JsonNode readReply(HttpRequest request, boolean localBatch) {
         var exchange = client.sendAsync(request, info -> new LimitedBody(responseLimit));
         try {
             // get의 제한시간은 헤더 이후 본문이 멈춘 경우까지 포함한다.
