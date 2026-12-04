@@ -60,8 +60,12 @@ class InstitutionEntryLoadingScreen extends StatelessWidget {
   final VoidCallback onNext;
   final String? userName;
 
-  /// 2026-10-23: 단계에 맞는 제목·그림·단계 목록과, 다 찾으면 아래에서 올라오는 '다음' 버튼을 반환한다.
+  /// 단계에 맞는 제목·그림·단계 목록과, 다 찾으면 아래에서 올라오는 '다음' 버튼을 반환한다.
   /// 기기의 움직임 줄이기 설정이 켜져 있으면 버튼이 바로 나타난다.
+  ///
+  /// @created 2026-10-23
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     final motion = MediaQuery.disableAnimationsOf(context)
@@ -81,7 +85,7 @@ class InstitutionEntryLoadingScreen extends StatelessWidget {
                     ? '연결할 수 있는 금융사\n${bankCount + cardCount}곳을 찾았어요'
                     : '$who연결할 수 있는\n금융사를 찾고 있어요',
                 subtitle: done
-                    ? '이제 불러올 금융사를 골라주세요.'
+                    ? '이제 불러올 금융사를 골라 주세요.'
                     : '은행과 카드사 목록을 차례로 확인하고 있어요.',
               ),
               Expanded(
@@ -268,7 +272,11 @@ class InstitutionSelectScreen extends StatelessWidget {
   final VoidCallback onNext;
   final Widget? devEntry;
 
-  /// 2026-10-22: 은행·카드사 묶음 목록과 다음 버튼을 반환한다.
+  /// 은행·카드사 묶음 목록과 다음 버튼을 반환한다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -296,7 +304,7 @@ class InstitutionSelectScreen extends StatelessWidget {
             children: [
               const ConnectionHeading(
                 '어느 금융사의 정보를\n불러올까요?',
-                subtitle: '계좌를 불러올 은행을 1곳 이상 골라주세요.',
+                subtitle: '계좌를 불러올 은행을 1곳 이상 골라 주세요.',
               ),
               Expanded(
                 child: _paddedList([
@@ -560,6 +568,7 @@ class InstitutionLoadingScreen extends StatelessWidget {
   /// @created 2026-10-22
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 불러오기가 끝나면 첫 실패 행이 보이도록 목록을 스크롤함
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -623,7 +632,7 @@ class InstitutionLoadingScreen extends StatelessWidget {
             bottomNotice: !busy && failed.isNotEmpty && !controller.finalHasBank
                 ? const StatusNotice.attached(
                     kind: StatusNoticeKind.warning,
-                    title: '계산할 은행 계좌가 없어요. 은행을 다시 시도해주세요.',
+                    title: '계산할 은행 계좌가 없어요. 은행을 다시 시도해 주세요.',
                   )
                 : null,
             bottom: _button(busy, saving, failed, save),
@@ -907,8 +916,12 @@ class _LoadRow extends StatelessWidget {
   }
 }
 
-/// 2026-10-22: 저장 실패 종류별 띠형 안내. [what]은 저장 대상 이름("연결"·"계좌 선택")이다.
-/// 2026-10-23: 버전 충돌 뒤 다시 읽기에 실패했으면 [controller]의 상태로 그 사실을 알린다.
+/// 저장 실패 종류별 띠형 안내. [what]은 저장 대상 이름("연결"·"계좌 선택")이다.
+///
+/// @created 2026-10-22
+/// @usedBy InstitutionLoadingScreen.build, AccountSelectScreen.build
+/// @modified 2026-10-23 - 버전 충돌 뒤 다시 읽기에 실패했으면 [controller]의 상태로 그 사실을 알린다.
+/// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
 Widget _saveFailureNotice(
   ConnectionSaveFailure failure,
   String what,
@@ -917,24 +930,24 @@ Widget _saveFailureNotice(
   ConnectionSaveFailure.retryable => StatusNotice(
     kind: StatusNoticeKind.saveFailed,
     title: '$what을 저장하지 못했어요',
-    message: '인터넷 연결을 확인하고 다시 시도해주세요. 고른 내용은 그대로 남아 있어요.',
+    message: '인터넷 연결을 확인한 뒤 다시 시도해 주세요. 고른 내용은 그대로 남아 있어요.',
   ),
   ConnectionSaveFailure.outdated
       when controller.reloadStatus == ReloadStatus.failed =>
     const StatusNotice(
       kind: StatusNoticeKind.versionConflict,
       title: '최신 정보를 불러오지 못했어요',
-      message: '인터넷 연결을 확인하고 다시 불러와주세요. 고른 내용은 그대로 남아 있어요.',
+      message: '인터넷 연결을 확인한 뒤 다시 불러와 주세요. 고른 내용은 그대로 남아 있어요.',
     ),
   ConnectionSaveFailure.outdated => const StatusNotice(
     kind: StatusNoticeKind.versionConflict,
     title: '저장 전에 정보가 바뀌었어요',
-    message: '최신 정보를 다시 불러온 뒤 계속해주세요.',
+    message: '최신 정보를 다시 불러온 뒤 계속해 주세요.',
   ),
   ConnectionSaveFailure.rejected => StatusNotice(
     kind: StatusNoticeKind.saveFailed,
     title: '$what을 저장할 수 없어요',
-    message: '고른 내용을 다시 확인해주세요.',
+    message: '고른 내용을 다시 확인해 주세요.',
   ),
 };
 
@@ -1059,6 +1072,7 @@ class AccountSelectScreen extends StatelessWidget {
   /// @created 2026-10-22
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -1117,9 +1131,9 @@ class AccountSelectScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const ConnectionHeading(
-                  '쓸 수 있는 돈을 계산할\n계좌를 골라주세요',
+                  '쓸 수 있는 돈을 계산할\n계좌를 골라 주세요',
                   subtitle:
-                      '쓸 수 있는 돈 계산에 넣을 계좌를 골라주세요.\n선택하지 않아도 금융사 연결은 유지돼요.',
+                      '쓸 수 있는 돈 계산에 넣을 계좌를 골라 주세요.\n선택하지 않아도 금융사 연결은 유지돼요.',
                 ),
                 if (save is SaveFailed) ...[
                   const SizedBox(height: PayseSpace.x4),
@@ -1184,7 +1198,7 @@ class AccountSelectScreen extends StatelessWidget {
                       PayseSpace.x3,
                     ),
                     child: KoText(
-                      '계산에 사용할 계좌를 1개 이상 골라주세요.',
+                      '계산에 사용할 계좌를 1개 이상 골라 주세요.',
                       style: TextStyle(
                         fontSize: 14,
                         height: 20 / 14,

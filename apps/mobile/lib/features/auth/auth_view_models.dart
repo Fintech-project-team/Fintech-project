@@ -94,12 +94,16 @@ class IdentityViewModel extends ChangeNotifier {
   }
 }
 
-/// 2026-11-02: 인증·로그아웃 실패 안내 문구. 화면마다 같은 상황은 같은 문구를 쓴다.
-const String connectionFailedMessage = '연결하지 못했어요. 잠시 후 다시 시도해주세요';
+/// 인증·로그아웃 실패 안내 문구. 화면마다 같은 상황은 같은 문구를 쓴다.
+///
+/// @created 2026-11-02
+/// @usedBy Flutter 위젯 트리
+/// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+const String connectionFailedMessage = '연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
 const String secureConnectionMessage =
     '보안 연결을 확인하지 못했어요. 서버 인증서 또는 이 기기의 인증서 등록 상태를 확인해 주세요.';
-const String storageReadFailedMessage = '기기 정보를 읽지 못했어요. 잠시 후 다시 시도해주세요';
-const String storageWriteFailedMessage = '기기에 저장하지 못했어요. 잠시 후 다시 시도해주세요';
+const String storageReadFailedMessage = '기기 정보를 읽지 못했어요. 잠시 후 다시 시도해 주세요.';
+const String storageWriteFailedMessage = '기기에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 /// 2026-10-21: 10-3 요청 상태. 입력 중·요청 중과 실패 종류를 하나의 값으로 구분한다.
 /// [sessionInvalid]는 복구 중 저장된 토큰이 이미 무효라 신규 로그인으로 가야 하는 상태다(09-13).
@@ -347,8 +351,12 @@ class PinSetupViewModel extends ChangeNotifier {
   /// 2026-10-21: PIN 저장까지 끝났으면 true를 반환한다.
   bool get completed => _completed;
 
-  /// 2026-10-21: 숫자 [digit]을 더하고 6자리가 되면 단계 규칙을 적용한다.
-  /// 2026-11-02: 확인 단계에서 기기에 저장하지 못하면 확인 단계에 머물며 다시 입력하게 한다(완료로 바꾸지 않음).
+  /// 숫자 [digit]을 더하고 6자리가 되면 단계 규칙을 적용한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy PinLoginViewModel.addDigit, PinChangeViewModel.addDigit, auth_screens 외 1곳
+  /// @modified 2026-11-02 - 확인 단계에서 기기에 저장하지 못하면 확인 단계에 머물며 다시 입력하게 한다(완료로 바꾸지 않음).
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Future<void> addDigit(int digit) async {
     if (_completed || _entry.length >= length) return;
     _entry += '$digit';
@@ -360,7 +368,7 @@ class PinSetupViewModel extends ChangeNotifier {
     _entry = '';
     if (_phase == PinSetupPhase.create) {
       if (isWeakPin(pin)) {
-        _error = '같은 숫자나 연속된 숫자는 쓸 수 없어요';
+        _error = '같은 숫자나 연속된 숫자는 쓸 수 없어요.';
       } else {
         _first = pin;
         _error = null;
@@ -376,7 +384,7 @@ class PinSetupViewModel extends ChangeNotifier {
         _error = storageWriteFailedMessage;
       }
     } else {
-      _error = '비밀번호가 일치하지 않아요. 다시 입력해주세요';
+      _error = '비밀번호가 일치하지 않아요. 다시 입력해 주세요.';
     }
     notifyListeners();
   }
@@ -530,13 +538,17 @@ class PinChangeViewModel extends ChangeNotifier {
   /// 2026-11-04: 새 비밀번호 저장까지 끝났으면 true를 반환한다.
   bool get completed => _completed;
 
-  /// 2026-11-04: 저장된 실패 횟수를 읽는다. 읽지 못하면 저장소 오류 문구를 보인다.
+  /// 저장된 실패 횟수를 읽는다. 읽지 못하면 저장소 오류 문구를 보인다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy PinLoginViewModel.PinLoginViewModel, PinLoginViewModel._loadFailures, PinChangeViewModel.PinChangeViewModel
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Future<void> _loadFailures() async {
     try {
       final count = await pinStore.failureCount();
       if (_disposed) return;
       _failures = count;
-      if (recoveryRequired) _error = '비밀번호를 $maxPinFailures번 틀렸어요';
+      if (recoveryRequired) _error = '비밀번호를 $maxPinFailures번 틀렸어요.';
     } on Exception {
       if (_disposed) return;
       _error = storageReadFailedMessage;
@@ -544,7 +556,11 @@ class PinChangeViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 2026-11-04: 숫자 [digit]을 더하고 6자리가 되면 단계 규칙을 적용한다.
+  /// 숫자 [digit]을 더하고 6자리가 되면 단계 규칙을 적용한다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy PinSetupViewModel.addDigit, PinLoginViewModel.addDigit, auth_screens 외 1곳
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Future<void> addDigit(int digit) async {
     if (_completed || _busy || recoveryRequired || _entry.length >= length) {
       return;
@@ -561,9 +577,9 @@ class PinChangeViewModel extends ChangeNotifier {
         await _checkCurrent(pin);
       case PinChangePhase.create:
         if (isWeakPin(pin)) {
-          _error = '같은 숫자나 연속된 숫자는 쓸 수 없어요';
+          _error = '같은 숫자나 연속된 숫자는 쓸 수 없어요.';
         } else if (pin == _current) {
-          _error = '지금 쓰는 비밀번호와 다르게 만들어주세요';
+          _error = '지금 쓰는 비밀번호와 다르게 만들어 주세요.';
         } else {
           _first = pin;
           _error = null;
@@ -575,7 +591,11 @@ class PinChangeViewModel extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// 2026-11-04: 지금 비밀번호 [pin]을 저장소로 확인한다. 맞으면 새 비밀번호 단계로 간다.
+  /// 지금 비밀번호 [pin]을 저장소로 확인한다. 맞으면 새 비밀번호 단계로 간다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy PinChangeViewModel.addDigit
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Future<void> _checkCurrent(String pin) async {
     _busy = true;
     try {
@@ -587,9 +607,9 @@ class PinChangeViewModel extends ChangeNotifier {
         _error = null;
         _phase = PinChangePhase.create;
       } else if (result.recoveryRequired) {
-        _error = '비밀번호를 $maxPinFailures번 틀렸어요';
+        _error = '비밀번호를 $maxPinFailures번 틀렸어요.';
       } else {
-        _error = '비밀번호가 맞지 않아요 ($_failures/$maxPinFailures)';
+        _error = '비밀번호가 맞지 않아요. ($_failures/$maxPinFailures)';
       }
     } on Exception {
       if (_disposed) return;
@@ -599,12 +619,16 @@ class PinChangeViewModel extends ChangeNotifier {
     }
   }
 
-  /// 2026-11-04: 확인 입력 [pin]이 새 비밀번호와 같으면 저장한다. 다르면 새 비밀번호부터 다시 입력한다.
+  /// 확인 입력 [pin]이 새 비밀번호와 같으면 저장한다. 다르면 새 비밀번호부터 다시 입력한다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy PinChangeViewModel.addDigit
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Future<void> _save(String pin) async {
     if (pin != _first) {
       _first = null;
       _phase = PinChangePhase.create;
-      _error = '비밀번호가 일치하지 않아요. 다시 입력해주세요';
+      _error = '비밀번호가 일치하지 않아요. 다시 입력해 주세요.';
       return;
     }
     _busy = true;

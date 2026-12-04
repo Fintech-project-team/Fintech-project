@@ -114,7 +114,11 @@ class _PinChangeScreenState extends State<PinChangeScreen> {
     ),
   );
 
-  /// 2026-11-04: 단계에 맞는 PIN 화면을 반환한다. 5번 틀렸으면 키패드 대신 '본인 확인하기'를 둔다.
+  /// 단계에 맞는 PIN 화면을 반환한다. 5번 틀렸으면 키패드 대신 '본인 확인하기'를 둔다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -134,14 +138,14 @@ class _PinChangeScreenState extends State<PinChangeScreen> {
               child: PinPad(
                 key: const ValueKey('pin-change-pad'),
                 title: switch (_vm.phase) {
-                  PinChangePhase.current => '지금 쓰는 비밀번호를\n입력해주세요',
-                  PinChangePhase.create => '새 비밀번호 6자리를\n만들어주세요',
-                  PinChangePhase.confirm => '새 비밀번호를 한 번 더\n입력해주세요',
+                  PinChangePhase.current => '지금 쓰는 비밀번호를\n입력해 주세요',
+                  PinChangePhase.create => '새 비밀번호 6자리를\n만들어 주세요',
+                  PinChangePhase.confirm => '새 비밀번호를 한 번 더\n입력해 주세요',
                 },
                 filled: _vm.filled,
                 message: _vm.error,
                 isError: _vm.error != null,
-                secondaryMessage: locked ? '본인 확인 후 비밀번호를 다시 만들 수 있어요' : null,
+                secondaryMessage: locked ? '본인 확인 후 비밀번호를 다시 만들 수 있어요.' : null,
                 showKeypad: !locked,
                 onDigit: _digit,
                 onBackspace: _vm.removeDigit,

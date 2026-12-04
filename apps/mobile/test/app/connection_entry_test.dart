@@ -14,7 +14,7 @@ import 'app_test_utils.dart';
 import '../support/drawn_text.dart';
 
 const _selectHeading = '어느 금융사의 정보를\n불러올까요?';
-const _accountsHeading = '쓸 수 있는 돈을 계산할\n계좌를 골라주세요';
+const _accountsHeading = '쓸 수 있는 돈을 계산할\n계좌를 골라 주세요';
 
 /// 2026-10-23: 세션·PIN이 있는 alpha 기기로 앱을 띄우고 11-1을 통과해 첫 화면까지 간다.
 /// [draws]는 실패 추첨 실수열(0.1 미만이면 실패), [devTools]는 개발 설정 진입 여부다.

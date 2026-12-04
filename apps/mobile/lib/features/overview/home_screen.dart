@@ -52,8 +52,12 @@ class HomeScreen extends StatelessWidget {
 
   static const String amountLabel = '다음 월급일까지\n쓸 수 있는 돈';
 
-  /// 2026-10-23: 계산 상태에 맞는 홈 화면을 반환한다.
-  /// 2026-10-26: 새로고침 중이면 이전 숫자 대신 로딩 틀을, 실패하면 표시할 이전 결과를 유지하거나(없으면 ④) 보인다.
+  /// 계산 상태에 맞는 홈 화면을 반환한다.
+  ///
+  /// @created 2026-10-23
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-10-26 - 새로고침 중이면 이전 숫자 대신 로딩 틀을, 실패하면 표시할 이전 결과를 유지하거나(없으면 ④) 보인다.
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     if (refresh == HomeRefresh.loading) return const _HomeLoading();
@@ -76,13 +80,13 @@ class HomeScreen extends StatelessWidget {
         key: const ValueKey('home-data-error'),
         title: '받은 금융 정보로는 계산할 수 없어요',
         message:
-            '정보 형식이나 연결 기록이 맞지 않아 금액을 표시하지 않았어요. 다시 불러와도 같으면 잠시 후 다시 확인해주세요.',
+            '정보 형식이나 연결 기록이 맞지 않아 금액을 표시하지 않았어요. 다시 불러와도 같으면 잠시 후 다시 확인해 주세요.',
         onReload: onReload,
       ),
       HomeCalculationUnexpectedError() => _HomeError(
         key: const ValueKey('home-unexpected-error'),
         title: '금액을 계산하지 못했어요',
-        message: '예상하지 못한 문제가 생겨 금액을 표시하지 않았어요. 다시 불러와도 같으면 앱을 닫았다가 다시 열어주세요.',
+        message: '예상하지 못한 문제가 생겨 금액을 표시하지 않았어요. 다시 불러와도 같으면 앱을 닫았다가 다시 열어 주세요.',
         onReload: onReload,
       ),
     };
@@ -159,6 +163,7 @@ class _HomeReady extends StatelessWidget {
   /// @modified 2026-10-31 - 금액 영역 전체가 계산 내역을 열고, 아래 고정 띠 대신 장부 아래에 '이번 기간 내역 보기'를 둔다(#163).
   /// @modified 2026-11-01 - 금액 아래 '계산 내역 보기' 글자는 '이번 기간 내역 보기'와 헷갈려 빼고, 진입은 금액 오른쪽 '›'로 알린다.
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 지난 회차 입금 근거가 없을 때 안내 띠가 펼쳐져 있으면 같은 사유를 금액 아래에 반복하지 않음(띠를 접으면 다시 보임)
   @override
   Widget build(BuildContext context) {
     final result = calculation.result;
@@ -184,6 +189,8 @@ class _HomeReady extends StatelessWidget {
     final control = this.salaryNotice;
     final folded =
         salaryNotice != null && (control?.isFolded(salaryNotice) ?? false);
+    final reasonInBand =
+        salaryNotice?.kind == SalaryNoticeKind.absent && !folded;
     final waiting =
         result.placementTotals?[calc.ObligationPlacement.awaitingSalary];
 
@@ -261,7 +268,7 @@ class _HomeReady extends StatelessWidget {
                           ),
                           amountKrw: u,
                           asOfLabel: asOfLabel(result.context.asOf),
-                          message: u == null && !reported
+                          message: u == null && !reported && !reasonInBand
                               ? _insufficientText(result, payDay)
                               : null,
                           unavailableLabel: absent && !reported
@@ -920,14 +927,18 @@ class _CycleLine extends StatelessWidget {
     return '월급까지 $days일';
   }
 
-  /// 2026-10-23: 정상 구간이면 'M/D – M/D'(끝 전날까지)를, 시작을 모르면 '~ M/D'를 반환한다. 그 밖에는 null이다.
+  /// 정상 구간이면 'M/D – M/D'(끝 전날까지)를, 시작을 모르면 '~ M/D'를 반환한다. 그 밖에는 null이다.
+  ///
+  /// @created 2026-10-23
+  /// @usedBy _CycleLine.build, plan_periods, reserve_edit_screen 외 7곳
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   String? get range {
     final c = cycle;
     if (c == null || c.state != calc.SalaryCycleState.normal) return null;
     final last = c.periodEnd!.addDays(-1);
     final start = c.periodStart;
     final end = '${last.month}/${last.day}';
-    return start == null ? '~ $end' : '${start.month}/${start.day} – $end';
+    return start == null ? '~ $end' : '${start.month}/${start.day} ~ $end';
   }
 
   /// 달 그림·상태 문장과 오른쪽 구간 날짜를 반환한다.
@@ -1034,6 +1045,7 @@ class _HomeLoading extends StatelessWidget {
   /// @created 2026-10-26
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     Widget padded(Widget child) => Padding(
@@ -1080,7 +1092,7 @@ class _HomeLoading extends StatelessWidget {
                                       style: PayseTypography.meta,
                                     ),
                                     SkeletonBone.text(
-                                      TextSpan(text: '00/00 – 00/00'),
+                                      TextSpan(text: '00/00 ~ 00/00'),
                                       style: PayseTypography.caption,
                                     ),
                                   ],

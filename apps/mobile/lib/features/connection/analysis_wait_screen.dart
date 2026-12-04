@@ -20,13 +20,17 @@ const List<(AnalysisArt, String)> _waitCycle = [
   (AnalysisArt.preparing, '첫 계산을 준비하고 있어요'),
 ];
 
-/// 2026-11-05: 서버 입력 수신 확인 전·후 설명(시안 v3, 혜연·A 확정). 두 번째 문구는 서버 응답이 running 이후를
+/// 서버 입력 수신 확인 전·후 설명(시안 v3, 혜연·A 확정). 두 번째 문구는 서버 응답이 running 이후를
 /// 알려 준 뒤에만 쓴다. 설명 칸은 가장 긴 [_receivedSubtitle]과 같은 세 줄 높이로 고정해 단계가 바뀌어도 그림이 움직이지
 /// 않게 한다.
+///
+/// @created 2026-11-05
+/// @usedBy Flutter 위젯 트리
+/// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
 const String _preparingSubtitle = '분석을 준비하고 있어요.\n잠시만 기다려 주세요.';
 const String _receivedSubtitle =
     '보통 3~5분 걸려요.\n앱을 나가도 분석은 계속돼요.\n나중에 돌아와 결과를 확인할 수 있어요.';
-const String _slowSubtitle = '생각보다 오래 걸리고 있어요.\n조금만 더 기다려주세요.';
+const String _slowSubtitle = '생각보다 오래 걸리고 있어요.\n조금만 더 기다려 주세요.';
 
 /// 2026-11-04: 그림·문구 한 쌍을 보이는 시간(시안 v2 확정값).
 const Duration _cycleStep = Duration(seconds: 10);
@@ -300,7 +304,11 @@ class _AnalysisWaitScreenState extends State<AnalysisWaitScreen>
     return result.candidateCount == 0 ? AnalysisArt.empty : AnalysisArt.done;
   }
 
-  /// 2026-11-04: 결과 세 줄을 반환한다. 후보 0개(F)와 분석을 마치지 못함(G)을 다른 줄로 보인다.
+  /// 결과 세 줄을 반환한다. 후보 0개(F)와 분석을 마치지 못함(G)을 다른 줄로 보인다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy _AnalysisWaitScreenState.build
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Widget _results(AnalysisFinished result) {
     final count = result.candidateCount;
     final (detail, action) = switch (result.outcome) {
@@ -341,7 +349,7 @@ class _AnalysisWaitScreenState extends State<AnalysisWaitScreen>
       const _ResultRow(
         key: ValueKey('analysis-row-calculation'),
         kind: AnalysisMarkKind.calculation,
-        title: '첫 계산이 준비되었어요',
+        title: '첫 계산이 준비됐어요',
       ),
     ];
     return AnimatedBuilder(

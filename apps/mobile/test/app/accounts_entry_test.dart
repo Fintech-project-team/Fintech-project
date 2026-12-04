@@ -289,7 +289,7 @@ void main() {
     await tester.tap(period);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('period-list')), findsOneWidget);
-    expect(findDrawnText('9/25 – 10/24'), findsOneWidget);
+    expect(findDrawnText('9/25 ~ 10/24'), findsOneWidget);
 
     await tester.tap(
       find.descendant(

@@ -196,16 +196,16 @@ void main() {
     expect(find.text('페이즈'), findsOneWidget, reason: '이름 칸은 예시로 안내');
 
     await fillIdentity(tester, 'ㄱㄴ', '0101');
-    expect(find.text('이름을 확인해주세요.'), findsOneWidget);
+    expect(find.text('이름을 확인해 주세요.'), findsOneWidget);
     expect(
-      find.text('휴대폰 번호를 확인해주세요.'),
+      find.text('휴대폰 번호를 확인해 주세요.'),
       findsNothing,
       reason: '이름이 틀리면 이름 문구만',
     );
 
     await fillIdentity(tester, _account.name, '0101');
-    expect(find.text('이름을 확인해주세요.'), findsNothing);
-    expect(find.text('휴대폰 번호를 확인해주세요.'), findsOneWidget);
+    expect(find.text('이름을 확인해 주세요.'), findsNothing);
+    expect(find.text('휴대폰 번호를 확인해 주세요.'), findsOneWidget);
     expect(h.spy.createCalls, 0, reason: '형식 오류는 서버로 보내지 않음');
   });
 
@@ -223,7 +223,7 @@ void main() {
     await fillIdentity(tester, _account.name, '010 9999 0000');
 
     await submitCode(tester, '111111');
-    expect(find.text('인증번호가 맞지 않아요'), findsOneWidget);
+    expect(find.text('인증번호가 맞지 않아요.'), findsOneWidget);
     expect(find.text('111111'), findsOneWidget, reason: '실패해도 입력 유지');
     expect(await h.sessions.read(), isNull);
 
@@ -235,7 +235,7 @@ void main() {
       _account.code,
     );
     await tester.pump();
-    expect(find.text('인증번호가 맞지 않아요'), findsNothing, reason: '고치면 오류 문구를 지움');
+    expect(find.text('인증번호가 맞지 않아요.'), findsNothing, reason: '고치면 오류 문구를 지움');
     await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
 
@@ -256,7 +256,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await fillIdentity(tester, '테스트 계정', '01099990000');
-      expect(find.text('이름을 확인해주세요.'), findsOneWidget);
+      expect(find.text('이름을 확인해 주세요.'), findsOneWidget);
       expect(h.spy.createCalls, 0);
     },
   );
@@ -344,9 +344,9 @@ void main() {
       await h.reachPinSetup(tester);
 
       await enterPin(tester, '111111');
-      expect(pinMessage('같은 숫자나 연속된 숫자는 쓸 수 없어요'), findsOneWidget);
+      expect(pinMessage('같은 숫자나 연속된 숫자는 쓸 수 없어요.'), findsOneWidget);
       expect(
-        find.text('앱 비밀번호 6자리를\n만들어주세요'),
+        find.text('앱 비밀번호 6자리를\n만들어 주세요'),
         findsOneWidget,
         reason: '같은 단계 유지',
       );
@@ -359,10 +359,10 @@ void main() {
       expect(messageY, greaterThan(dotsY), reason: '오류 문구는 점 아래');
 
       await enterPin(tester, testPin);
-      expect(find.text('비밀번호를 한 번 더\n입력해주세요'), findsOneWidget);
+      expect(find.text('비밀번호를 한 번 더\n입력해 주세요'), findsOneWidget);
 
       await enterPin(tester, '246802');
-      expect(pinMessage('비밀번호가 일치하지 않아요. 다시 입력해주세요'), findsOneWidget);
+      expect(pinMessage('비밀번호가 일치하지 않아요. 다시 입력해 주세요.'), findsOneWidget);
       expect(await h.pins.hasPin(), isFalse);
 
       await enterPin(tester, testPin);
@@ -415,7 +415,7 @@ void main() {
       await submitCode(tester, _account.code);
 
       expect(
-        find.text('인증번호가 맞지 않아요'),
+        find.text('인증번호가 맞지 않아요.'),
         findsNothing,
         reason: '무효 세션을 코드 오류로 보이지 않음',
       );
@@ -585,7 +585,7 @@ void main() {
       await fillIdentity(tester, _account.name, '01099990000');
       await submitCode(tester, '000001');
 
-      expect(find.text('연결하지 못했어요. 잠시 후 다시 시도해주세요'), findsOneWidget);
+      expect(find.text('연결하지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('code-field')),
         findsOneWidget,
@@ -619,11 +619,11 @@ void main() {
       for (var i = 0; i < 4; i++) {
         await enterPin(tester, '246802');
       }
-      expect(pinMessage('비밀번호가 맞지 않아요 (4/5)'), findsOneWidget);
+      expect(pinMessage('비밀번호가 맞지 않아요. (4/5)'), findsOneWidget);
 
       await launch();
       expect(
-        pinMessage('비밀번호가 맞지 않아요 (4/5)'),
+        pinMessage('비밀번호가 맞지 않아요. (4/5)'),
         findsOneWidget,
         reason: '재시작해도 4회 유지',
       );
@@ -632,7 +632,7 @@ void main() {
 
       await launch();
       expect(
-        pinMessage('비밀번호를 5번 틀렸어요'),
+        pinMessage('비밀번호를 5번 틀렸어요.'),
         findsOneWidget,
         reason: '재시작해도 09-12 유지',
       );
@@ -674,10 +674,10 @@ void main() {
 
       for (var i = 1; i <= 4; i++) {
         await enterPin(tester, '246802');
-        expect(pinMessage('비밀번호가 맞지 않아요 ($i/5)'), findsOneWidget);
+        expect(pinMessage('비밀번호가 맞지 않아요. ($i/5)'), findsOneWidget);
       }
       await enterPin(tester, '246802');
-      expect(pinMessage('비밀번호를 5번 틀렸어요'), findsOneWidget);
+      expect(pinMessage('비밀번호를 5번 틀렸어요.'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('pin-secondary-message')),
         findsOneWidget,

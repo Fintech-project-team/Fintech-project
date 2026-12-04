@@ -509,6 +509,7 @@ class _LoadError extends StatelessWidget {
   /// @created 2026-10-21
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     if (secureConnection) {
@@ -527,8 +528,10 @@ class _LoadError extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ConnectionHeading(
-            offline ? '금융사 목록을\n불러오지 못했어요' : '지금은 금융사 정보를\n받을 수 없어요',
-            subtitle: offline ? '인터넷 연결을 확인한 뒤 다시 시도해주세요.' : '잠시 후 다시 시도해주세요.',
+            offline ? '금융 정보를\n불러오지 못했어요' : '지금은 금융 정보를\n받을 수 없어요',
+            subtitle: offline
+                ? '인터넷 연결을 확인한 뒤 다시 시도해 주세요.'
+                : '잠시 후 다시 시도해 주세요.',
           ),
           Expanded(
             child: Center(
@@ -547,9 +550,7 @@ class _LoadError extends StatelessWidget {
               PayseSpace.x6,
             ),
             child: KoText(
-              offline
-                  ? '고른 금융사나 저장된 정보는 바뀌지 않았어요.'
-                  : '고른 금융사나 저장된 정보는 바뀌지 않았어요. 계속 안 되면 앱을 닫았다가 다시 열어주세요.',
+              offline ? '' : '계속 안 되면 앱을 닫았다가 다시 열어 주세요.',
               style: const TextStyle(
                 fontSize: 13,
                 height: 19 / 13,

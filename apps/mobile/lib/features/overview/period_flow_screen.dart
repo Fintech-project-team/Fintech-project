@@ -499,6 +499,7 @@ class _PeriodTitle extends StatelessWidget {
   /// @created 2026-10-31
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     final p = period;
@@ -506,7 +507,7 @@ class _PeriodTitle extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         KoText(
-          '${md(p.start)} – ${md(p.end.addDays(-1))}',
+          '${md(p.start)} ~ ${md(p.end.addDays(-1))}',
           key: const ValueKey('flow-period'),
           style: tabKeyStyle,
         ),

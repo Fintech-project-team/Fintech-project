@@ -112,7 +112,7 @@ void main() {
   testWidgets('① 정상: 기간·시간축·3구간 바·영수증 합계를 계산 결과 그대로 보인다', (tester) async {
     await tester.pumpWidget(detail(ready(withExcludedInsurance())));
     expect(findDrawnText('계산 내역'), findsOneWidget);
-    expect(findDrawnText('9/25 – 10/24'), findsOneWidget);
+    expect(findDrawnText('9/25 ~ 10/24'), findsOneWidget);
     expect(findDrawnText('다음 월급일 10/25 · 10월 19일 12:00 기준'), findsOneWidget);
     expect(
       findDrawnTextContaining('기준일'),
@@ -416,7 +416,7 @@ void main() {
     }
     expect(calculation.result.u, isNull);
     await tester.pumpWidget(detail(calculation));
-    expect(findDrawnText('9/25 – 10/24'), findsOneWidget);
+    expect(findDrawnText('9/25 ~ 10/24'), findsOneWidget);
     expect(findDrawnText('10/19 기준'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('detail-insufficient-notice')),
@@ -427,7 +427,7 @@ void main() {
 
   testWidgets('⑦ 입금 확인 전: 바 아래 한 곳에 빠진 지출 합계, 예정 지출은 입금 확인 대기', (tester) async {
     await tester.pumpWidget(detail(ready(readSource('salary-wait'))));
-    expect(findDrawnTextContaining('9/25 – 10/24'), findsWidgets);
+    expect(findDrawnTextContaining('9/25 ~ 10/24'), findsWidgets);
     expect(findDrawnText('지난 계산 기간'), findsOneWidget);
     expect(
       findDrawnText('오늘 월급일 · 월급 입금 확인 전 · 10월 25일 08:00 기준'),

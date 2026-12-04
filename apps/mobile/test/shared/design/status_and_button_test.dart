@@ -64,7 +64,7 @@ void main() {
           const StatusNotice(
             kind: StatusNoticeKind.insufficientInfo,
             title: '삼성카드 결제일',
-            message: '결제 예정일을 입력해주세요.',
+            message: '결제 예정일을 입력해 주세요.',
             actionLabel: '결제일 입력하기',
           ),
         ),
