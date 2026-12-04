@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../data/analysis/analysis_wait_session.dart';
 import '../../shared/design/amount_format.dart';
 import '../../shared/design/floating_notice.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../../shared/design/primary_button.dart';
 import '../../shared/design/secondary_button.dart';
@@ -369,7 +370,11 @@ class _WaitLine extends StatelessWidget {
   final String text;
   final Duration fade;
 
-  /// 2026-11-04: 가운데 정렬한 한 줄을 반환한다.
+  /// 가운데 정렬한 한 줄을 반환한다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -394,7 +399,7 @@ class _WaitLine extends StatelessWidget {
           Flexible(
             child: AnimatedSwitcher(
               duration: fade,
-              child: Text(
+              child: KoText(
                 text,
                 key: ValueKey(text),
                 style: const TextStyle(
@@ -428,7 +433,11 @@ class _ResultRow extends StatelessWidget {
   final String? detail;
   final Widget? trailing;
 
-  /// 2026-11-04: 결과 줄을 반환한다. 문장과 설명은 한 번에 읽히고 버튼은 따로 누를 수 있다.
+  /// 결과 줄을 반환한다. 문장과 설명은 한 번에 읽히고 버튼은 따로 누를 수 있다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -446,7 +455,7 @@ class _ResultRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  KoText(
                     title,
                     style: PayseTypography.ledgerName.copyWith(
                       fontWeight: FontWeight.w600,
@@ -454,7 +463,7 @@ class _ResultRow extends StatelessWidget {
                     ),
                   ),
                   if (detail != null)
-                    Text(detail!, style: PayseTypography.caption),
+                    KoText(detail!, style: PayseTypography.caption),
                 ],
               ),
             ),
@@ -466,8 +475,12 @@ class _ResultRow extends StatelessWidget {
   }
 }
 
-/// 2026-11-05: 결과 확인 불가(G-1a)의 다시 시도 확인 창. '다시 분석하기'를 누르면 true다. 비용은 사용자에게 청구되는
+/// 결과 확인 불가(G-1a)의 다시 시도 확인 창. '다시 분석하기'를 누르면 true다. 비용은 사용자에게 청구되는
 /// 비용이 아니므로 말하지 않는다.
+///
+/// @created 2026-11-05
+/// @usedBy _AnalysisWaitScreenState._retry
+/// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
 Future<bool> _confirmDuplicateRetry(BuildContext context) async {
   final confirmed = await showModalBottomSheet<bool>(
     context: context,
@@ -490,7 +503,7 @@ Future<bool> _confirmDuplicateRetry(BuildContext context) async {
         children: [
           Semantics(
             header: true,
-            child: const Text(
+            child: const KoText(
               '다시 분석할까요?',
               style: TextStyle(
                 fontSize: 18,
@@ -501,7 +514,7 @@ Future<bool> _confirmDuplicateRetry(BuildContext context) async {
             ),
           ),
           const SizedBox(height: PayseSpace.x2),
-          const Text(
+          const KoText(
             '이전 분석이 이미 진행됐을 수 있어요.\n다시 시도하면 같은 분석이 중복 실행될 수 있어요.',
             style: TextStyle(
               fontSize: 15,
@@ -519,7 +532,7 @@ Future<bool> _confirmDuplicateRetry(BuildContext context) async {
           TextButton(
             key: const ValueKey('analysis-retry-cancel'),
             onPressed: () => Navigator.of(sheet).pop(false),
-            child: const Text('취소'),
+            child: const KoText('취소'),
           ),
         ],
       ),

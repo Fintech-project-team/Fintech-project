@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ko_text.dart';
 import 'payse_theme.dart';
 import 'payse_tokens.dart';
 import 'secondary_button.dart';
@@ -42,7 +43,11 @@ class StatusNotice extends StatelessWidget {
   final double horizontalPadding;
   final bool attached;
 
-  /// 2026-10-20: 종류별 색·아이콘을 적용한 안내를 반환한다.
+  /// 종류별 색·아이콘을 적용한 안내를 반환한다.
+  ///
+  /// @created 2026-10-20
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final finance = Theme.of(context).extension<PayseFinanceColors>()!;
@@ -93,7 +98,7 @@ class StatusNotice extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(
+                child: KoText(
                   title,
                   style: PayseTypography.caption.copyWith(
                     fontSize: 13,
@@ -135,7 +140,7 @@ class StatusNotice extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  KoText(
                     title,
                     style: PayseTypography.meta.copyWith(
                       fontSize: 15,
@@ -146,7 +151,7 @@ class StatusNotice extends StatelessWidget {
                   ),
                   if (message != null) ...[
                     const SizedBox(height: 2),
-                    Text(
+                    KoText(
                       message!,
                       style: PayseTypography.caption.copyWith(
                         fontSize: 13,

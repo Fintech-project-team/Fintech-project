@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:payse/shared/design/ko_text.dart';
 import 'package:payse/data/financial_snapshot.dart';
 import 'package:payse/features/overview/home_calculation.dart';
 import 'package:payse/features/overview/overview_links.dart';
@@ -102,7 +103,7 @@ String _saveLabel(WidgetTester tester) => tester
     .widget<Text>(
       find.descendant(
         of: find.byKey(const ValueKey('edit-save')),
-        matching: find.byType(Text),
+        matching: find.byType(KoText),
       ),
     )
     .data!;

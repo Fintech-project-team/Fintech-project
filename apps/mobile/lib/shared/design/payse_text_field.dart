@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'ko_text.dart';
 import 'payse_tokens.dart';
 
 /// 2026-10-21: 밑줄형 입력 필드(design.md §5 PayseTextField). 화면 문구·검사 규칙을 넣지 않는다.
@@ -105,7 +106,11 @@ class _PayseTextFieldState extends State<PayseTextField> {
     if (mounted) setState(() {});
   }
 
-  /// 2026-10-21: 라벨·입력 줄·도움말을 세로로 쌓아 반환한다.
+  /// 라벨·입력 줄·도움말을 세로로 쌓아 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final hasError = widget.errorText != null;
@@ -134,7 +139,7 @@ class _PayseTextFieldState extends State<PayseTextField> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
+        KoText(
           widget.label,
           style: const TextStyle(
             fontSize: 13,
@@ -158,7 +163,7 @@ class _PayseTextFieldState extends State<PayseTextField> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
+                        child: KoText(
                           widget.controller.text,
                           textAlign: widget.textAlign,
                           style: valueStyle.copyWith(
@@ -276,7 +281,11 @@ class _HelperLine extends StatelessWidget {
   final String text;
   final bool isError;
 
-  /// 2026-10-21: 아이콘(오류일 때)과 12/18 문구를 반환한다.
+  /// 아이콘(오류일 때)과 12/18 문구를 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final color = isError ? PayseColors.error : PayseColors.textSecondary;
@@ -291,7 +300,7 @@ class _HelperLine extends StatelessWidget {
           const SizedBox(width: PayseSpace.x1),
         ],
         Expanded(
-          child: Text(
+          child: KoText(
             text,
             style: TextStyle(fontSize: 12, height: 18 / 12, color: color),
           ),
@@ -328,12 +337,16 @@ class PayseSelectField extends StatelessWidget {
   final bool muted;
   final bool locked;
 
-  /// 2026-10-28: 라벨·값 줄·도움말을 반환한다.
+  /// 라벨·값 줄·도움말을 반환한다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final shown = value ?? placeholder;
     final secondary = locked || muted || value == null;
-    final text = Text(
+    final text = KoText(
       shown,
       style: TextStyle(
         fontSize: 17,
@@ -374,7 +387,7 @@ class PayseSelectField extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
+            KoText(
               label,
               style: const TextStyle(
                 fontSize: 13,
@@ -393,7 +406,7 @@ class PayseSelectField extends StatelessWidget {
               line,
             if (helper case final helper?) ...[
               const SizedBox(height: 6),
-              Text(
+              KoText(
                 helper,
                 style: const TextStyle(
                   fontSize: 12,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ko_text.dart';
 import 'payse_tokens.dart';
 
 /// 화면 아래에서 띄워 보이는 차콜 알림을 만든다. 저장 성공 알림과 같은 모양(떠 있음, 좌우 16·아래 12dp 여백)이다.
@@ -7,10 +8,11 @@ import 'payse_tokens.dart';
 /// @created 2026-12-01
 /// @usedBy showFloatingNotice
 /// [action] 오른쪽 글자 행동. null이면 문장만 보인다.
+/// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
 SnackBar floatingNotice(String message, {Key? key, SnackBarAction? action}) =>
     SnackBar(
       key: key,
-      content: Text(message),
+      content: KoText(message),
       action: action,
       behavior: SnackBarBehavior.floating,
       margin: const EdgeInsets.fromLTRB(

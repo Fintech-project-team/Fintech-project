@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/financial_snapshot_repository.dart';
 import '../../data/fixture_scenario.dart';
+import '../../shared/design/ko_text.dart';
 
 /// 2026-10-20: 개발·테스트 전용 더미 확인 화면. 릴리스 빌드에는 진입점이 없다.
 /// 스냅샷을 고르고 계좌·카드·거래 수와 기준 시각·버전을 보여준다. 금액을 계산하지 않는다.
@@ -41,23 +42,27 @@ class _FixtureDebugScreenState extends State<FixtureDebugScreen> {
     });
   }
 
-  /// 2026-10-20: 스냅샷 선택 목록과 조회 결과를 반환한다.
+  /// 스냅샷 선택 목록과 조회 결과를 반환한다.
+  ///
+  /// @created 2026-10-20
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('개발 설정')),
+      appBar: AppBar(title: const KoText('개발 설정')),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          const Text('개발·테스트 전용 화면이에요. 릴리스 빌드에는 나오지 않아요.'),
+          const KoText('개발·테스트 전용 화면이에요. 릴리스 빌드에는 나오지 않아요.'),
           const SizedBox(height: 16),
           ValueListenableBuilder<bool>(
             valueListenable: widget.failurePresentation,
             builder: (context, enabled, _) => SwitchListTile(
               key: const ValueKey('failure-presentation-toggle'),
               contentPadding: EdgeInsets.zero,
-              title: const Text('연결 실패 연출'),
-              subtitle: const Text(
+              title: const KoText('연결 실패 연출'),
+              subtitle: const KoText(
                 '12-3에서 실패를 처음 추첨하기 전에 바꾸면 이번 연결에, 그 뒤에 바꾸면 다음 연결부터 적용돼요. '
                 '실제 저장 오류 안내는 그대로예요.',
               ),
@@ -66,14 +71,14 @@ class _FixtureDebugScreenState extends State<FixtureDebugScreen> {
             ),
           ),
           const Divider(height: 32),
-          const Text('더미 스냅샷 미리보기(읽기 전용, 현재 계정의 화면·저장에는 쓰지 않아요)'),
+          const KoText('더미 스냅샷 미리보기(읽기 전용, 현재 계정의 화면·저장에는 쓰지 않아요)'),
           const SizedBox(height: 8),
           for (final s in FixtureScenario.values)
             ListTile(
               key: ValueKey('scenario-${s.fileStem}'),
               contentPadding: EdgeInsets.zero,
-              title: Text(s.fileStem),
-              subtitle: Text(s.devLabel),
+              title: KoText(s.fileStem),
+              subtitle: KoText(s.devLabel),
               trailing: s == _scenario ? const Icon(Icons.check) : null,
               selected: s == _scenario,
               onTap: () => _select(s),
@@ -83,27 +88,27 @@ class _FixtureDebugScreenState extends State<FixtureDebugScreen> {
             future: _result,
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) {
-                return const Text('불러오는 중…');
+                return const KoText('불러오는 중…');
               }
               return switch (snap.requireData) {
                 SnapshotLoaded(:final snapshot) => Column(
                   key: const ValueKey('fixture-summary'),
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('기준 시각 ${snapshot.asOf}'),
-                    Text(
+                    KoText('기준 시각 ${snapshot.asOf}'),
+                    KoText(
                       '자료 버전 ${snapshot.dataVersion} · 규칙 ${snapshot.ruleVersion}',
                     ),
-                    Text(_count('계좌', snapshot.accounts?.length, '개')),
-                    Text(_count('카드', snapshot.cards?.length, '장')),
-                    Text(_count('거래', snapshot.transactions?.length, '건')),
+                    KoText(_count('계좌', snapshot.accounts?.length, '개')),
+                    KoText(_count('카드', snapshot.cards?.length, '장')),
+                    KoText(_count('거래', snapshot.transactions?.length, '건')),
                   ],
                 ),
-                SnapshotLoadFailed() => const Text(
+                SnapshotLoadFailed() => const KoText(
                   '더미를 읽지 못했어요.',
                   key: ValueKey('fixture-load-failed'),
                 ),
-                SnapshotFormatInvalid(:final path, :final reason) => Text(
+                SnapshotFormatInvalid(:final path, :final reason) => KoText(
                   '더미 형식이 맞지 않아요: $path ($reason)',
                   key: const ValueKey('fixture-format-invalid'),
                 ),

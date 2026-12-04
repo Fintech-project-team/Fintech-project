@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:payse_calculation/payse_calculation.dart' as calc;
 
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
 
 /// 2026-10-26: 02-2 구성 바 상태(design.md §6 구성 바). 비율을 정확히 설명할 수 있을 때만 바를 그린다.
@@ -237,7 +238,11 @@ class _ShortfallBar extends StatelessWidget {
   final calc.CurrentAmountResult result;
   final Widget bar;
 
-  /// 2026-10-26: 바 위 합계·잔액 표시, 세로선, 부족 구간과 부족액을 반환한다.
+  /// 바 위 합계·잔액 표시, 세로선, 부족 구간과 부족액을 반환한다.
+  ///
+  /// @created 2026-10-26
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final b = result.b!;
@@ -258,11 +263,11 @@ class _ShortfallBar extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('남겨둘 돈 + 예정 지출 ${formatKrw(deduction)}', style: strong),
+              KoText('남겨둘 돈 + 예정 지출 ${formatKrw(deduction)}', style: strong),
               const SizedBox(height: PayseSpace.x1),
               AnchoredLabel(
                 fraction: fraction,
-                child: Text('계좌 잔액 ${formatKrw(b)}', style: strong),
+                child: KoText('계좌 잔액 ${formatKrw(b)}', style: strong),
               ),
               SizedBox(
                 height: 18,
@@ -296,7 +301,7 @@ class _ShortfallBar extends StatelessWidget {
               ),
               Align(
                 alignment: Alignment.centerRight,
-                child: Text(
+                child: KoText(
                   '${formatKrw(shortfall)} 부족',
                   style: strong.copyWith(color: PayseColors.error),
                 ),
@@ -387,13 +392,17 @@ class ColorChipLabel extends StatelessWidget {
   final Color? color;
   final TextStyle style;
 
-  /// 2026-10-26: 이름과 칩을 한 줄 글자 흐름으로 반환한다.
+  /// 이름과 칩을 한 줄 글자 흐름으로 반환한다.
+  ///
+  /// @created 2026-10-26
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막도록 문장 조각에 keepKoreanWords를 씀
   @override
   Widget build(BuildContext context) {
     final chip = color;
     return Text.rich(
       TextSpan(
-        text: label,
+        text: keepKoreanWords(label),
         children: [
           if (chip != null)
             WidgetSpan(

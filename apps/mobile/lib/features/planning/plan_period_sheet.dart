@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:payse_calculation/payse_calculation.dart' as calc;
 
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../overview/transaction_sheets.dart' show RadioRow, SelectSheet;
 import 'plan_periods.dart';
@@ -64,7 +65,11 @@ class _PlanPeriodSheetState extends State<PlanPeriodSheet> {
     );
   }
 
-  /// 2026-11-02: '월급 기간 / 달력 월' 전환.
+  /// '월급 기간 / 달력 월' 전환.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy _PlanPeriodSheetState.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Widget _toggle() {
     Widget tab(PlanPeriodKind kind, String label) {
       final on = _kind == kind;
@@ -96,7 +101,7 @@ class _PlanPeriodSheetState extends State<PlanPeriodSheet> {
                     ? Border.all(color: PayseColors.dividerSection)
                     : null,
               ),
-              child: Text(
+              child: KoText(
                 label,
                 style: TextStyle(
                   fontSize: 15,
@@ -138,7 +143,11 @@ class _PlanPeriodSheetState extends State<PlanPeriodSheet> {
   PlanPeriod _monthOrFirst(PlanPeriod month) =>
       widget.months.contains(month) ? month : widget.months.first;
 
-  /// 2026-11-02: 월급 기간 목록(확인된 주기만)과 그 전 기간 안내.
+  /// 월급 기간 목록(확인된 주기만)과 그 전 기간 안내.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy _PlanPeriodSheetState.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   List<Widget> _salaryRows(List<PlanPeriod> salary) => [
     for (final p in salary)
       RadioRow(
@@ -150,11 +159,15 @@ class _PlanPeriodSheetState extends State<PlanPeriodSheet> {
       ),
     const Padding(
       padding: EdgeInsets.only(top: PayseSpace.x2),
-      child: Text('그 전 기간은 달력 월로 볼 수 있어요.', style: PayseTypography.caption),
+      child: KoText('그 전 기간은 달력 월로 볼 수 있어요.', style: PayseTypography.caption),
     ),
   ];
 
-  /// 2026-11-02: 연도 막대와 12개월 격자(또는 연도 목록).
+  /// 연도 막대와 12개월 격자(또는 연도 목록).
+  ///
+  /// @created 2026-11-02
+  /// @usedBy _PlanPeriodSheetState.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   List<Widget> _monthBody() {
     final years = _yearList;
     final i = years.indexOf(_year);
@@ -187,7 +200,7 @@ class _PlanPeriodSheetState extends State<PlanPeriodSheet> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('$_year년'),
+                  KoText('$_year년'),
                   Icon(_years ? Icons.expand_less : Icons.expand_more),
                 ],
               ),
@@ -280,7 +293,11 @@ class _MonthCell extends StatelessWidget {
   final bool isThisMonth;
   final ValueChanged<PlanPeriod> onTap;
 
-  /// 2026-11-02: 칸을 반환한다.
+  /// 칸을 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final fill = selected
@@ -319,7 +336,7 @@ class _MonthCell extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              KoText(
                 '$month월',
                 style: TextStyle(
                   fontSize: 15,
@@ -332,7 +349,7 @@ class _MonthCell extends StatelessWidget {
                 ),
               ),
               if (isThisMonth)
-                Text(
+                KoText(
                   '이번 달',
                   style: TextStyle(
                     fontSize: 11,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ko_text.dart';
 import 'payse_tokens.dart';
 import 'underlined_text.dart';
 
@@ -71,7 +72,11 @@ class SelectionCheckRow extends StatelessWidget {
   final String? linkLabel;
   final VoidCallback? onLink;
 
-  /// 2026-10-21: 최소 48dp 높이의 체크 행을 반환한다. 비활성이면 흐리게 표시하고 누를 수 없다.
+  /// 최소 48dp 높이의 체크 행을 반환한다. 비활성이면 흐리게 표시하고 누를 수 없다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final active = enabled && onChanged != null;
@@ -97,7 +102,7 @@ class SelectionCheckRow extends StatelessWidget {
                       SelectionCheckMark(selected: selected, enabled: enabled),
                       const SizedBox(width: PayseSpace.x3),
                       if (prefix != null) ...[
-                        Text(
+                        KoText(
                           prefix!,
                           style: const TextStyle(
                             fontSize: 12,
@@ -108,7 +113,7 @@ class SelectionCheckRow extends StatelessWidget {
                         const SizedBox(width: PayseSpace.x1),
                       ],
                       Expanded(
-                        child: Text(
+                        child: KoText(
                           label,
                           style: emphasis
                               ? const TextStyle(
@@ -186,7 +191,11 @@ class SelectionListRow extends StatelessWidget {
   final Widget? trailing;
   final String? trailingLabel;
 
-  /// 2026-10-21: 최소 64dp 높이의 선택 행을 반환한다.
+  /// 최소 64dp 높이의 선택 행을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final active = enabled && onChanged != null;
@@ -214,14 +223,14 @@ class SelectionListRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
+                    KoText(
                       title,
                       style: PayseTypography.ledgerName.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     if (subtitle != null)
-                      Text(subtitle!, style: PayseTypography.caption),
+                      KoText(subtitle!, style: PayseTypography.caption),
                   ],
                 ),
               ),
@@ -255,7 +264,11 @@ class PayseChip extends StatelessWidget {
   final bool selected;
   final ValueChanged<bool>? onSelected;
 
-  /// 2026-10-21: 보이는 높이 36dp, 누르는 영역 48dp의 칩을 반환한다.
+  /// 보이는 높이 36dp, 누르는 영역 48dp의 칩을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -292,7 +305,7 @@ class PayseChip extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                   ],
-                  Text(
+                  KoText(
                     label,
                     style: TextStyle(
                       fontSize: 14,
