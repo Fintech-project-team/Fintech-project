@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../data/connection/financial_api.dart';
 import '../../data/financial_snapshot.dart';
+import '../../shared/design/ko_text.dart';
+import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_text_field.dart';
 import '../../shared/design/payse_tokens.dart';
+import '../../shared/design/status_notice.dart';
 import '../connection/connection_flow_controller.dart';
 import '../connection/connection_review.dart';
 import 'account_rename_controller.dart';
-import 'home_screen.dart' show NoticeBand;
 
 /// 2026-10-29: 02-6 저장 결과. [snapshot]은 저장 응답의 최신 Snapshot, [reverted]는 이름을 지워 원래 이름으로 되돌렸는지다.
 typedef AccountRenameResult = ({FinancialSnapshot snapshot, bool reverted});
@@ -111,7 +113,12 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
     if (next != null) widget.onSnapshot(next);
   }
 
-  /// 2026-10-29: 저장·불러오기 실패 안내 띠를 반환한다. 실패가 없으면 null이다.
+  /// 저장·불러오기 실패 안내 띠를 반환한다. 실패가 없으면 null이다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy _AccountRenameSheetState.build
+  /// @modified 2026-12-01 - 저장 실패·저장 불가를 design.md 저장 실패 띠(StatusNotice)로 바꿈
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Widget? _band() {
     if (_c.reload == ReloadStatus.failed) {
       return NoticeBand(
@@ -124,31 +131,37 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
       );
     }
     return switch (_c.save) {
-      SaveFailed(failure: ConnectionSaveFailure.retryable) => const NoticeBand(
-        key: ValueKey('rename-band-retryable'),
-        title: '계좌 이름을 저장하지 못했어요',
-        body: '입력한 내용은 그대로 남아 있어요. 잠시 후 다시 저장해 주세요.',
-      ),
+      SaveFailed(failure: ConnectionSaveFailure.retryable) =>
+        const StatusNotice(
+          key: ValueKey('rename-band-retryable'),
+          kind: StatusNoticeKind.saveFailed,
+          title: '계좌 이름을 저장하지 못했어요',
+          message: '입력한 내용은 그대로 남아 있어요. 잠시 후 다시 저장해 주세요.',
+        ),
       SaveFailed(failure: ConnectionSaveFailure.outdated) => NoticeBand(
         key: const ValueKey('rename-band-outdated'),
         title: '저장 전에 정보가 바뀌었어요',
         body: '최신 정보를 불러온 뒤 다시 저장해 주세요. 입력한 내용은 그대로 남아 있어요.',
-        actionLabel: _c.reload == ReloadStatus.loading
-            ? '불러오는 중'
-            : '최신 정보 불러오기',
+        actionLabel: _c.reload == ReloadStatus.loading ? '불러오는 중' : '다시 불러오기',
         actionKey: const ValueKey('rename-reload'),
         onAction: _c.reload == ReloadStatus.loading ? null : _reload,
       ),
-      SaveFailed(failure: ConnectionSaveFailure.rejected) => const NoticeBand(
+      SaveFailed(failure: ConnectionSaveFailure.rejected) => const StatusNotice(
         key: ValueKey('rename-band-rejected'),
+        kind: StatusNoticeKind.saveFailed,
         title: '계좌 이름을 저장할 수 없어요',
-        body: '입력한 내용을 다시 확인해 주세요.',
+        message: '입력한 내용을 다시 확인해 주세요.',
       ),
       _ => null,
     };
   }
 
-  /// 2026-10-29: 시트 본문을 반환한다. 키보드가 올라오면 그만큼 위로 올린다.
+  /// 시트 본문을 반환한다. 키보드가 올라오면 그만큼 위로 올린다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -195,7 +208,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                     child: Row(
                       children: [
                         const Expanded(
-                          child: Text(
+                          child: KoText(
                             '계좌 이름 바꾸기',
                             style: TextStyle(
                               fontSize: 17,
@@ -225,7 +238,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                       padding: const EdgeInsets.symmetric(
                         horizontal: PayseSpace.screenHorizontal,
                       ),
-                      child: Text(
+                      child: KoText(
                         '${institutionName(snapshot, account.institutionCode)} '
                         '${account.productName} ····${lastFour(account.maskedNumber)}',
                         key: const ValueKey('rename-target'),
@@ -254,7 +267,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                       controller: _input,
                       hintText: account?.productName,
                       errorText: _c.specialsOnly
-                          ? '한글, 영문, 숫자, 이모지를 1자 이상 넣어주세요.'
+                          ? '한글, 영문, 숫자, 이모지를 1자 이상 넣어 주세요.'
                           : null,
                       enabled: !busy,
                       autofocus: true,
@@ -289,7 +302,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                                     ),
                                     SizedBox(width: PayseSpace.x1),
                                     Expanded(
-                                      child: Text(
+                                      child: KoText(
                                         '한글, 영문, 숫자, 특수문자, 이모지만 쓸 수 있어요.',
                                         style: TextStyle(
                                           fontSize: 12,
@@ -300,7 +313,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                                     ),
                                   ],
                                 )
-                              : Text(
+                              : KoText(
                                   '비워두고 저장하면 원래 이름으로 돌아가요.',
                                   key: const ValueKey('rename-guide'),
                                   style: TextStyle(
@@ -313,7 +326,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                                 ),
                         ),
                         const SizedBox(width: PayseSpace.x3),
-                        Text(
+                        KoText(
                           '${_c.length}/${AccountNicknameRule.maxLength}',
                           key: const ValueKey('rename-count'),
                           style: const TextStyle(
@@ -351,7 +364,7 @@ class _AccountRenameSheetState extends State<AccountRenameSheet> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        child: Text(
+                        child: KoText(
                           _c.save is SaveInProgress ? '저장하는 중' : '저장하기',
                         ),
                       ),

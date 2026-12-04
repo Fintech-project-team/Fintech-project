@@ -4,20 +4,23 @@ import 'package:payse_calculation/payse_calculation.dart' as calc;
 
 import '../../data/financial_snapshot.dart';
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/confirm_dialog.dart';
 import '../../shared/design/institution_mark.dart';
+import '../../shared/design/ko_text.dart';
+import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../../shared/design/primary_button.dart';
 import '../../shared/design/secondary_button.dart';
 import '../../shared/design/selection_controls.dart';
 import '../../shared/design/status_notice.dart';
+import '../../shared/design/underlined_text.dart';
 import '../overview/finance_line_icon.dart';
 import '../overview/home_calculation.dart';
-import '../overview/home_screen.dart' show NoticeBand, insufficientMessage;
+import '../overview/home_screen.dart' show insufficientMessage;
 import 'connection_flow_controller.dart';
 import 'connection_illustration.dart';
 import 'connection_page.dart';
 import 'connection_review.dart';
-import '../../shared/design/underlined_text.dart';
 
 /// 2026-10-22: 기관 종류 문자열을 표시 종류로 바꾼다. 은행이 아니면 카드사로 그린다.
 InstitutionKind _kindOf(Institution i) =>
@@ -57,8 +60,12 @@ class InstitutionEntryLoadingScreen extends StatelessWidget {
   final VoidCallback onNext;
   final String? userName;
 
-  /// 2026-10-23: 단계에 맞는 제목·그림·단계 목록과, 다 찾으면 아래에서 올라오는 '다음' 버튼을 반환한다.
+  /// 단계에 맞는 제목·그림·단계 목록과, 다 찾으면 아래에서 올라오는 '다음' 버튼을 반환한다.
   /// 기기의 움직임 줄이기 설정이 켜져 있으면 버튼이 바로 나타난다.
+  ///
+  /// @created 2026-10-23
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     final motion = MediaQuery.disableAnimationsOf(context)
@@ -78,7 +85,7 @@ class InstitutionEntryLoadingScreen extends StatelessWidget {
                     ? '연결할 수 있는 금융사\n${bankCount + cardCount}곳을 찾았어요'
                     : '$who연결할 수 있는\n금융사를 찾고 있어요',
                 subtitle: done
-                    ? '이제 불러올 금융사를 골라주세요.'
+                    ? '이제 불러올 금융사를 골라 주세요.'
                     : '은행과 카드사 목록을 차례로 확인하고 있어요.',
               ),
               Expanded(
@@ -168,7 +175,11 @@ class _EntryStep extends StatelessWidget {
   final bool finished;
   final bool waiting;
 
-  /// 2026-10-23: 표시·이름·진행 설명·상태를 반환한다.
+  /// 표시·이름·진행 설명·상태를 반환한다.
+  ///
+  /// @created 2026-10-23
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     const statusStyle = TextStyle(
@@ -190,11 +201,11 @@ class _EntryStep extends StatelessWidget {
                 child: FittedBox(child: SelectionCheckMark(selected: true)),
               ),
               SizedBox(width: 6),
-              Text('완료', style: statusStyle),
+              KoText('완료', style: statusStyle),
             ],
           )
         : waiting
-        ? const Text('기다리는 중', style: statusStyle)
+        ? const KoText('기다리는 중', style: statusStyle)
         : const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -208,7 +219,7 @@ class _EntryStep extends StatelessWidget {
                 ),
               ),
               SizedBox(width: 6),
-              Text('찾는 중', style: statusStyle),
+              KoText('찾는 중', style: statusStyle),
             ],
           );
     return MergeSemantics(
@@ -226,13 +237,13 @@ class _EntryStep extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  KoText(
                     title,
                     style: PayseTypography.ledgerName.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Text(detail, style: PayseTypography.caption),
+                  KoText(detail, style: PayseTypography.caption),
                 ],
               ),
             ),
@@ -261,7 +272,11 @@ class InstitutionSelectScreen extends StatelessWidget {
   final VoidCallback onNext;
   final Widget? devEntry;
 
-  /// 2026-10-22: 은행·카드사 묶음 목록과 다음 버튼을 반환한다.
+  /// 은행·카드사 묶음 목록과 다음 버튼을 반환한다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -289,7 +304,7 @@ class InstitutionSelectScreen extends StatelessWidget {
             children: [
               const ConnectionHeading(
                 '어느 금융사의 정보를\n불러올까요?',
-                subtitle: '계좌를 불러올 은행을 1곳 이상 골라주세요.',
+                subtitle: '계좌를 불러올 은행을 1곳 이상 골라 주세요.',
               ),
               Expanded(
                 child: _paddedList([
@@ -365,7 +380,11 @@ class SelectAllHeader extends StatelessWidget {
   final bool allSelected;
   final VoidCallback? onPressed;
 
-  /// 2026-10-27: 묶음 머리를 반환한다.
+  /// 묶음 머리를 반환한다.
+  ///
+  /// @created 2026-10-27
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -377,7 +396,7 @@ class SelectAllHeader extends StatelessWidget {
               header: true,
               child: Text.rich(
                 TextSpan(
-                  text: title,
+                  text: keepKoreanWords(title),
                   children: [
                     if (picked > 0)
                       TextSpan(
@@ -401,7 +420,7 @@ class SelectAllHeader extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            child: Text(allSelected ? '모두 해제' : '모두 선택'),
+            child: KoText(allSelected ? '모두 해제' : '모두 선택'),
           ),
         ],
       ),
@@ -544,7 +563,12 @@ class InstitutionLoadingScreen extends StatelessWidget {
     if (await controller.saveLinks()) onSaved();
   }
 
-  /// 2026-10-22: 진행 상태에 맞는 제목·목록·안내·버튼을 반환한다. 진행 중에는 뒤로 갈 수 없다.
+  /// 진행 상태에 맞는 제목·목록·안내·버튼을 반환한다. 진행 중에는 뒤로 갈 수 없다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 불러오기가 끝나면 첫 실패 행이 보이도록 목록을 스크롤함
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -596,7 +620,11 @@ class InstitutionLoadingScreen extends StatelessWidget {
                 Expanded(
                   child: _paddedList([
                     const SizedBox(height: PayseSpace.x2),
-                    for (final i in rows) _LoadRow(controller, i),
+                    for (final i in rows)
+                      _RevealWhenFailed(
+                        reveal: !busy && i == failed.firstOrNull,
+                        child: _LoadRow(controller, i),
+                      ),
                   ]),
                 ),
               ],
@@ -604,7 +632,7 @@ class InstitutionLoadingScreen extends StatelessWidget {
             bottomNotice: !busy && failed.isNotEmpty && !controller.finalHasBank
                 ? const StatusNotice.attached(
                     kind: StatusNoticeKind.warning,
-                    title: '계산할 은행 계좌가 없어요. 은행을 다시 시도해주세요.',
+                    title: '계산할 은행 계좌가 없어요. 은행을 다시 시도해 주세요.',
                   )
                 : null,
             bottom: _button(busy, saving, failed, save),
@@ -656,7 +684,11 @@ class _LoadProgress extends StatelessWidget {
   final int done;
   final int total;
 
-  /// 2026-10-23: 백분율·완료 수·진행 막대를 반환한다.
+  /// 백분율·완료 수·진행 막대를 반환한다.
+  ///
+  /// @created 2026-10-23
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final ratio = total == 0 ? 0.0 : done / total;
@@ -678,7 +710,7 @@ class _LoadProgress extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                Text(
+                KoText(
                   '${(ratio * 100).round()}%',
                   style: const TextStyle(
                     fontSize: 28,
@@ -689,7 +721,7 @@ class _LoadProgress extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                Text(
+                KoText(
                   '$total곳 중 $done곳 완료',
                   style: const TextStyle(
                     fontSize: 13,
@@ -724,6 +756,63 @@ class _LoadProgress extends StatelessWidget {
   }
 }
 
+/// 12-3 불러오기가 끝나 첫 실패 행이 정해지면 그 행이 보이도록 목록을 한 번 스크롤한다.
+/// 금융사가 많아 실패 행이 하단 버튼 아래에 있으면 사용자가 직접 찾아 내려가야 했다.
+///
+/// @created 2026-12-01
+/// @usedBy InstitutionLoadingScreen.build
+class _RevealWhenFailed extends StatefulWidget {
+  /// 이 행을 보여야 하는지 [reveal]과 행 [child]로 만든다.
+  ///
+  /// @created 2026-12-01
+  /// @usedBy InstitutionLoadingScreen.build
+  const _RevealWhenFailed({required this.reveal, required this.child});
+
+  final bool reveal;
+  final Widget child;
+
+  @override
+  State<_RevealWhenFailed> createState() => _RevealWhenFailedState();
+}
+
+/// [_RevealWhenFailed]의 스크롤 시점을 다룬다.
+///
+/// @created 2026-12-01
+/// @usedBy _RevealWhenFailed.createState
+class _RevealWhenFailedState extends State<_RevealWhenFailed> {
+  /// 보여야 하는 상태로 바뀐 순간에만 다음 프레임에 행을 화면 안으로 스크롤한다.
+  ///
+  /// @created 2026-12-01
+  /// @usedBy Flutter State
+  @override
+  void didUpdateWidget(_RevealWhenFailed oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reveal && !oldWidget.reveal) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+    }
+  }
+
+  /// 행이 목록에 다 보이도록 스크롤한다. 움직임 줄이기 설정이면 바로 옮긴다.
+  ///
+  /// @created 2026-12-01
+  /// @usedBy _RevealWhenFailedState.didUpdateWidget
+  void _reveal() {
+    if (!mounted) {
+      return;
+    }
+    final still = MediaQuery.disableAnimationsOf(context);
+    Scrollable.ensureVisible(
+      context,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      duration: still ? Duration.zero : const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// 2026-10-22: 12-3 기관 한 줄. 완료·불러오는 중·기다리는 중·실패(다시 시도)를 글자로도 구분한다.
 class _LoadRow extends StatelessWidget {
   /// 2026-10-22: 흐름 상태 [controller]와 기관 [institution]으로 만든다.
@@ -732,8 +821,12 @@ class _LoadRow extends StatelessWidget {
   final ConnectionFlowController controller;
   final Institution institution;
 
-  /// 2026-10-22: 기관 표시·이름·상태를 반환한다.
-  /// 2026-10-23: 연결 저장 중에는 실패 행의 다시 시도 대신 '제외'를 보인다.
+  /// 기관 표시·이름·상태를 반환한다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-10-23 - 연결 저장 중에는 실패 행의 다시 시도 대신 '제외'를 보인다.
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final status = controller.loadStatusOf(institution.code);
@@ -753,7 +846,7 @@ class _LoadRow extends StatelessWidget {
             child: FittedBox(child: SelectionCheckMark(selected: true)),
           ),
           SizedBox(width: 6),
-          Text('완료', style: statusStyle),
+          KoText('완료', style: statusStyle),
         ],
       ),
       InstitutionLoadStatus.loading => const Row(
@@ -769,11 +862,14 @@ class _LoadRow extends StatelessWidget {
             ),
           ),
           SizedBox(width: 6),
-          Text('불러오는 중', style: statusStyle),
+          KoText('불러오는 중', style: statusStyle),
         ],
       ),
-      InstitutionLoadStatus.waiting => const Text('기다리는 중', style: statusStyle),
-      InstitutionLoadStatus.failed when saving => const Text(
+      InstitutionLoadStatus.waiting => const KoText(
+        '기다리는 중',
+        style: statusStyle,
+      ),
+      InstitutionLoadStatus.failed when saving => const KoText(
         '제외',
         style: statusStyle,
       ),
@@ -798,13 +894,13 @@ class _LoadRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                KoText(
                   institution.name,
                   style: PayseTypography.ledgerName.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(
+                KoText(
                   failed ? '불러오지 못했어요' : _holdings(institution),
                   style: PayseTypography.caption.copyWith(
                     color: failed ? PayseColors.error : null,
@@ -820,8 +916,12 @@ class _LoadRow extends StatelessWidget {
   }
 }
 
-/// 2026-10-22: 저장 실패 종류별 띠형 안내. [what]은 저장 대상 이름("연결"·"계좌 선택")이다.
-/// 2026-10-23: 버전 충돌 뒤 다시 읽기에 실패했으면 [controller]의 상태로 그 사실을 알린다.
+/// 저장 실패 종류별 띠형 안내. [what]은 저장 대상 이름("연결"·"계좌 선택")이다.
+///
+/// @created 2026-10-22
+/// @usedBy InstitutionLoadingScreen.build, AccountSelectScreen.build
+/// @modified 2026-10-23 - 버전 충돌 뒤 다시 읽기에 실패했으면 [controller]의 상태로 그 사실을 알린다.
+/// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
 Widget _saveFailureNotice(
   ConnectionSaveFailure failure,
   String what,
@@ -830,24 +930,24 @@ Widget _saveFailureNotice(
   ConnectionSaveFailure.retryable => StatusNotice(
     kind: StatusNoticeKind.saveFailed,
     title: '$what을 저장하지 못했어요',
-    message: '인터넷 연결을 확인하고 다시 시도해주세요. 고른 내용은 그대로 남아 있어요.',
+    message: '인터넷 연결을 확인한 뒤 다시 시도해 주세요. 고른 내용은 그대로 남아 있어요.',
   ),
   ConnectionSaveFailure.outdated
       when controller.reloadStatus == ReloadStatus.failed =>
     const StatusNotice(
       kind: StatusNoticeKind.versionConflict,
       title: '최신 정보를 불러오지 못했어요',
-      message: '인터넷 연결을 확인하고 다시 불러와주세요. 고른 내용은 그대로 남아 있어요.',
+      message: '인터넷 연결을 확인한 뒤 다시 불러와 주세요. 고른 내용은 그대로 남아 있어요.',
     ),
   ConnectionSaveFailure.outdated => const StatusNotice(
     kind: StatusNoticeKind.versionConflict,
     title: '저장 전에 정보가 바뀌었어요',
-    message: '최신 정보를 다시 불러온 뒤 계속해주세요.',
+    message: '최신 정보를 다시 불러온 뒤 계속해 주세요.',
   ),
   ConnectionSaveFailure.rejected => StatusNotice(
     kind: StatusNoticeKind.saveFailed,
     title: '$what을 저장할 수 없어요',
-    message: '고른 내용을 다시 확인해주세요.',
+    message: '고른 내용을 다시 확인해 주세요.',
   ),
 };
 
@@ -940,7 +1040,7 @@ class AccountSelectScreen extends StatelessWidget {
   }
 
   /// 2026-10-27: 모아둘 돈이 있는 계좌를 해제할지 묻는다. 해제하기로 하면 true다.
-  /// 2026-10-28: 확인 창 모양은 [showConnectionConfirm]을 쓴다. 제목은 실제로 해제되는 [group] 묶음 계좌 수 [total]을,
+  /// 2026-10-28: 확인 창 모양은 [showConfirmDialog]을 쓴다. 제목은 실제로 해제되는 [group] 묶음 계좌 수 [total]을,
   /// 설명은 그중 모아둘 돈이 있는 계좌 수 [withReserve]를 말한다(혜연 검토: 한 계좌만 해제된다고 오해하지 않게).
   static Future<bool> _confirmClear(
     BuildContext context, {
@@ -950,7 +1050,7 @@ class AccountSelectScreen extends StatelessWidget {
   }) async {
     const effect = '선택을 해제한 계좌의 잔액과 연결된 남겨둘 돈은 계산에서 제외돼요.';
     final single = total == 1;
-    final result = await showConnectionConfirm(
+    final result = await showConfirmDialog(
       context,
       key: const ValueKey('clear-reserve-dialog'),
       title: single
@@ -967,7 +1067,12 @@ class AccountSelectScreen extends StatelessWidget {
     return result ?? false;
   }
 
-  /// 2026-10-22: 계좌 묶음 목록·안내·버튼을 반환한다.
+  /// 계좌 묶음 목록·안내·버튼을 반환한다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -1004,7 +1109,7 @@ class AccountSelectScreen extends StatelessWidget {
                   '····${a.maskedNumber.substring(a.maskedNumber.length - 4)}',
               if (controller.reservesOf(a.accountId).isNotEmpty) '남겨둘 돈 있음',
             ].join(' · '),
-            trailing: Text(
+            trailing: KoText(
               balance == null ? '잔액 미확인' : formatKrw(balance),
               style: PayseTypography.ledgerAmount.copyWith(
                 color: balance == null ? PayseColors.textSecondary : null,
@@ -1026,9 +1131,9 @@ class AccountSelectScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const ConnectionHeading(
-                  '쓸 수 있는 돈을 계산할\n계좌를 골라주세요',
+                  '쓸 수 있는 돈을 계산할\n계좌를 골라 주세요',
                   subtitle:
-                      '쓸 수 있는 돈 계산에 넣을 계좌를 골라주세요.\n선택하지 않아도 금융사 연결은 유지돼요.',
+                      '쓸 수 있는 돈 계산에 넣을 계좌를 골라 주세요.\n선택하지 않아도 금융사 연결은 유지돼요.',
                 ),
                 if (save is SaveFailed) ...[
                   const SizedBox(height: PayseSpace.x4),
@@ -1061,7 +1166,7 @@ class AccountSelectScreen extends StatelessWidget {
                       const Padding(
                         key: ValueKey('excluded-reserve-hint'),
                         padding: EdgeInsets.only(top: PayseSpace.x3),
-                        child: Text(
+                        child: KoText(
                           '선택하지 않은 계좌의 잔액과 남겨둘 돈은 계산에서 제외해요.',
                           style: PayseTypography.caption,
                         ),
@@ -1092,8 +1197,8 @@ class AccountSelectScreen extends StatelessWidget {
                       PayseSpace.screenHorizontal,
                       PayseSpace.x3,
                     ),
-                    child: Text(
-                      '계산에 사용할 계좌를 1개 이상 골라주세요.',
+                    child: KoText(
+                      '계산에 사용할 계좌를 1개 이상 골라 주세요.',
                       style: TextStyle(
                         fontSize: 14,
                         height: 20 / 14,
@@ -1214,9 +1319,13 @@ class ConnectionReviewScreen extends StatelessWidget {
     return a == null ? '계좌 정보 없음' : accountLabel(snapshot, a);
   }
 
-  /// 2026-10-22: 월급·카드 결제일·모아둘 돈·예정 지출 묶음과 확인 버튼을 반환한다.
-  /// 2026-10-23: 일부 금융사만 연결했으면 제목 아래에 연결 범위 보조 설명을 더한다. 경고 띠는 쓰지 않는다.
-  /// 2026-10-27: 안내 띠는 화면 폭 전체에 그리므로 줄마다 화면 여백을 준다.
+  /// 월급·카드 결제일·모아둘 돈·예정 지출 묶음과 확인 버튼을 반환한다. 일부 금융사만 연결했으면 제목 아래에
+  /// 연결 범위 보조 설명을 더한다. 안내 띠는 화면 폭 전체에 그리므로 줄마다 화면 여백을 준다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 월급 계좌 미연결 띠 아이콘을 상태 안내(차콜)로 바꿈
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final basis = snapshot.asOf.substring(0, 10);
@@ -1251,7 +1360,7 @@ class ConnectionReviewScreen extends StatelessWidget {
                 PayseSpace.screenHorizontal,
                 0,
               ),
-              child: Text(
+              child: KoText(
                 '연결하지 않은 금융사의 정보는 포함되지 않았어요.',
                 style: PayseTypography.caption,
               ),
@@ -1306,6 +1415,7 @@ class ConnectionReviewScreen extends StatelessWidget {
               padding: EdgeInsets.only(top: PayseSpace.x3),
               child: NoticeBand(
                 key: ValueKey('review-unlinked-band'),
+                tone: NoticeBandTone.status,
                 title: '월급 계좌의 은행이 연결되지 않았어요',
                 body: '월급 입금 내역을 확인할 수 없어 아직 계산할 수 없어요. 금융사 추가 연결은 아직 앱에서 할 수 없어요.',
               ),
@@ -1401,8 +1511,12 @@ class ConnectionReviewScreen extends StatelessWidget {
     return null;
   }
 
-  /// 2026-10-27: 하단 버튼. U가 있으면 '쓸 수 있는 돈 계산하기'를 활성으로, 없으면 이유 문장·'나중에 확인하고
+  /// 하단 버튼. U가 있으면 '쓸 수 있는 돈 계산하기'를 활성으로, 없으면 이유 문장·'나중에 확인하고
   /// 홈으로 가기'·비활성 버튼을 보인다. 버튼은 정보가 정확하다는 동의나 설정 저장이 아니다.
+  ///
+  /// @created 2026-10-27
+  /// @usedBy ConnectionReviewScreen.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Widget _bottom(
     calc.CurrentAmountResult? result,
     Set<ReviewMissing> missing,
@@ -1431,7 +1545,7 @@ class ConnectionReviewScreen extends StatelessWidget {
               PayseSpace.screenHorizontal,
               PayseSpace.x1,
             ),
-            child: Text(
+            child: KoText(
               reason,
               style: const TextStyle(
                 fontSize: 14,
@@ -1570,7 +1684,11 @@ class _ReviewSection extends StatelessWidget {
   final FinanceIconKind icon;
   final VoidCallback? onEdit;
 
-  /// 2026-10-22: 이름과 아래 선을 반환한다.
+  /// 이름과 아래 선을 반환한다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1591,7 +1709,7 @@ class _ReviewSection extends StatelessWidget {
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(
+              child: KoText(
                 title,
                 style: const TextStyle(
                   fontSize: 16,
@@ -1615,7 +1733,7 @@ class _ReviewSection extends StatelessWidget {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
+                      KoText(
                         '확인·수정',
                         style: TextStyle(
                           fontSize: 14,
@@ -1669,7 +1787,11 @@ class _ReviewRow extends StatelessWidget {
 
   static const double valueMaxWidthFactor = 0.6;
 
-  /// 2026-10-22: 줄을 반환한다.
+  /// 줄을 반환한다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final v = value;
@@ -1693,7 +1815,7 @@ class _ReviewRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        KoText(
                           name,
                           style: PayseTypography.ledgerName.copyWith(
                             color: muted ? PayseColors.textSecondary : null,
@@ -1707,7 +1829,7 @@ class _ReviewRow extends StatelessWidget {
                             runSpacing: PayseSpace.x1,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text(detail!, style: PayseTypography.caption),
+                              KoText(detail!, style: PayseTypography.caption),
                               if (unlinked) const _StatusLabel('연결 안 함'),
                             ],
                           ),
@@ -1738,7 +1860,7 @@ class _ReviewRow extends StatelessWidget {
                               ),
                               const SizedBox(width: 6),
                             ],
-                            Text(
+                            KoText(
                               v.text,
                               key: ValueKey('review-value-${v.kind.name}'),
                               maxLines: 1,
@@ -1754,7 +1876,7 @@ class _ReviewRow extends StatelessWidget {
               ),
               if (note != null) ...[
                 const SizedBox(height: PayseSpace.x1),
-                Text(note!, style: PayseTypography.caption),
+                KoText(note!, style: PayseTypography.caption),
               ],
             ],
           ),
@@ -1771,7 +1893,11 @@ class _StatusLabel extends StatelessWidget {
 
   final String text;
 
-  /// 2026-10-23: 라벨을 반환한다.
+  /// 라벨을 반환한다.
+  ///
+  /// @created 2026-10-23
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1784,7 +1910,7 @@ class _StatusLabel extends StatelessWidget {
       ),
       child: Align(
         widthFactor: 1,
-        child: Text(
+        child: KoText(
           text,
           style: PayseTypography.caption.copyWith(fontWeight: FontWeight.w500),
         ),
@@ -1800,7 +1926,11 @@ class _RestrictedNote extends StatelessWidget {
 
   final String text;
 
-  /// 2026-10-22: 보조 문장을 반환한다.
+  /// 보조 문장을 반환한다.
+  ///
+  /// @created 2026-10-22
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -1810,7 +1940,7 @@ class _RestrictedNote extends StatelessWidget {
         PayseSpace.screenHorizontal,
         0,
       ),
-      child: Text(text, style: PayseTypography.caption),
+      child: KoText(text, style: PayseTypography.caption),
     );
   }
 }

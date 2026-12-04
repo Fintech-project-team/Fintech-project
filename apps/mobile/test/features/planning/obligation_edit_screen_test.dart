@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:payse/shared/design/ko_text.dart';
 import 'package:payse/data/financial_snapshot.dart';
 import 'package:payse/features/overview/home_calculation.dart';
 import 'package:payse/features/overview/overview_links.dart';
@@ -102,7 +103,7 @@ String _saveLabel(WidgetTester tester) => tester
     .widget<Text>(
       find.descendant(
         of: find.byKey(const ValueKey('edit-save')),
-        matching: find.byType(Text),
+        matching: find.byType(KoText),
       ),
     )
     .data!;
@@ -135,6 +136,31 @@ void main() {
     expect(find.text('인터넷'), findsOneWidget);
   });
 
+  testWidgets('낮은 화면에서는 미리보기를 본문 끝에 두고 아래에는 버튼만 둔다', (tester) async {
+    await _pump(tester);
+    await _fillAdd(tester);
+    expect(find.byKey(const ValueKey('edit-preview-inline')), findsNothing);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 500);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('edit-preview-inline')),
+      find.byKey(const ValueKey('edit-scroll')),
+      const Offset(0, -200),
+    );
+    expect(find.byKey(const ValueKey('edit-preview-inline')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('edit-preview')),
+        matching: find.text('추가하면'),
+      ),
+      findsNothing,
+      reason: '아래 고정 영역은 버튼만',
+    );
+    expect(find.byKey(const ValueKey('edit-save')), findsOneWidget);
+  });
+
   testWidgets('보고 있는 기간 밖 날짜: 예정일 아래 안내, 추가하면 그 날짜의 기간으로 이동', (tester) async {
     await _pump(tester);
     await _fillAdd(tester);
@@ -162,7 +188,7 @@ void main() {
     await _save(tester);
     expect(find.byKey(const ValueKey('edit-band-unknown')), findsOneWidget);
     expect(find.text('추가 결과를 확인하지 못했어요'), findsOneWidget);
-    expect(_saveLabel(tester), '다시 시도하기');
+    expect(_saveLabel(tester), '다시 시도');
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('edit-label')),
@@ -192,7 +218,7 @@ void main() {
     expect(find.byKey(const ValueKey('edit-band-stale')), findsOneWidget);
     expect(find.byKey(const ValueKey('edit-preview-pending')), findsOneWidget);
     await tester.runAsync(() async {
-      await tester.tap(find.text('최신 정보 불러오기'));
+      await tester.tap(find.text('다시 불러오기'));
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
@@ -404,7 +430,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('edit-band-unknown')), findsOneWidget);
-    expect(_saveLabel(tester), '다시 시도하기');
+    expect(_saveLabel(tester), '다시 시도');
     expect(
       tester
           .widget<FilledButton>(find.byKey(const ValueKey('edit-save')))

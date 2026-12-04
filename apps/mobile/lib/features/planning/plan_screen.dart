@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:payse_calculation/payse_calculation.dart' as calc;
 
+import '../../shared/design/ko_text.dart';
 import '../../data/calculation_input_adapter.dart';
 import '../../data/financial_snapshot.dart';
 import '../../data/statement_relations.dart';
@@ -99,8 +100,12 @@ class _PlanScreenState extends State<PlanScreen> {
     });
   }
 
-  /// 2026-11-03: 예정 지출 편집을 열고, 저장·취소에 성공하면 알림을 보인다. 추가·수정한 날짜가 보고 있던 기간 밖이면 그 기간으로
+  /// 예정 지출 편집을 열고, 저장·취소에 성공하면 알림을 보인다. 추가·수정한 날짜가 보고 있던 기간 밖이면 그 기간으로
   /// 옮긴다.
+  ///
+  /// @created 2026-11-03
+  /// @usedBy _PlanScreenState._scheduled
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Future<void> _edit(
     FinancialSnapshot snapshot,
     PlanPeriod viewing, {
@@ -132,7 +137,9 @@ class _PlanScreenState extends State<PlanScreen> {
       ..showSnackBar(
         SnackBar(
           key: const ValueKey('plan-edit-saved'),
-          content: Text(moved ? '$done ${mdText(due)}이 있는 기간으로 이동했어요.' : done),
+          content: KoText(
+            moved ? '$done ${mdText(due)}이 있는 기간으로 이동했어요.' : done,
+          ),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(
             PayseSpace.x4,
@@ -144,7 +151,11 @@ class _PlanScreenState extends State<PlanScreen> {
       );
   }
 
-  /// 2026-11-03: 남겨둘 돈 편집을 열고, 저장·취소에 성공하면 알림을 보인다(29-5b).
+  /// 남겨둘 돈 편집을 열고, 저장·취소에 성공하면 알림을 보인다(29-5b).
+  ///
+  /// @created 2026-11-03
+  /// @usedBy _PlanScreenState._reserves
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Future<void> _editReserve(
     FinancialSnapshot snapshot, {
     String? reserveId,
@@ -169,7 +180,7 @@ class _PlanScreenState extends State<PlanScreen> {
       ..showSnackBar(
         SnackBar(
           key: const ValueKey('plan-reserve-saved'),
-          content: Text(done),
+          content: KoText(done),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(
             PayseSpace.x4,
@@ -181,7 +192,11 @@ class _PlanScreenState extends State<PlanScreen> {
       );
   }
 
-  /// 2026-11-02: 제목·안쪽 탭·화면을 반환한다.
+  /// 제목·안쪽 탭·화면을 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -196,7 +211,7 @@ class _PlanScreenState extends State<PlanScreen> {
               PayseSpace.screenHorizontal,
               0,
             ),
-            child: Text(
+            child: KoText(
               '계획',
               style: TextStyle(
                 fontSize: 24,
@@ -245,7 +260,12 @@ class _PlanScreenState extends State<PlanScreen> {
     );
   }
 
-  /// 2026-11-02: 예정 지출 탭. 계산 결과가 없으면 안내만 보인다.
+  /// 예정 지출 탭. 계산 결과가 없으면 안내만 보인다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy _PlanScreenState.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Widget _scheduled(OverviewState state) {
     final calculation = state.calculation;
     final lines = calculation is HomeCalculationReady
@@ -379,7 +399,7 @@ class _PlanScreenState extends State<PlanScreen> {
                   key: const ValueKey('plan-add'),
                   onPressed: () => _edit(snapshot, period),
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('예정 지출 추가'),
+                  label: const KoText('예정 지출 추가'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: PayseColors.textPrimary,
                     side: const BorderSide(color: PayseColors.borderStrong),
@@ -396,10 +416,12 @@ class _PlanScreenState extends State<PlanScreen> {
             ),
           ),
         if (salaryList == null)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: _InfoBand(
-              key: ValueKey('plan-no-salary'),
-              text: '월급 정보를 설정하면 월급 기간별로 볼 수 있어요.',
+              key: const ValueKey('plan-no-salary'),
+              text: inputs?.salary == null
+                  ? '월급 정보를 설정하면 월급 기간별로 볼 수 있어요.'
+                  : '월급 입금을 확인하지 못해 이번 달 기준으로 보여 드려요.',
             ),
           ),
         if (snapshot.obligationsRestricted)
@@ -433,10 +455,10 @@ class _PlanScreenState extends State<PlanScreen> {
               if (upcoming.isEmpty && done.isEmpty && excluded.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 72),
-                  child: Text(
+                  child: KoText(
                     snapshot.obligationsRestricted
-                        ? '이 기간에 보여 드릴 수 있는 예정 지출이 없어요'
-                        : '이 기간에 예정된 지출이 없어요',
+                        ? '이 기간에 보여 드릴 수 있는 예정 지출이 없어요.'
+                        : '이 기간에 예정된 지출이 없어요.',
                     key: const ValueKey('plan-empty'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
@@ -458,8 +480,8 @@ class _PlanScreenState extends State<PlanScreen> {
                 if (upcoming.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: PayseSpace.x4),
-                    child: Text(
-                      '이 기간에 남은 예정 지출이 없어요',
+                    child: KoText(
+                      '이 기간에 남은 예정 지출이 없어요.',
                       style: PayseTypography.caption,
                     ),
                   ),
@@ -535,7 +557,12 @@ class _PlanScreenState extends State<PlanScreen> {
     }
   }
 
-  /// 2026-11-02: 남겨둘 돈 탭(현재 설정, 기간 선택 없음).
+  /// 남겨둘 돈 탭(현재 설정, 기간 선택 없음).
+  ///
+  /// @created 2026-11-02
+  /// @usedBy _PlanScreenState.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Widget _reserves(OverviewState state) {
     final snapshot = state.calculation.snapshot;
     final reserves = [
@@ -606,7 +633,7 @@ class _PlanScreenState extends State<PlanScreen> {
           ),
           sliver: SliverList.list(
             children: [
-              Text(asOfLabel(snapshot.asOf), style: PayseTypography.caption),
+              KoText(asOfLabel(snapshot.asOf), style: PayseTypography.caption),
               if (widget.links.writer != null && snapshot.reserves != null)
                 Padding(
                   padding: const EdgeInsets.only(top: PayseSpace.x4),
@@ -616,7 +643,7 @@ class _PlanScreenState extends State<PlanScreen> {
                       key: const ValueKey('plan-reserve-add'),
                       onPressed: () => _editReserve(snapshot),
                       icon: const Icon(Icons.add, size: 18),
-                      label: const Text('남겨둘 돈 추가'),
+                      label: const KoText('남겨둘 돈 추가'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: PayseColors.textPrimary,
                         side: const BorderSide(color: PayseColors.borderStrong),
@@ -646,7 +673,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 if (snapshot.reservesRestricted)
                   const Padding(
                     padding: EdgeInsets.only(top: PayseSpace.x3),
-                    child: Text(
+                    child: KoText(
                       '연결하지 않은 계좌의 남겨둘 돈은 보이지 않아요.',
                       key: ValueKey('plan-reserve-restricted'),
                       style: PayseTypography.caption,
@@ -655,7 +682,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 if (reserves.isNotEmpty && included.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: PayseSpace.x6),
-                    child: Text(
+                    child: KoText(
                       '계산에 포함한 남겨둘 돈이 없어요.',
                       key: ValueKey('plan-reserve-none-counted'),
                       textAlign: TextAlign.center,
@@ -668,8 +695,8 @@ class _PlanScreenState extends State<PlanScreen> {
                 if (reserves.isEmpty && !snapshot.reservesRestricted)
                   const Padding(
                     padding: EdgeInsets.only(top: 72),
-                    child: Text(
-                      '남겨둘 돈이 없어요',
+                    child: KoText(
+                      '남겨둘 돈이 없어요.',
                       key: ValueKey('plan-reserve-empty'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -681,7 +708,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 if (allocationsRestricted)
                   const Padding(
                     padding: EdgeInsets.only(top: PayseSpace.x3),
-                    child: Text(
+                    child: KoText(
                       '연결하지 않은 계좌의 예정 지출과의 연결은 보이지 않을 수 있어요.',
                       key: ValueKey('plan-allocations-restricted'),
                       style: PayseTypography.caption,
@@ -700,7 +727,7 @@ class _PlanScreenState extends State<PlanScreen> {
                   if (excludedOpen) ...[
                     const Padding(
                       padding: EdgeInsets.only(top: PayseSpace.x2),
-                      child: Text(
+                      child: KoText(
                         '계산에서 뺀 계좌에 있어 홈 계산과 위 합계에 넣지 않아요.',
                         style: PayseTypography.caption,
                       ),
@@ -839,7 +866,11 @@ class _PlanRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool slot;
 
-  /// 2026-11-02: 줄을 반환한다.
+  /// 줄을 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final content = Container(
@@ -859,7 +890,7 @@ class _PlanRow extends StatelessWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
+                    KoText(
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -874,9 +905,9 @@ class _PlanRow extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(sub, style: PayseTypography.caption),
+                KoText(sub, style: PayseTypography.caption),
                 if (detail case final detail?)
-                  Text(
+                  KoText(
                     detail,
                     style: PayseTypography.caption.copyWith(
                       color: PayseColors.textPrimary,
@@ -890,8 +921,8 @@ class _PlanRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               if (amountCaption case final caption?)
-                Text(caption, style: PayseTypography.caption),
-              Text(
+                KoText(caption, style: PayseTypography.caption),
+              KoText(
                 amount,
                 style: PayseTypography.ledgerAmount.copyWith(
                   fontWeight: FontWeight.w700,
@@ -940,7 +971,11 @@ class _PeriodHeader extends StatelessWidget {
   final VoidCallback? onNext;
   final VoidCallback onPick;
 
-  /// 2026-11-02: 머리를 반환한다.
+  /// 머리를 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final month = period.kind == PlanPeriodKind.month;
@@ -978,7 +1013,7 @@ class _PeriodHeader extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Flexible(child: Text(period.title)),
+                      Flexible(child: KoText(period.title)),
                       const Icon(Icons.expand_more, size: 18),
                     ],
                   ),
@@ -993,7 +1028,7 @@ class _PeriodHeader extends StatelessWidget {
               ),
             ],
           ),
-          Text(
+          KoText(
             '${period.caption} · $asOf',
             key: const ValueKey('plan-range'),
             textAlign: TextAlign.center,
@@ -1015,7 +1050,11 @@ class _SectionTitle extends StatelessWidget {
   final int count;
   final String? total;
 
-  /// 2026-11-02: 제목 줄을 반환한다.
+  /// 제목 줄을 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1027,7 +1066,7 @@ class _SectionTitle extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: KoText(
               title,
               style: const TextStyle(
                 fontSize: 16,
@@ -1079,7 +1118,11 @@ class _Fold extends StatelessWidget {
   final bool open;
   final VoidCallback onTap;
 
-  /// 2026-11-02: 머리를 반환한다.
+  /// 머리를 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -1098,7 +1141,7 @@ class _Fold extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(
+                child: KoText(
                   title,
                   style: const TextStyle(
                     fontSize: 16,
@@ -1107,7 +1150,7 @@ class _Fold extends StatelessWidget {
                   ),
                 ),
               ),
-              Text('$count건', style: PayseTypography.caption),
+              KoText('$count건', style: PayseTypography.caption),
               Icon(
                 open ? Icons.expand_less : Icons.expand_more,
                 size: 18,
@@ -1128,7 +1171,11 @@ class _InfoBand extends StatelessWidget {
 
   final String text;
 
-  /// 2026-11-02: 띠를 반환한다.
+  /// 띠를 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1148,7 +1195,7 @@ class _InfoBand extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
+            child: KoText(
               text,
               style: const TextStyle(
                 fontSize: 13,
@@ -1179,7 +1226,11 @@ class _CarryBand extends StatelessWidget {
   final String note;
   final VoidCallback onTap;
 
-  /// 2026-11-02: 안내를 반환한다.
+  /// 안내를 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -1206,7 +1257,7 @@ class _CarryBand extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    KoText(
                       '이전 기간에서 남은 지출 $count건 · ${formatKrw(totalKrw)}',
                       style: const TextStyle(
                         fontSize: 14,
@@ -1216,7 +1267,7 @@ class _CarryBand extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
+                    KoText(
                       note,
                       style: const TextStyle(
                         fontSize: 13,
@@ -1248,7 +1299,11 @@ class _CarrySheet extends StatelessWidget {
   final _LineView view;
   final List<calc.ObligationLine> lines;
 
-  /// 2026-11-02: 시트를 반환한다.
+  /// 시트를 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final slot = lines.any(view.linked);
@@ -1283,7 +1338,7 @@ class _CarrySheet extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      KoText(
                         '이전 기간에서 남은 지출 ${lines.length}건',
                         style: const TextStyle(
                           fontSize: 17,
@@ -1292,7 +1347,7 @@ class _CarrySheet extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      const KoText(
                         '받은 정보 기준으로 남은 금액이 있는 예정 지출이에요.',
                         style: PayseTypography.caption,
                       ),
@@ -1367,7 +1422,11 @@ class _ReserveBlock extends StatelessWidget {
   /// 2026-11-03: 응답의 배정 일부가 접근 제한으로 생략됐다(연결이 없다고 단정하지 않는다).
   final bool restricted;
 
-  /// 2026-11-02: 묶음을 반환한다.
+  /// 묶음을 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final overlaps = excluded ? null : line?.overlaps;
@@ -1408,7 +1467,7 @@ class _ReserveBlock extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    KoText(
                       reserve.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1419,7 +1478,7 @@ class _ReserveBlock extends StatelessWidget {
                         color: PayseColors.textPrimary,
                       ),
                     ),
-                    Text(
+                    KoText(
                       names.accountShort(reserve.accountId),
                       style: PayseTypography.caption,
                     ),
@@ -1430,13 +1489,13 @@ class _ReserveBlock extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
+                  KoText(
                     formatKrw(reserve.amountKrw),
                     style: PayseTypography.ledgerAmount.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const Text('설정액', style: PayseTypography.caption),
+                  const KoText('설정액', style: PayseTypography.caption),
                 ],
               ),
               if (onTap != null) ...[
@@ -1452,7 +1511,7 @@ class _ReserveBlock extends StatelessWidget {
           if (allocations == null || (subs.isEmpty && restricted))
             Padding(
               padding: const EdgeInsets.only(top: PayseSpace.x2),
-              child: Text(
+              child: KoText(
                 allocations == null ? '연결 정보를 받지 못했어요' : '보여 드릴 수 있는 연결이 없어요',
                 key: ValueKey('plan-reserve-links-${reserve.reserveId}'),
                 style: PayseTypography.caption,
@@ -1475,7 +1534,7 @@ class _ReserveBlock extends StatelessWidget {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   const Expanded(
-                    child: Text(
+                    child: KoText(
                       '남겨둘 금액',
                       style: TextStyle(
                         fontSize: 14,
@@ -1484,7 +1543,7 @@ class _ReserveBlock extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(
+                  KoText(
                     effective == null ? '계산 불가' : formatKrw(effective),
                     style: TextStyle(
                       fontSize: 15,
@@ -1503,7 +1562,7 @@ class _ReserveBlock extends StatelessWidget {
             if (effective == null)
               Padding(
                 padding: const EdgeInsets.only(top: PayseSpace.x1),
-                child: Text(
+                child: KoText(
                   noSalary
                       ? '월급 정보가 없어 이번 기간에 겹치는지 알 수 없어요.'
                       : '이번 계산에서 겹치는 금액을 알 수 없어요.',
@@ -1537,7 +1596,11 @@ class _ReserveSub extends StatelessWidget {
   final String detail;
   final String amount;
 
-  /// 2026-11-03: 하위 행을 반환한다.
+  /// 하위 행을 반환한다.
+  ///
+  /// @created 2026-11-03
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -1560,7 +1623,7 @@ class _ReserveSub extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                KoText(
                   name,
                   style: const TextStyle(
                     fontSize: 14,
@@ -1568,7 +1631,7 @@ class _ReserveSub extends StatelessWidget {
                     color: PayseColors.textPrimary,
                   ),
                 ),
-                Text(
+                KoText(
                   detail,
                   style: const TextStyle(
                     fontSize: 12,
@@ -1580,7 +1643,7 @@ class _ReserveSub extends StatelessWidget {
             ),
           ),
           const SizedBox(width: PayseSpace.x3),
-          Text(
+          KoText(
             amount,
             style: const TextStyle(
               fontSize: 14,
@@ -1602,12 +1665,16 @@ class _Message extends StatelessWidget {
 
   final String text;
 
-  /// 2026-11-02: 문구를 반환한다.
+  /// 문구를 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 72),
-      child: Text(
+      child: KoText(
         text,
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 15, color: PayseColors.textSecondary),

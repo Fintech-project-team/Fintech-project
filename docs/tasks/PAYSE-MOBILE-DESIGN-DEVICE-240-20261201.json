@@ -1,0 +1,36 @@
+{
+  "id": "PAYSE-MOBILE-DESIGN-DEVICE-240-20261201",
+  "role": "integration",
+  "baseCommit": "241fa5373dab954c8656f3a7fe72178c7604af45",
+  "branch": "feat/integration/design-device-240",
+  "allowedPaths": [
+    "docs/tasks/PAYSE-MOBILE-DESIGN-DEVICE-240-20261201.json",
+    "docs/design.md",
+    "apps/mobile/android/app/src/main/AndroidManifest.xml",
+    "apps/mobile/android/app/src/main/kotlin/com/example/payse/MainActivity.kt",
+    "apps/mobile/android/app/src/main/res/",
+    "apps/mobile/ios/Runner/Info.plist",
+    "apps/mobile/lib/features/planning/obligation_edit_screen.dart",
+    "apps/mobile/lib/features/planning/reserve_edit_screen.dart",
+    "apps/mobile/test/features/planning/"
+  ],
+  "acceptance": [
+    "목적: 이슈 #240 2차. #236 점검 Q-01·Q-46·Q-47을 2026-12-01 혜연 결정(Codex 의견 반영)대로 고친다. 1차(PR #260)와 독립된 변경이라 hyeyeon-dev 241fa53에서 따로 시작한다",
+    "Q-01 시작 화면(A안): Flutter 기본 로고 대신 흰 바탕 가운데 달 마크(MoonGlyph와 같은 차콜 원 + 왼쪽 옐로 20%)를 보인다. Android 12 이상은 windowSplashScreenAnimatedIcon·windowSplashScreenBackground, 11 이하는 launch_background에 같은 모양을 그린다. 다크 모드에서도 흰 바탕. 로고를 보여 주려는 대기 시간을 넣지 않는다(5초 지연 원인은 이 작업에서 다루지 않음)",
+    "앱 아이콘(2026-12-01 혜연 추가 요청): Flutter 기본 아이콘을 시작 화면과 같은 달 마크로 바꾼다. Android 8 이상은 적응형 아이콘(흰 바탕 + 달 앞면, 테마 아이콘용 단색 포함), 7 이하는 흰 원 + 달 PNG(mipmap 5종). iOS 앱 아이콘은 이번에 바꾸지 않는다(Android 기준 점검)",
+    "Q-46 화면 방향(둘 다): Android 매니페스트와 iOS Info.plist(iPhone)에서 세로로 고정한다. 키보드·큰 글자로 높이가 낮아질 때를 위해 예정 지출·남겨둘 돈 편집은 키보드를 뺀 화면 높이가 560dp보다 낮으면 아래 미리보기를 본문 끝으로 옮기고 아래에는 버튼만 둔다",
+    "Q-47 최근 앱 미리보기: Android 13 이상에서 Activity.setRecentsScreenshotEnabled(false)로 최근 앱 화면 미리보기를 숨긴다. 화면 캡처는 막지 않는다(FLAG_SECURE 미사용). Android 12 이하는 한계로 design.md에 적는다",
+    "검증 계획: 계획 편집 위젯 테스트(낮은 화면에서 미리보기가 본문 끝, 아래는 버튼만), 기존 테스트 통과. 공식 검증은 npm run verify -- --task <이 명세>(mobile:check 포함). 테스트폰(Android 13)에서 시작 화면·세로 고정·최근 앱 미리보기를 확인한다",
+    "범위 밖: iOS 앱 아이콘, 시작 지연(약 5초) 원인 개선, Android 12 이하 미리보기 가림, 한글 줄바꿈(3차), 문구(4차), 서버·DB·API 계약. 커밋·PR·merge는 혜연 요청 전 실행하지 않는다"
+  ],
+  "readBefore": [
+    "docs/ownership.md",
+    "docs/harness/GATE_MATRIX.md",
+    "docs/harness/CODE_SPEC.md",
+    "docs/EXTENSION_POINTS.md",
+    "docs/app-architecture.md",
+    "docs/design.md",
+    "apps/mobile/AGENTS.md",
+    "docs/harness/AGENT_REVIEW.md"
+  ]
+}

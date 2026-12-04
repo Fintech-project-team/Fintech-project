@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../shared/design/code_timer_field.dart';
+import '../../shared/design/confirm_dialog.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/moon_glyph.dart';
 import '../../shared/design/payse_text_field.dart';
 import '../../shared/design/payse_tokens.dart';
@@ -73,14 +75,18 @@ class _Heading extends StatelessWidget {
 
   final String title;
 
-  /// 2026-10-21: 제목을 반환한다.
+  /// 제목을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: PayseSpace.x2),
       child: Semantics(
         header: true,
-        child: Text(
+        child: KoText(
           title,
           style: const TextStyle(
             fontSize: 22,
@@ -101,7 +107,11 @@ class StartScreen extends StatelessWidget {
 
   final VoidCallback onStart;
 
-  /// 2026-10-21: 달 표시·PAYSE 표기와 시작 버튼을 반환한다.
+  /// 달 표시·PAYSE 표기와 시작 버튼을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return AuthPage(
@@ -113,7 +123,7 @@ class StartScreen extends StatelessWidget {
           const SizedBox(height: PayseSpace.x5),
           Semantics(
             header: true,
-            child: const Text(
+            child: const KoText(
               'PAYSE',
               style: TextStyle(
                 fontSize: 28,
@@ -124,7 +134,7 @@ class StartScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: PayseSpace.x3),
-          const Text(
+          const KoText(
             '다음 월급일까지 쓸 수 있는 돈을\n한눈에 확인해요',
             style: TextStyle(
               fontSize: 17,
@@ -171,7 +181,11 @@ class _TermsScreenState extends State<TermsScreen> {
     super.dispose();
   }
 
-  /// 2026-10-21: 모두 동의 행, 필수 항목 행, 다음 버튼을 반환한다.
+  /// 모두 동의 행, 필수 항목 행, 다음 버튼을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -180,7 +194,7 @@ class _TermsScreenState extends State<TermsScreen> {
         onBack: widget.onBack,
         body: ListView(
           children: [
-            const _Heading('PAYSE를 시작하려면\n약관에 동의해주세요'),
+            const _Heading('PAYSE를 시작하려면\n약관에 동의해 주세요'),
             const SizedBox(height: PayseSpace.section),
             SelectionCheckRow(
               key: const ValueKey('terms-all'),
@@ -218,7 +232,11 @@ class TermDetailScreen extends StatelessWidget {
 
   final String title;
 
-  /// 2026-10-21: 제목과 본문 자리 안내를 반환한다.
+  /// 제목과 본문 자리 안내를 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return AuthPage(
@@ -227,7 +245,7 @@ class TermDetailScreen extends StatelessWidget {
         children: [
           _Heading(title),
           const SizedBox(height: PayseSpace.x5),
-          const Text(
+          const KoText(
             '약관 본문이 들어갈 자리예요.',
             style: TextStyle(fontSize: 15, color: PayseColors.textSecondary),
           ),
@@ -275,7 +293,12 @@ class _IdentityScreenState extends State<IdentityScreen> {
     if (draft != null) widget.onSubmitted(draft);
   }
 
-  /// 2026-10-21: 제목, 두 입력칸, 인증번호 받기 버튼을 반환한다.
+  /// 제목, 두 입력칸, 인증번호 받기 버튼을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -284,10 +307,10 @@ class _IdentityScreenState extends State<IdentityScreen> {
         onBack: widget.onBack,
         body: ListView(
           children: [
-            const _Heading('본인 확인 정보를\n입력해주세요'),
+            const _Heading('본인 확인 정보를\n입력해 주세요'),
             if (widget.notice != null) ...[
               const SizedBox(height: 6),
-              Text(
+              KoText(
                 widget.notice!,
                 key: const ValueKey('identity-notice'),
                 style: const TextStyle(
@@ -303,7 +326,9 @@ class _IdentityScreenState extends State<IdentityScreen> {
               hintText: '페이즈',
               controller: _vm.name,
               textInputAction: TextInputAction.next,
-              errorText: _vm.error == IdentityError.name ? '이름을 확인해주세요.' : null,
+              errorText: _vm.error == IdentityError.name
+                  ? '이름을 확인해 주세요.'
+                  : null,
             ),
             const SizedBox(height: PayseSpace.x5),
             PayseTextField(
@@ -315,7 +340,7 @@ class _IdentityScreenState extends State<IdentityScreen> {
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _submit(),
               errorText: _vm.error == IdentityError.phone
-                  ? '휴대폰 번호를 확인해주세요.'
+                  ? '휴대폰 번호를 확인해 주세요.'
                   : null,
             ),
           ],
@@ -381,14 +406,20 @@ class _CodeScreenState extends State<CodeScreen> {
     }
   }
 
-  /// 2026-10-21: 요청 상태별 입력칸 아래 문구를 반환한다. 입력 중이면 null이다.
+  /// 요청 상태별 입력칸 아래 문구를 반환한다. 입력 중이면 null이다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy _CodeScreenState._page
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   String? _errorText() => switch (_vm.status) {
-    CodeStatus.rejected => '인증번호가 맞지 않아요',
-    CodeStatus.invalidInput => '입력한 정보를 다시 확인해주세요',
+    CodeStatus.rejected => '인증번호가 맞지 않아요.',
+    CodeStatus.invalidInput => '입력한 정보를 다시 확인해 주세요.',
     CodeStatus.rateLimited =>
-      '여러 번 틀려서 잠시 멈췄어요. ${_wait(_vm.retryRemaining)} 후 다시 시도해주세요',
+      '여러 번 틀려서 잠시 멈췄어요. ${_wait(_vm.retryRemaining)} 후 다시 시도해 주세요.',
     CodeStatus.unavailable => connectionFailedMessage,
-    CodeStatus.resultUnknown => '로그인 결과를 확인하지 못했어요. 서버에서 로그인이 처리되었을 수 있어요. 다시 시도해도 로그인되지 않으면 테스트 담당자에게 세션 종료를 요청해 주세요.',
+    CodeStatus.resultUnknown =>
+      '로그인 결과를 확인하지 못했어요. 이미 로그인됐을 수 있어요.'
+          '${kReleaseMode ? '' : '\n(테스트 환경) 다시 시도해도 안 되면 담당자에게 로그인 종료를 요청해 주세요.'}',
     CodeStatus.secureConnection => secureConnectionMessage,
     CodeStatus.editing ||
     CodeStatus.submitting ||
@@ -413,14 +444,18 @@ class _CodeScreenState extends State<CodeScreen> {
     );
   }
 
-  /// 2026-10-21: 현재 상태의 10-3 화면 본문을 반환한다.
+  /// 현재 상태의 10-3 화면 본문을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy _CodeScreenState.build
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Widget _page() {
     final submitting = _vm.status == CodeStatus.submitting;
     return AuthPage(
       onBack: submitting ? null : widget.onBack,
       body: ListView(
         children: [
-          const _Heading('인증번호 6자리를\n입력해주세요'),
+          const _Heading('인증번호 6자리를\n입력해 주세요'),
           const SizedBox(height: PayseSpace.section),
           CodeTimerField(
             key: const ValueKey('code-field'),
@@ -499,7 +534,11 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
     }
   }
 
-  /// 2026-10-21: 시스템 뒤로 가기를 가로채 [_back]으로 처리하는 PIN 화면을 반환한다.
+  /// 시스템 뒤로 가기를 가로채 [_back]으로 처리하는 PIN 화면을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -516,8 +555,8 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
             child: PinPad(
               key: const ValueKey('pin-setup-pad'),
               title: _vm.phase == PinSetupPhase.create
-                  ? '앱 비밀번호 6자리를\n만들어주세요'
-                  : '비밀번호를 한 번 더\n입력해주세요',
+                  ? '앱 비밀번호 6자리를\n만들어 주세요'
+                  : '비밀번호를 한 번 더\n입력해 주세요',
               filled: _vm.filled,
               message: _vm.error,
               isError: _vm.error != null,
@@ -568,7 +607,11 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
     if (await _vm.addDigit(digit) && mounted) widget.onUnlocked();
   }
 
-  /// 2026-10-21: 상태에 맞는 PIN 화면(09-12면 키패드 없이 본인 확인 버튼)을 반환한다.
+  /// 상태에 맞는 PIN 화면(09-12면 키패드 없이 본인 확인 버튼)을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -579,12 +622,12 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
           final locked = _vm.recoveryRequired;
           final String? message;
           if (locked) {
-            message = '비밀번호를 5번 틀렸어요';
+            message = '비밀번호를 5번 틀렸어요.';
           } else if (_vm.storageError) {
             message = storageReadFailedMessage;
           } else if (_vm.failures > 0) {
             message =
-                '비밀번호가 맞지 않아요 (${_vm.failures}/${PinLoginViewModel.maxFailures})';
+                '비밀번호가 맞지 않아요. (${_vm.failures}/${PinLoginViewModel.maxFailures})';
           } else {
             message = null;
           }
@@ -593,11 +636,11 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
               padding: const EdgeInsets.only(top: PayseSpace.x6),
               child: PinPad(
                 key: const ValueKey('pin-login-pad'),
-                title: '비밀번호를 입력해주세요',
+                title: '비밀번호를 입력해 주세요',
                 filled: _vm.filled,
                 message: message,
                 isError: message != null,
-                secondaryMessage: locked ? '본인 확인 후 비밀번호를 다시 만들 수 있어요' : null,
+                secondaryMessage: locked ? '본인 확인 후 비밀번호를 다시 만들 수 있어요.' : null,
                 showKeypad: !locked,
                 onDigit: _digit,
                 onBackspace: _vm.removeDigit,
@@ -625,8 +668,13 @@ Future<bool> confirmRestartIdentity(BuildContext context) => confirmChoice(
   confirmKey: const ValueKey('restart-identity-confirm'),
 );
 
-/// 2026-11-02: 두 버튼 확인 창(10-4 처음부터 다시 하기와 같은 틀). [message] 아래 [cancelLabel]·[confirmLabel]을 두고,
-/// 확인을 고르면 true를 반환한다. 바깥을 눌러 닫으면 false다.
+/// 두 버튼 확인 창을 띄우고 확인을 골랐는지 반환한다. [message]를 제목으로, [cancelLabel]을 테두리 버튼,
+/// [confirmLabel]을 차콜 버튼으로 둔다.
+///
+/// @created 2026-11-02
+/// @usedBy confirmRestartIdentity, _LogoutActionState._logout, _StorageFailedState._clear
+/// @modified 2026-12-01 - 기본 AlertDialog 대신 design.md 확정 규격 확인 창(showConfirmDialog)으로 그림
+/// 반환: 확인 true, 취소·바깥을 눌러 닫기 false.
 Future<bool> confirmChoice(
   BuildContext context, {
   required String message,
@@ -634,34 +682,14 @@ Future<bool> confirmChoice(
   required String confirmLabel,
   required Key confirmKey,
 }) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: PayseColors.background,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(PayseRadius.lg),
-      ),
-      content: Text(
-        message,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          style: TextButton.styleFrom(
-            foregroundColor: PayseColors.textSecondary,
-          ),
-          child: Text(cancelLabel),
-        ),
-        TextButton(
-          key: confirmKey,
-          onPressed: () => Navigator.of(context).pop(true),
-          style: TextButton.styleFrom(foregroundColor: PayseColors.textPrimary),
-          child: Text(confirmLabel),
-        ),
-      ],
-    ),
+  final result = await showConfirmDialog(
+    context,
+    key: const ValueKey('confirm-choice'),
+    title: message,
+    secondaryLabel: cancelLabel,
+    secondaryKey: const ValueKey('confirm-choice-cancel'),
+    primaryLabel: confirmLabel,
+    primaryKey: confirmKey,
   );
   return result ?? false;
 }

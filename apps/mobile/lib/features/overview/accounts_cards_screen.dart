@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/connection/transaction_history.dart';
 import '../../data/financial_snapshot.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
 import 'accounts_screen.dart';
 import 'home_calculation.dart';
@@ -80,7 +81,11 @@ class _AccountsCardsScreenState extends State<AccountsCardsScreen> {
     }
   }
 
-  /// 2026-10-30: 제목·안쪽 탭·화면을 반환한다.
+  /// 제목·안쪽 탭·화면을 반환한다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final w = widget.writer;
@@ -99,7 +104,7 @@ class _AccountsCardsScreenState extends State<AccountsCardsScreen> {
                 PayseSpace.screenHorizontal,
                 0,
               ),
-              child: Text(
+              child: KoText(
                 '계좌·카드',
                 style: TextStyle(
                   fontSize: 24,
@@ -200,7 +205,11 @@ class InnerTab extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// 2026-10-30: 탭을 반환한다.
+  /// 탭을 반환한다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -213,7 +222,7 @@ class InnerTab extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Text(
+              KoText(
                 label,
                 style: TextStyle(
                   fontSize: 15,

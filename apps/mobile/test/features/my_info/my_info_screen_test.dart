@@ -10,6 +10,7 @@ import 'package:payse/data/financial_snapshot.dart';
 import 'package:payse/features/my_info/my_info_screen.dart';
 import 'package:payse/features/overview/accounts_screen.dart';
 import 'package:payse/features/overview/home_screen.dart' show asOfLabel;
+import 'package:payse/shared/design/ko_text.dart';
 import 'package:payse/shared/design/payse_theme.dart';
 
 import '../../data/connection/connection_test_utils.dart';
@@ -126,7 +127,7 @@ void main() {
       );
       final row = find.byKey(const ValueKey('my-info-pin'));
       expect(
-        find.descendant(of: row, matching: find.byType(Text)),
+        find.descendant(of: row, matching: find.byType(KoText)),
         findsOneWidget,
         reason: '제목만, 보조 문구 없음',
       );

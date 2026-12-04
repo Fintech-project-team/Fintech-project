@@ -1,0 +1,35 @@
+{
+  "id": "PAYSE-MOBILE-WORDING-240-20261201",
+  "role": "integration",
+  "baseCommit": "428572cf64ce02f2d527006e5d15d68636bcff2f",
+  "branch": "feat/integration/wording-240",
+  "allowedPaths": [
+    "docs/tasks/PAYSE-MOBILE-WORDING-240-20261201.json",
+    "docs/ux-writing.md",
+    "apps/mobile/docs/connection.md",
+    "apps/mobile/docs/qa-v0.6-checklist.md",
+    "apps/mobile/lib/",
+    "apps/mobile/test/",
+    "docs/design.md",
+    "apps/mobile/docs/overview.md"
+  ],
+  "acceptance": [
+    "목적: 이슈 #240 4차(문구 정리). #236 점검 Q-06·Q-41·Q-42·Q-05·Q-04·Q-17·Q-23·Q-26·Q-43·Q-48·Q-09·Q-27을 docs/ux-writing.md v1.0 기준과 2026-12-01 혜연 결정대로 고친다. 3차(PR #262)와 같은 글자 줄을 고치므로 3차 커밋 위에서 시작한다",
+    "규칙대로: '…해주세요'류 띄어쓰기('해 주세요'), '되었'→'됐', 같은 동작 같은 라벨('최신 정보 불러오기'→'다시 불러오기', '다시 시도하기'→'다시 시도', '적용하기'→'적용'), 연결 실패 문장 '확인한 뒤 다시', 입력 오류·안내 본문 끝 마침표, 빈 상태 본문 마침표, 01-3 기준 시각을 홈과 같은 'M월 D일 HH:mm 기준'으로",
+    "혜연 결정: 로그아웃 확인 창 '로그아웃할까요?' 취소/로그아웃(A-25 재결정), 기간 기호 '~'(앞뒤 한 칸), 로그인 결과 불명은 '로그인 결과를 확인하지 못했어요. 이미 로그인됐을 수 있어요.' + 릴리스가 아닌 빌드에서만 테스트 환경 담당자 안내, 월급을 설정했지만 입금을 확인하지 못한 계획 탭은 '월급 입금을 확인하지 못해 이번 달 기준으로 보여 드려요.', 앱 진입 조회 실패 제목은 '금융 정보를 불러오지 못했어요'·'지금은 금융 정보를 받을 수 없어요'이고 첫 연결용 '고른 금융사나 저장된 정보는…' 문장은 뺀다",
+    "홈 반복 안내(2026-12-01 혜연 결정, Codex 검토 B안): 지난 회차 입금 근거가 없어 계산하지 못한 홈에서 월급 입금 확인 안내가 펼쳐져 있으면 금액 아래 사유 문장을 숨기고 '아직 계산할 수 없어요'만 둔다. 안내를 접으면 사유를 다시 보인다. 입금 대기·월급 계좌 미연결 등 다른 사유와 맨 위 상태 줄은 바꾸지 않는다. design.md·overview.md 표시 규칙을 갱신한다. TalkBack 확인은 이번 검사에서 빼고 혜연이 나중에 확인한다",
+    "문서: Q-09·Q-27은 화면이 나중 결정이라 connection.md와 체크리스트 B-21을 화면 문구에 맞춘다. ux-writing.md의 남은 결정(A-25, 로그인 결과 미확인)과 기간 기호 규칙을 갱신한다",
+    "검증: 바뀐 문구를 기대하는 테스트를 같은 규칙으로 갱신하고 계획 탭 월급 안내 테스트를 추가한다. 공식 검증은 npm run verify -- --task <이 명세>(mobile:check 포함). 바뀐 선언 주석은 @modified로 기록한다",
+    "범위 밖: 약관 본문·임시 문구 확정(G-13), 새 화면 동작, 서버·DB·API 계약. 커밋·PR·merge는 혜연 요청 전 실행하지 않는다"
+  ],
+  "readBefore": [
+    "docs/ownership.md",
+    "docs/harness/GATE_MATRIX.md",
+    "docs/harness/CODE_SPEC.md",
+    "docs/EXTENSION_POINTS.md",
+    "docs/ux-writing.md",
+    "docs/design.md",
+    "apps/mobile/AGENTS.md",
+    "docs/harness/AGENT_REVIEW.md"
+  ]
+}

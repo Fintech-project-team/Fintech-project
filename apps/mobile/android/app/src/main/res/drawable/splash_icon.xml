@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 이상 시작 화면 가운데 아이콘. 288dp 틀(보이는 원 192dp) 가운데에 72dp 달 마크를 둔다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:fillColor="#FF242629"
+        android:pathData="M144,111 A33,33 0 1,1 143.99,111 Z" />
+    <path
+        android:fillColor="#FFF4CF65"
+        android:pathData="M144,111 A33,33 0 0,0 144,177 A19.8,33 0 0,1 144,111 Z" />
+</vector>

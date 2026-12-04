@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:payse/shared/design/ko_text.dart';
 import 'package:payse/shared/design/payse_theme.dart';
 import 'package:payse/shared/design/payse_tokens.dart';
 import 'package:payse/shared/design/underlined_text.dart';
@@ -39,7 +40,7 @@ void main() {
             key: ValueKey('u'),
             style: TextStyle(fontSize: 15, color: PayseColors.textPrimary),
           ),
-          Text(
+          KoText(
             '사용 계획 해제',
             key: ValueKey('t'),
             style: TextStyle(fontSize: 15, color: PayseColors.textPrimary),
@@ -50,7 +51,7 @@ void main() {
     final text = tester.widget<Text>(
       find.descendant(
         of: find.byKey(const ValueKey('u')),
-        matching: find.byType(Text),
+        matching: find.byType(KoText),
       ),
     );
     expect(text.style?.decoration, isNot(TextDecoration.underline));

@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../data/analysis/analysis_wait_session.dart';
+import '../data/coachmark_record_store.dart';
 import '../data/connection/financial_api.dart';
 import '../data/connection/transaction_history.dart';
 import '../data/connection/user_snapshot_repository.dart';
-import '../data/first_calc_record_store.dart';
-import '../data/salary_notice_api.dart';
-import '../data/coachmark_record_store.dart';
 import '../data/financial_snapshot.dart';
 import '../data/financial_snapshot_repository.dart';
+import '../data/first_calc_record_store.dart';
 import '../data/http/api_transport.dart';
+import '../data/salary_notice_api.dart';
+import '../features/connection/analysis_wait_screen.dart';
 import '../features/connection/connection_flow.dart';
 import '../features/connection/connection_illustration.dart';
 import '../features/connection/connection_page.dart';
@@ -17,6 +19,7 @@ import '../features/my_info/my_info_screen.dart' show AppVersionReader;
 import '../features/overview/home_screen.dart' show HomeRefresh;
 import '../features/overview/pull_refresh.dart';
 import '../features/overview/slide_switch.dart';
+import '../shared/design/ko_text.dart';
 import '../shared/design/payse_tokens.dart';
 import '../shared/design/primary_button.dart';
 import 'app_shell.dart';
@@ -34,6 +37,9 @@ class MainEntry extends StatefulWidget {
   /// 2026-10-28: [coachmarkRecords]는 02-1a 코치마크 기록 저장소다. 없으면 코치마크를 띄우지 않는다.
   /// 2026-11-02: [onLogout]은 내 정보 탭의 로그아웃이다(성공이면 null, 실패면 안내 문구). 없으면 버튼을 두지 않는다.
   /// 2026-11-01: [salaryNoticeApi]는 이 세션의 급여 안내 API다. 없으면 회차를 아는 안내도 조회·저장하지 않는다(실패로 처리).
+  /// 2026-11-04: [startAnalysis]는 01-2 뒤 첫 분석 추적 시작이다. 없으면 분석 대기 화면 없이 01-3으로 간다.
+  /// 2026-11-05: [analysis]로 바꿨다. 앱을 다시 켰을 때 '다음'을 누르지 않은 첫 분석 기록이 있으면 홈 대신 분석 대기
+  /// 화면부터 이어 보인다.
   const MainEntry({
     super.key,
     required this.financial,
@@ -48,6 +54,7 @@ class MainEntry extends StatefulWidget {
     this.onLogout,
     this.appVersion,
     this.onChangePin,
+    this.analysis,
   });
 
   final UserFinancialRepository financial;
@@ -66,6 +73,8 @@ class MainEntry extends StatefulWidget {
 
   /// 2026-11-04: 내 정보의 앱 비밀번호 바꾸기 열기(#213). 없으면 줄을 두지 않는다.
   final Future<bool> Function(BuildContext context)? onChangePin;
+
+  final AnalysisLauncher? analysis;
 
   /// 2026-10-21: 조회 상태 객체를 반환한다.
   @override
@@ -107,6 +116,7 @@ class _MainEntryState extends State<MainEntry> {
   int _refreshes = 0;
   TransactionHistoryReady? _history;
   Future<PullRefreshResult>? _pulling;
+  bool _analysisPending = false;
 
   /// 2026-10-21: 현재 스냅샷을 조회한다.
   /// 2026-10-22: 예상하지 못한 예외는 Flutter 오류로 보고한 뒤 다시 던져 다시 시도 화면을 보인다.
@@ -120,6 +130,8 @@ class _MainEntryState extends State<MainEntry> {
       if (result is SnapshotLoaded) {
         _record = await _records.read(result.snapshot.userId);
         _coachmark = await _coachmarks?.read(result.snapshot.userId);
+        _analysisPending =
+            await widget.analysis?.pending(result.snapshot.userId) ?? false;
         _salaryNoticesFor(result.snapshot.userId);
       }
       return result;
@@ -374,6 +386,14 @@ class _MainEntryState extends State<MainEntry> {
   Widget _fromResult(BuildContext context, SnapshotLoadResult result) {
     return switch (result) {
       SnapshotLoaded(:final snapshot) => switch (entryDestination(snapshot)) {
+        EntryDestination.home
+            when _analysisPending && widget.analysis != null =>
+          AnalysisWaitHost(
+            key: ValueKey(('analysis-resume', snapshot.userId)),
+            session: () => widget.analysis!.start(snapshot),
+            userName: widget.userName,
+            onNext: () => setState(() => _analysisPending = false),
+          ),
         EntryDestination.home => Builder(
           builder: (context) => AppShell(
             key: ValueKey(('app-shell', snapshot.userId)),
@@ -412,6 +432,7 @@ class _MainEntryState extends State<MainEntry> {
             onSessionInvalid: widget.onSessionInvalid,
             devEntry: widget.devEntryBuilder(context),
             userName: widget.userName,
+            startAnalysis: widget.analysis?.start,
           ),
         ),
         EntryDestination.unreadable => _LoadError(onRetry: _reload),
@@ -483,7 +504,12 @@ class _LoadError extends StatelessWidget {
   final bool offline;
   final bool secureConnection;
 
-  /// 2026-10-21: 실패 안내와 다시 시도 버튼을 반환한다.
+  /// 실패 안내와 다시 시도 버튼을 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     if (secureConnection) {
@@ -502,8 +528,10 @@ class _LoadError extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ConnectionHeading(
-            offline ? '금융사 목록을\n불러오지 못했어요' : '지금은 금융사 정보를\n받을 수 없어요',
-            subtitle: offline ? '인터넷 연결을 확인한 뒤 다시 시도해주세요.' : '잠시 후 다시 시도해주세요.',
+            offline ? '금융 정보를\n불러오지 못했어요' : '지금은 금융 정보를\n받을 수 없어요',
+            subtitle: offline
+                ? '인터넷 연결을 확인한 뒤 다시 시도해 주세요.'
+                : '잠시 후 다시 시도해 주세요.',
           ),
           Expanded(
             child: Center(
@@ -521,10 +549,8 @@ class _LoadError extends StatelessWidget {
               PayseSpace.screenHorizontal,
               PayseSpace.x6,
             ),
-            child: Text(
-              offline
-                  ? '고른 금융사나 저장된 정보는 바뀌지 않았어요.'
-                  : '고른 금융사나 저장된 정보는 바뀌지 않았어요. 계속 안 되면 앱을 닫았다가 다시 열어주세요.',
+            child: KoText(
+              offline ? '' : '계속 안 되면 앱을 닫았다가 다시 열어 주세요.',
               style: const TextStyle(
                 fontSize: 13,
                 height: 19 / 13,

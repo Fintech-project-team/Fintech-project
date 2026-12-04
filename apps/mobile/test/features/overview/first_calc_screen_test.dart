@@ -59,7 +59,7 @@ void main() {
     await _show(tester, calculation, onExplained: () => explained++);
     expect(find.bySemanticsLabel('4단계 중 1단계'), findsOneWidget);
     expect(find.textContaining(formatKrw(r.b!)), findsWidgets);
-    expect(find.textContaining('금융정보 기준'), findsOneWidget);
+    expect(find.textContaining('12:00 기준'), findsOneWidget);
 
     await _next(tester, 1);
     expect(find.text('남겨둘 돈을 빼요'), findsOneWidget);
@@ -83,6 +83,14 @@ void main() {
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('first-calc-result'))).data,
       formatKrw(r.u!),
+    );
+    expect(
+      tester.getRect(find.byKey(const ValueKey('first-calc-result'))).right,
+      moreOrLessEquals(
+        tester.getRect(find.text(formatKrw(-r.e!))).right,
+        epsilon: 1,
+      ),
+      reason: '합계 금액도 위 금액들과 같은 오른쪽 끝선',
     );
     expect(find.text('홈으로 가기'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('first-calc-next')));

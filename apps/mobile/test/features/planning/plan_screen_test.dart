@@ -5,6 +5,7 @@ import 'package:payse/features/overview/home_calculation.dart';
 import 'package:payse/features/overview/overview_links.dart';
 import 'package:payse/features/planning/card_bill_screen.dart';
 import 'package:payse/features/planning/plan_screen.dart';
+import 'package:payse/shared/design/ko_text.dart';
 import 'package:payse/shared/design/payse_theme.dart';
 
 import '../../data/calculation_input_adapter_test.dart' show alphaWithReceipt;
@@ -60,7 +61,7 @@ String? _title(WidgetTester tester) => tester
     .widget<Text>(
       find.descendant(
         of: find.byKey(const ValueKey('plan-period')),
-        matching: find.byType(Text),
+        matching: find.byType(KoText),
       ),
     )
     .data;
@@ -189,10 +190,15 @@ void main() {
     );
   });
 
-  testWidgets('월급 정보가 없으면 이번 달 기본, D-n 없이 예정일 지남만', (tester) async {
+  testWidgets('월급 입금을 확인하지 못하면 이번 달 기본, D-n 없이 예정일 지남만', (tester) async {
     await _pump(tester, readSource('alpha-ready'));
     expect(_title(tester), '2026년 10월');
     expect(find.byKey(const ValueKey('plan-no-salary')), findsOneWidget);
+    expect(
+      find.text('월급 입금을 확인하지 못해 이번 달 기준으로 보여 드려요.'),
+      findsOneWidget,
+      reason: '월급은 설정했지만 입금 근거가 없으면 설정하라고 안내하지 않는다(Q-26)',
+    );
     expect(find.textContaining('D-'), findsNothing);
     expect(_inRow('수리비', '예정일 지남'), findsOneWidget);
   });

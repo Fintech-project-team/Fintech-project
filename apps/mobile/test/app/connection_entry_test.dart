@@ -11,9 +11,10 @@ import 'package:payse/shared/design/payse_theme.dart';
 
 import '../features/connection/connection_test_support.dart';
 import 'app_test_utils.dart';
+import '../support/drawn_text.dart';
 
 const _selectHeading = '어느 금융사의 정보를\n불러올까요?';
-const _accountsHeading = '쓸 수 있는 돈을 계산할\n계좌를 골라주세요';
+const _accountsHeading = '쓸 수 있는 돈을 계산할\n계좌를 골라 주세요';
 
 /// 2026-10-23: 세션·PIN이 있는 alpha 기기로 앱을 띄우고 11-1을 통과해 첫 화면까지 간다.
 /// [draws]는 실패 추첨 실수열(0.1 미만이면 실패), [devTools]는 개발 설정 진입 여부다.
@@ -48,11 +49,11 @@ Future<void> _loadFirstBank(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(find.byWidgetPredicate(_isBankRow).first);
   await tester.pump();
-  await tester.tap(find.text('다음'));
+  await tester.tap(findDrawnText('다음'));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('consent-all')));
   await tester.pump();
-  await tester.tap(find.text('동의하고 불러오기'));
+  await tester.tap(findDrawnText('동의하고 불러오기'));
   await tester.pumpAndSettle();
 }
 
@@ -64,8 +65,8 @@ bool _isBankRow(Widget w) {
 
 /// 2026-10-23: 12-1·01-1 목록 끝의 개발 설정을 열고 실패 연출 토글을 [enabled]로 맞춘 뒤 돌아온다.
 Future<void> _setFailurePresentation(WidgetTester tester, bool enabled) async {
-  await tester.scrollUntilVisible(find.text('개발 설정'), 200);
-  await tester.tap(find.text('개발 설정'));
+  await tester.scrollUntilVisible(findDrawnText('개발 설정'), 200);
+  await tester.tap(findDrawnText('개발 설정'));
   await tester.pumpAndSettle();
   final toggle = find.byKey(const ValueKey('failure-presentation-toggle'));
   if (tester.widget<SwitchListTile>(toggle).value != enabled) {
@@ -103,7 +104,7 @@ Future<void> _fillIdentity(
     phone,
   );
   await tester.pump();
-  await tester.tap(find.text('인증번호 받기'));
+  await tester.tap(findDrawnText('인증번호 받기'));
   await tester.pumpAndSettle();
 }
 
@@ -117,7 +118,7 @@ Future<void> _submitCode(WidgetTester tester, String code) async {
     code,
   );
   await tester.pump();
-  await tester.tap(find.text('확인'));
+  await tester.tap(findDrawnText('확인'));
   await tester.pumpAndSettle();
 }
 
@@ -172,7 +173,7 @@ Widget _entry(
 void main() {
   testWidgets('a new user runs 12-1 to 01-2 and lands on home', (tester) async {
     await _openAlpha(tester);
-    expect(find.text(_selectHeading), findsOneWidget);
+    expect(findDrawnText(_selectHeading), findsOneWidget);
 
     await connectAndChooseAccounts(tester);
 
@@ -187,16 +188,13 @@ void main() {
 
       // 공통 더미 연결 검증. 알파는 #100 demo-ready(9월 회차 급여 근거 confirmed)라 정보 부족 없이 계산된다.
       // 첫 은행만 연결하므로 계좌 잔액은 그 계좌 1,500,000원이고 U = 1,500,000 − 400,000 − 300,000.
-      expect(find.textContaining('다음 월급일까지\n쓸 수 있는 돈'), findsOneWidget);
-      expect(
-        find.textContaining('800,000', findRichText: true),
-        findsOneWidget,
-      );
-      expect(find.text('1,500,000원'), findsOneWidget);
-      expect(find.text('−400,000원'), findsOneWidget);
-      expect(find.text('−300,000원'), findsOneWidget);
-      expect(find.text('아직 계산할 수 없어요'), findsNothing);
-      expect(find.text('월급 입금 확인 필요'), findsNothing);
+      expect(findDrawnTextContaining('다음 월급일까지\n쓸 수 있는 돈'), findsOneWidget);
+      expect(findDrawnTextContaining('800,000'), findsOneWidget);
+      expect(findDrawnText('1,500,000원'), findsOneWidget);
+      expect(findDrawnText('−400,000원'), findsOneWidget);
+      expect(findDrawnText('−300,000원'), findsOneWidget);
+      expect(findDrawnText('아직 계산할 수 없어요'), findsNothing);
+      expect(findDrawnText('월급 입금 확인 필요'), findsNothing);
     },
   );
 
@@ -205,20 +203,20 @@ void main() {
     (tester) async {
       final auth = await _openAlpha(tester);
       await _loadFirstBank(tester);
-      await tester.tap(find.text('계속하기'));
+      await tester.tap(findDrawnText('계속하기'));
       await tester.pumpAndSettle();
-      expect(find.text(_accountsHeading), findsOneWidget);
+      expect(findDrawnText(_accountsHeading), findsOneWidget);
 
       final alpha = devDemoAccounts.first;
       auth.terminateSessionOf(alpha.userId);
       await tester.tap(
         find.descendant(
           of: find.byKey(const ValueKey('group-demand')),
-          matching: find.text('모두 선택'),
+          matching: findDrawnText('모두 선택'),
         ),
       );
       await tester.pump();
-      await tester.tap(find.text('이 계좌로 계산하기'));
+      await tester.tap(findDrawnText('이 계좌로 계산하기'));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('identity-name')),
@@ -231,8 +229,8 @@ void main() {
       await enterPin(tester, testPin);
       await enterPin(tester, testPin);
 
-      expect(find.text(_accountsHeading), findsOneWidget);
-      expect(find.text(_selectHeading), findsNothing);
+      expect(findDrawnText(_accountsHeading), findsOneWidget);
+      expect(findDrawnText(_selectHeading), findsNothing);
       expect(find.byTooltip('뒤로'), findsNothing, reason: '재개한 01-1은 뒤로 없음');
     },
   );
@@ -254,26 +252,26 @@ void main() {
       await passEntryLoading(tester);
       await tester.tap(find.byKey(const ValueKey('institution-bank.kb')));
       await tester.pump();
-      await tester.tap(find.text('다음'));
+      await tester.tap(findDrawnText('다음'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('consent-all')));
       await tester.pump();
-      await tester.tap(find.text('동의하고 불러오기'));
+      await tester.tap(findDrawnText('동의하고 불러오기'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('계속하기'));
+      await tester.tap(findDrawnText('계속하기'));
       await tester.pump();
-      expect(find.text('저장하고 있어요'), findsOneWidget);
+      expect(findDrawnText('저장하고 있어요'), findsOneWidget);
 
       await tester.pumpWidget(_entry(next, 1));
       await tester.pumpAndSettle();
-      expect(find.text(_accountsHeading), findsOneWidget);
+      expect(findDrawnText(_accountsHeading), findsOneWidget);
 
       pending.complete(written(betaJson({'bank.kb'}, version: '2')));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text(_accountsHeading), findsOneWidget);
-      expect(find.text('저장하고 있어요'), findsNothing);
+      expect(findDrawnText(_accountsHeading), findsOneWidget);
+      expect(findDrawnText('저장하고 있어요'), findsNothing);
       expect(previous.linkCalls, hasLength(1));
       expect(next.linkCalls, isEmpty);
       expect(next.selectCalls, isEmpty);
@@ -307,18 +305,18 @@ void main() {
           _entry(next, 1, onSessionInvalid: () => handedOver++),
         );
         await tester.pumpAndSettle();
-        expect(find.text(_accountsHeading), findsOneWidget);
+        expect(findDrawnText(_accountsHeading), findsOneWidget);
 
         pending.complete(late);
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
         expect(
-          find.text(_accountsHeading),
+          findDrawnText(_accountsHeading),
           findsOneWidget,
           reason: '새 세션 화면 유지',
         );
-        expect(find.text(_selectHeading), findsNothing);
+        expect(findDrawnText(_selectHeading), findsNothing);
         expect(handedOver, 0, reason: '이전 세션의 401로 신규 로그인하지 않음');
       },
     );
@@ -328,8 +326,8 @@ void main() {
     'a dev preview of another sample changes neither the entry nor the save target',
     (tester) async {
       await _openAlpha(tester, devTools: true);
-      await tester.scrollUntilVisible(find.text('개발 설정'), 200);
-      await tester.tap(find.text('개발 설정'));
+      await tester.scrollUntilVisible(findDrawnText('개발 설정'), 200);
+      await tester.tap(findDrawnText('개발 설정'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('scenario-beta-ready')),
@@ -341,7 +339,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text(_selectHeading),
+        findDrawnText(_selectHeading),
         findsOneWidget,
         reason: '연결된 beta 견본을 봐도 현재 계정은 연결 전',
       );
@@ -372,7 +370,7 @@ void main() {
       await _loadFirstBank(tester);
 
       expect(_failedRows(), findsNothing);
-      expect(find.text('계속하기'), findsOneWidget);
+      expect(findDrawnText('계속하기'), findsOneWidget);
     });
 
     testWidgets(
@@ -386,11 +384,11 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('뒤로'));
         await tester.pumpAndSettle();
-        expect(find.text(_selectHeading), findsOneWidget);
+        expect(findDrawnText(_selectHeading), findsOneWidget);
         await _setFailurePresentation(tester, false);
-        await tester.tap(find.text('다음'));
+        await tester.tap(findDrawnText('다음'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('동의하고 불러오기'));
+        await tester.tap(findDrawnText('동의하고 불러오기'));
         await tester.pumpAndSettle();
 
         expect(_failedRows(), findsOneWidget, reason: '추첨 결과 유지');

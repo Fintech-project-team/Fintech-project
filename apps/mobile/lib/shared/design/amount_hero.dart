@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'amount_format.dart';
+import 'ko_text.dart';
 import 'payse_theme.dart';
 import 'payse_tokens.dart';
 
@@ -35,7 +36,11 @@ class AmountHero extends StatelessWidget {
 
   static const String unavailableText = '계산할 수 없어요';
 
-  /// 2026-10-20: 상태(정상·음수·정보 부족)에 맞는 금액 영역을 반환한다.
+  /// 상태(정상·음수·정보 부족)에 맞는 금액 영역을 반환한다.
+  ///
+  /// @created 2026-10-20
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final finance = Theme.of(context).extension<PayseFinanceColors>()!;
@@ -44,7 +49,7 @@ class AmountHero extends StatelessWidget {
 
     final Widget amountLine;
     if (amount == null) {
-      amountLine = Text(
+      amountLine = KoText(
         unavailableLabel ?? unavailableText,
         style: PayseTypography.amountLabel.copyWith(
           fontSize: 20,
@@ -81,7 +86,7 @@ class AmountHero extends StatelessWidget {
       children: [
         Text.rich(
           TextSpan(
-            text: label,
+            text: keepKoreanWords(label),
             children: [
               if (labelChip case final chip?)
                 WidgetSpan(
@@ -114,11 +119,11 @@ class AmountHero extends StatelessWidget {
         ?link,
         if (asOfLabel != null) ...[
           const SizedBox(height: 10),
-          Text(asOfLabel!, style: PayseTypography.caption),
+          KoText(asOfLabel!, style: PayseTypography.caption),
         ],
         if (message != null) ...[
           const SizedBox(height: PayseSpace.x2),
-          Text(
+          KoText(
             message!,
             style: PayseTypography.caption.copyWith(
               fontSize: 13,

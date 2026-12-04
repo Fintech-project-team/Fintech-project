@@ -91,8 +91,8 @@ void main() {
       find.byKey(const ValueKey('plan-obligations-restricted')),
       findsOneWidget,
     );
-    expect(find.text('이 기간에 보여 드릴 수 있는 예정 지출이 없어요'), findsOneWidget);
-    expect(find.text('이 기간에 예정된 지출이 없어요'), findsNothing);
+    expect(find.text('이 기간에 보여 드릴 수 있는 예정 지출이 없어요.'), findsOneWidget);
+    expect(find.text('이 기간에 예정된 지출이 없어요.'), findsNothing);
   });
 
   testWidgets('일부만 접근 제한이면 공개된 항목은 그대로, 제한 안내를 함께', (tester) async {

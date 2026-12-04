@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 앱 아이콘 앞면: 시작 화면과 같은 달 마크(차콜 원 + 왼쪽 옐로 20%). 108dp 틀의 안전 영역(지름 66dp) 안에 지름 48dp로 둔다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF242629"
+        android:pathData="M54,30 A24,24 0 1,1 53.99,30 Z" />
+    <path
+        android:fillColor="#FFF4CF65"
+        android:pathData="M54,30 A24,24 0 0,0 54,78 A14.4,24 0 0,1 54,30 Z" />
+</vector>

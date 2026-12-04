@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../data/connection/financial_api.dart';
 import '../../data/connection/transaction_history.dart';
 import '../../data/financial_snapshot.dart';
+import '../../shared/design/ko_text.dart';
+import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_symbols.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../connection/connection_review.dart';
@@ -254,7 +256,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return '계좌 $na개 · 카드 $nc개';
   }
 
-  /// 2026-10-30: 화면을 반환한다.
+  /// 목적 안내·안내 띠·거래 목록 화면을 반환한다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy Flutter State
+  /// @modified 2026-12-01 - 목적 안내를 새로고침 실패 띠 위에 두고 조회 실패 띠를 홈과 같은 모양·문구로 맞춤
   @override
   Widget build(BuildContext context) {
     final bounds = _bounds;
@@ -268,7 +274,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       controller: _scroll,
       onRefresh: widget.onRefresh,
       onDone: widget.onRefreshed,
-      slivers: [
+      leading: [
         if (!_pinned)
           const SliverToBoxAdapter(
             child: TabPurpose(
@@ -278,13 +284,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               description: '연결한 계좌·카드를 계산 포함 여부와 관계없이 보여줘요.',
             ),
           ),
+      ],
+      slivers: [
         if (_stale)
           SliverToBoxAdapter(
             child: NoticeBand(
               key: const ValueKey('tx-band-stale'),
-              title: '새로고침하지 못했어요',
-              body: '이전 정보를 보여드려요.',
-              onRetry: _collect,
+              title: '새 정보를 불러오지 못했어요',
+              body: '이전에 불러온 정보를 보여드려요',
+              actionLabel: '다시 시도',
+              actionKey: const ValueKey('tx-retry'),
+              onAction: _collect,
             ),
           ),
         if (missing != null && _load == TxLoad.ready)
@@ -366,8 +376,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  /// 2026-11-01: 기준 시각 줄(불러오는 중이면 그 안내).
-  Widget _basis() => Text(
+  /// 기준 시각 줄(불러오는 중이면 그 안내).
+  ///
+  /// @created 2026-11-01
+  /// @usedBy _TransactionsScreenState.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  Widget _basis() => KoText(
     _load == TxLoad.loading ? '거래 내역을 불러오는 중이에요' : asOfLabel(_snap.asOf),
     key: const ValueKey('tx-basis'),
     style: PayseTypography.caption,
@@ -386,11 +400,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return type?.label ?? '모든 내역';
   }
 
-  /// 2026-10-30: 기간 머리. 달 단위면 '‹ 2026년 10월 ▾ ›'(가운데), 최근 기간이면 제목과 실제 범위(화살표 없음).
-  /// 2026-10-31: [compact]면 계좌·카드별 조회용으로 왼쪽 정렬하고 거래 종류 칩과 한 줄에 둔다. 월급 주기는 제목이 곧 범위다.
-  /// 2026-11-01: 전체 거래(20/700)는 '‹ 기간 ▾ ›' 묶음을 화면 가운데에, 계좌·카드별 조회(17/700)는 왼쪽에 두고
-  /// (혜연 요청), 제목이 '‹'·'›' 사이 가운데에 오게 한다. '▾' 아이콘 글자 오른쪽에 약 4dp 빈 공간이 있어
-  /// 오른쪽 여백을 그만큼 줄여 보이는 간격을 맞춘다(실기기 픽셀 측정).
+  /// 기간 머리. 달 단위면 '‹ 2026년 10월 ▾ ›'(가운데), 최근 기간이면 제목과 실제 범위(화살표 없음).
+  ///
+  /// @created 2026-10-30
+  /// @usedBy _TransactionsScreenState.build
+  /// @modified 2026-10-31 - [compact]면 계좌·카드별 조회용으로 왼쪽 정렬하고 거래 종류 칩과 한 줄에 둔다. 월급 주기는 제목이 곧 범위다.
+  /// @modified 2026-11-01 - 전체 거래(20/700)는 '‹ 기간 ▾ ›' 묶음을 화면 가운데에, 계좌·카드별 조회(17/700)는 왼쪽에 두고 (혜연 요청), 제목이 '‹'·'›' 사이 가운데에 오게 한다. '▾' 아이콘 글자 오른쪽에 약 4dp 빈 공간이 있어 오른쪽 여백을 그만큼 줄여 보이는 간격을 맞춘다(실기기 픽셀 측정).
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Widget _periodHeader(
     QueryBounds bounds,
     String? month, {
@@ -413,7 +429,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(
-            child: Text(
+            child: KoText(
               bounds.title(_query.period),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -431,7 +447,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         children: [
           title,
           if (_query.period.kind != PeriodKind.cycle)
-            Text(
+            KoText(
               bounds.rangeText(_query.period),
               key: const ValueKey('period-range'),
               style: PayseTypography.caption,
@@ -608,7 +624,11 @@ class TxChip extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
-  /// 2026-10-30: 칩을 반환한다.
+  /// 칩을 반환한다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
@@ -632,7 +652,7 @@ class TxChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+              Flexible(child: KoText(label, overflow: TextOverflow.ellipsis)),
               const SizedBox(width: 2),
               const Icon(Icons.expand_more, size: 16),
             ],
@@ -652,7 +672,11 @@ class TxDayHeader extends StatelessWidget {
   final String text;
   final double top;
 
-  /// 2026-10-30: 날짜 머리를 반환한다.
+  /// 날짜 머리를 반환한다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -662,7 +686,7 @@ class TxDayHeader extends StatelessWidget {
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: PayseColors.dividerSection)),
       ),
-      child: Text(
+      child: KoText(
         text,
         style: const TextStyle(
           fontSize: 14,
@@ -717,7 +741,11 @@ class TxRow extends StatelessWidget {
     return width;
   }
 
-  /// 2026-10-30: 거래 줄을 반환한다.
+  /// 거래 줄을 반환한다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return InkWell(
@@ -750,7 +778,7 @@ class TxRow extends StatelessWidget {
                 children: [
                   LayoutBuilder(
                     builder: (context, c) {
-                      final title = Text(
+                      final title = KoText(
                         name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -790,7 +818,7 @@ class TxRow extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: 2),
-                  Text(
+                  KoText(
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -800,7 +828,7 @@ class TxRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: PayseSpace.x4),
-            Text(
+            KoText(
               amount,
               style: TextStyle(
                 fontSize: 15,
@@ -829,7 +857,11 @@ class TxLabel extends StatelessWidget {
     color: PayseColors.textSecondary,
   );
 
-  /// 2026-10-30: 라벨을 반환한다.
+  /// 라벨을 반환한다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -842,7 +874,7 @@ class TxLabel extends StatelessWidget {
       child: Align(
         widthFactor: 1,
         heightFactor: 1,
-        child: Text(text, style: style),
+        child: KoText(text, style: style),
       ),
     );
   }
@@ -862,14 +894,18 @@ class TxEmpty extends StatelessWidget {
   final String? body;
   final List<(String, VoidCallback)> actions;
 
-  /// 2026-10-30: 빈 상태를 반환한다.
+  /// 빈 상태를 반환한다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 72),
       child: Column(
         children: [
-          Text(
+          KoText(
             title,
             textAlign: TextAlign.center,
             style: const TextStyle(
@@ -880,7 +916,7 @@ class TxEmpty extends StatelessWidget {
           ),
           if (body != null) ...[
             const SizedBox(height: 4),
-            Text(
+            KoText(
               body!,
               textAlign: TextAlign.center,
               style: const TextStyle(
@@ -912,7 +948,7 @@ class TxEmpty extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    child: Text(label),
+                    child: KoText(label),
                   ),
                 ),
             ],
