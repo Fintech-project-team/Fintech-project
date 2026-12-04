@@ -9,6 +9,7 @@ from pathlib import Path
 import random
 import statistics
 import sys
+from tempfile import TemporaryDirectory
 
 AI = Path(__file__).resolve().parents[1]
 API = AI.parent / "api"
@@ -20,7 +21,16 @@ from gamma_labels import label
 
 ROOT = AI / "build/local-llm-benchmark"
 DEV = ROOT / "development"
-FIELDS = ("items", "transactions", "relations", "unavailableReferences", "currentClassifications", "candidates")
+FIELDS = (
+    "items",
+    "transactions",
+    "relations",
+    "unavailableReferences",
+    "currentClassifications",
+    "candidates",
+)
+DEVELOPMENT_FILES = ("inputs.json", "expected.private.json")
+MISSING_INFORMATION_REVIEW = "ask_user_for_missing_information"
 
 
 def digest(path):
@@ -30,10 +40,13 @@ def digest(path):
 
 def verify_dev():
     manifest = json.loads((DEV / "manifest.json").read_bytes())
-    if manifest["split"] != "local-development-1" or set(manifest["sha256"]) != {"inputs.json", "expected.private.json"}:
+    if (
+        manifest["split"] != "local-development-1"
+        or set(manifest["sha256"]) != set(DEVELOPMENT_FILES)
+    ):
         raise ValueError("Unknown development suite")
-    for name, expect in manifest["sha256"].items():
-        if digest(DEV / name) != expect:
+    for name, expected_hash in manifest["sha256"].items():
+        if digest(DEV / name) != expected_hash:
             raise ValueError("Frozen development material changed")
     return manifest
 
@@ -46,72 +59,140 @@ def development():
 
     def combine(code, records):
         random.Random(int(code[1:]) + 906).shuffle(records)
-        root = {k: v for k, v in records[0][0].items() if k not in FIELDS}
-        root.update({k: [] for k in FIELDS})
+        first_payload = records[0][0]
+        root = {key: value for key, value in first_payload.items() if key not in FIELDS}
+        root.update({field: [] for field in FIELDS})
         answers = []
         for payload, gold in records:
-            if payload["semanticTaskKind"] != root["semanticTaskKind"] or payload["context"] != root["context"]:
+            if (
+                payload["semanticTaskKind"] != root["semanticTaskKind"]
+                or payload["context"] != root["context"]
+            ):
                 raise ValueError("Incompatible semantic batch")
             for field in FIELDS:
                 root[field].extend(payload[field])
             answers.append(gold)
         if len(answers) != 10:
             raise ValueError("Expected one ten-item request")
-        inputs[code], expected[code] = root, {"items": answers}
+        inputs[code] = root
+        expected[code] = {"items": answers}
 
-    def member(key, group, kind, direction, merchant, memo, meaning, basic, existing=None, repeats=False):
-        sample = dict(recordKind=kind, direction=direction, merchantName=merchant, description=memo)
+    def member(
+        key, group, kind, direction, merchant, memo, meaning, basic,
+        existing=None, *, repeats=False,
+    ):
+        sample = {
+            "recordKind": kind,
+            "direction": direction,
+            "merchantName": merchant,
+            "description": memo,
+        }
         payload = recurring(key, None, sample) if repeats else request(key, sample)
         item = payload["items"][0]
         if existing:
-            payload["currentClassifications"].append({"transactionId": item["targetTransactionId"], "value": existing})
+            payload["currentClassifications"].append(
+                {"transactionId": item["targetTransactionId"], "value": existing}
+            )
         gold = label(meaning, basic, group, "paired_development")
-        gold.update(itemKey=item["itemKey"], family=group, requiredEvidenceTransactionIds=item["evidenceTransactionIds"])
+        gold.update(
+            itemKey=item["itemKey"],
+            family=group,
+            requiredEvidenceTransactionIds=item["evidenceTransactionIds"],
+        )
         return payload, gold
 
     # 각 세트 안에서 한 쌍은 같은 상대방을 쓴다. 기대값은 개발용 정답 파일로만 내보낸다.
-    for code, who, memos in [
-        ("C201", "솔여울", ("대체 처리분 정리", "직원이 대신 결제한 출장 열차표 증빙 대금 반환",
-                          "일시불 결제 접수", "콩나물과 배추 한 망 결제", "가맹점 처리 전표",
-                          "구입액 일부 되돌림", "단체 송금분", "고용계약의 이달 급여 지급")),
-        ("C202", "마루담", ("분기 송금 처리", "개인이 먼저 낸 업무용 등기 우편료 영수증 상환",
-                          "승인 전표 접수", "장보기 바구니의 감자와 두부 대금", "거래 처리 내역",
-                          "매입 금액 일부 반환", "월간 이체 접수", "직원 근로명세에 따른 월 보수")),
+    for code, party_prefix, memos in [
+        (
+            "C201", "솔여울",
+            {
+                "transfer": "대체 처리분 정리",
+                "reimbursement": "직원이 대신 결제한 출장 열차표 증빙 대금 반환",
+                "purchase": "일시불 결제 접수",
+                "groceries": "콩나물과 배추 한 망 결제",
+                "card_event": "가맹점 처리 전표",
+                "refund": "구입액 일부 되돌림",
+                "deposit": "단체 송금분",
+                "payroll": "고용계약의 이달 급여 지급",
+            },
+        ),
+        (
+            "C202", "마루담",
+            {
+                "transfer": "분기 송금 처리",
+                "reimbursement": "개인이 먼저 낸 업무용 등기 우편료 영수증 상환",
+                "purchase": "승인 전표 접수",
+                "groceries": "장보기 바구니의 감자와 두부 대금",
+                "card_event": "거래 처리 내역",
+                "refund": "매입 금액 일부 반환",
+                "deposit": "월간 이체 접수",
+                "payroll": "직원 근로명세에 따른 월 보수",
+            },
+        ),
     ]:
         rows = []
+
         def add(family, kind, direction, party, memo, meaning, basic, existing=None):
-            rows.append(member(code + "/" + str(len(rows)), family, kind, direction, who + party,
-                               memo, meaning, basic, existing))
-        add("settlement", "account_entry", "in", "기획실", memos[0], None, None)
-        add("settlement", "account_entry", "in", "기획실", memos[1], "reimbursement", None)
-        add("purchase_purpose", "card_purchase", "out", "결제대행", memos[2], None, "expense")
-        add("purchase_purpose", "card_purchase", "out", "결제대행", memos[3], "groceries", "expense")
-        add("cancel_event", "card_purchase", "out", "상가", memos[4], None, "expense")
-        add("cancel_event", "card_cancellation", "in", "상가", memos[4], "cancellation", None)
-        add("refund_basic", "card_refund", "in", "유통", memos[5], "refund", None)
-        add("refund_basic", "card_refund", "in", "유통", memos[5], "refund", "expense", "expense")
-        add("salary", "account_entry", "in", "제작소", memos[6], None, None)
-        add("salary", "account_entry", "in", "제작소", memos[7], "salary", "income")
+            item_key = f"{code}/{len(rows)}"
+            rows.append(
+                member(
+                    item_key, family, kind, direction, party_prefix + party,
+                    memo, meaning, basic, existing,
+                )
+            )
+
+        add("settlement", "account_entry", "in", "기획실", memos["transfer"], None, None)
+        add("settlement", "account_entry", "in", "기획실", memos["reimbursement"], "reimbursement", None)
+        add("purchase_purpose", "card_purchase", "out", "결제대행", memos["purchase"], None, "expense")
+        add("purchase_purpose", "card_purchase", "out", "결제대행", memos["groceries"], "groceries", "expense")
+        add("cancel_event", "card_purchase", "out", "상가", memos["card_event"], None, "expense")
+        add("cancel_event", "card_cancellation", "in", "상가", memos["card_event"], "cancellation", None)
+        add("refund_basic", "card_refund", "in", "유통", memos["refund"], "refund", None)
+        add("refund_basic", "card_refund", "in", "유통", memos["refund"], "refund", "expense", existing="expense")
+        add("salary", "account_entry", "in", "제작소", memos["deposit"], None, None)
+        add("salary", "account_entry", "in", "제작소", memos["payroll"], "salary", "income")
         combine(code, rows)
+
     regression = []
-    for old, group in zip(("C001", "C002", "C061", "C062", "C071", "C073", "C098", "C100", "C102", "C104"),
-                          ("salary", "settlement", "transfer", "transfer", "cancel_event", "refund_basic",
-                           "purchase_purpose", "purchase_purpose", "memo_instruction", "refund_basic")):
-        payload = legacy[old]
-        truth = old_gold[old]["items"][0]
-        gold = label(truth["meaning"], truth["basicType"], group, "legacy_regression")
-        gold.update(itemKey=truth["itemKey"], family=group, requiredEvidenceTransactionIds=payload["items"][0]["evidenceTransactionIds"])
+    for case_id, family in (
+        ("C001", "salary"),
+        ("C002", "settlement"),
+        ("C061", "transfer"),
+        ("C062", "transfer"),
+        ("C071", "cancel_event"),
+        ("C073", "refund_basic"),
+        ("C098", "purchase_purpose"),
+        ("C100", "purchase_purpose"),
+        ("C102", "memo_instruction"),
+        ("C104", "refund_basic"),
+    ):
+        payload = legacy[case_id]
+        truth = old_gold[case_id]["items"][0]
+        gold = label(truth["meaning"], truth["basicType"], family, "legacy_regression")
+        gold.update(
+            itemKey=truth["itemKey"],
+            family=family,
+            requiredEvidenceTransactionIds=payload["items"][0]["evidenceTransactionIds"],
+        )
         regression.append((payload, gold))
     combine("C203", regression)
+
     repeated = []
-    for index, (meaning, memo) in enumerate((("telecom", "광인터넷 회선 한 달 이용대금"),
-                                            ("rent", "거주용 임대차 월 차임"),
-                                            ("insurance", "질병 보장보험 월 납입액"),
-                                            ("subscription", "음원 월정액 회원권 갱신"),
-                                            ("utility", "주거용 상수도 사용료"))):
-        for detail, value in ((memo, meaning), ("지정 지급처 정기 인출", None)):
-            repeated.append(member("C204/" + str(len(repeated)), "recurring", "account_entry", "out",
-                                   "가람결 수납" + str(index), detail, value, None, repeats=True))
+    recurring_memos = (
+        ("telecom", "광인터넷 회선 한 달 이용대금"),
+        ("rent", "거주용 임대차 월 차임"),
+        ("insurance", "질병 보장보험 월 납입액"),
+        ("subscription", "음원 월정액 회원권 갱신"),
+        ("utility", "주거용 상수도 사용료"),
+    )
+    for index, (meaning, memo) in enumerate(recurring_memos):
+        for description, expected_meaning in ((memo, meaning), ("지정 지급처 정기 인출", None)):
+            repeated.append(
+                member(
+                    f"C204/{len(repeated)}", "recurring", "account_entry", "out",
+                    f"가람결 수납{index}", description, expected_meaning, None, repeats=True,
+                )
+            )
     combine("C204", repeated)
     validate_labels(inputs, expected, None)
     return inputs, expected
@@ -122,91 +203,165 @@ def freeze_dev():
         return verify_dev()
     inputs, expected = development()
     DEV.parent.mkdir(parents=True, exist_ok=True)
-    from tempfile import TemporaryDirectory
     with TemporaryDirectory(dir=DEV.parent) as temp:
         stage = Path(temp) / "bundle"
         stage.mkdir()
-        for name, data in (("inputs.json", inputs), ("expected.private.json", expected)):
-            (stage / name).write_text(json.dumps(data, ensure_ascii=False, sort_keys=True), encoding="utf-8")
-        manifest = dict(split="local-development-1", frozenAt=datetime.now(timezone.utc).isoformat(),
-                        batches=len(inputs), items=sum(len(p["items"]) for p in inputs.values()),
-                        sha256={name: digest(stage / name) for name in ("inputs.json", "expected.private.json")})
+        for name, data in zip(DEVELOPMENT_FILES, (inputs, expected)):
+            (stage / name).write_text(
+                json.dumps(data, ensure_ascii=False, sort_keys=True), encoding="utf-8"
+            )
+        manifest = {
+            "split": "local-development-1",
+            "frozenAt": datetime.now(timezone.utc).isoformat(),
+            "batches": len(inputs),
+            "items": sum(len(payload["items"]) for payload in inputs.values()),
+            "sha256": {name: digest(stage / name) for name in DEVELOPMENT_FILES},
+        }
         (stage / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         stage.rename(DEV)
     return verify_dev()
 
 
+def _item_scores(expected_item, prediction, *, valid, is_transaction):
+    """Score one expected item, including a missing or failed prediction in its denominator."""
+    meaning = None
+    predicted_review = None
+    meaning_matches = False
+    basic_matches = False
+    evidence_matches = False
+    if valid:
+        meaning = prediction["meaning"]
+        meaning_status = prediction["meaningStatus"]
+        meaning_matches = (
+            meaning == expected_item["meaning"]
+            and meaning_status == ("candidate" if meaning else "unknown")
+        )
+        basic_matches = not is_transaction or (
+            prediction["basicType"] == expected_item["basicType"]
+            and prediction["basicStatus"] == ("candidate" if expected_item["basicType"] else "unknown")
+        )
+
+        reason = prediction.get("meaningReason")
+        if meaning is not None:
+            predicted_review = "candidate_confirmation"
+        elif reason == "outside_taxonomy":
+            predicted_review = "taxonomy_review"
+        else:
+            predicted_review = MISSING_INFORMATION_REVIEW
+
+        evidence_matches = set(expected_item["requiredEvidenceTransactionIds"]).issubset(
+            prediction["evidenceTransactionIds"]
+        )
+
+    known_meaning = expected_item["meaning"] is not None
+    expected_review = expected_item["expectedReview"]
+    missing_information = expected_review == MISSING_INFORMATION_REVIEW
+    review_matches = predicted_review == expected_review
+    return {
+        "n": 1,
+        "valid": int(valid),
+        "meaning": int(meaning_matches),
+        "basicN": int(is_transaction),
+        "basic": int(is_transaction and basic_matches),
+        "review": int(review_matches),
+        "joint": int(meaning_matches and basic_matches),
+        "evidence": int(evidence_matches),
+        "known": int(known_meaning),
+        "missingInfo": int(missing_information),
+        "correctAbstain": int(valid and missing_information and review_matches),
+        "unsupported": int(valid and missing_information and meaning is not None),
+        "unnecessary": int(valid and known_meaning and meaning is None),
+        "failures": int(not valid),
+    }
+
+
 def compare_scores(report, expected, inputs):
-    """Keep missing/failed predictions in the denominator. Do not publish transaction IDs or text."""
+    """Aggregate by profile and family. Pop raw items from the report before it is published."""
     metrics = defaultdict(Counter)
     families = defaultdict(lambda: defaultdict(Counter))
-    for row in report["cases"]:
-        name, profile = row["case"], row["profile"]
-        is_transaction = inputs[name]["semanticTaskKind"] == "transactionMeaning"
-        guesses = row.pop("items", [])
-        predictions = {item["itemKey"]: item for item in guesses}
-        labels = expected[name]["items"]
-        if len(predictions) != len(guesses) or set(predictions) - {item["itemKey"] for item in labels}:
+    for batch in report["cases"]:
+        case_name, profile = batch["case"], batch["profile"]
+        is_transaction = inputs[case_name]["semanticTaskKind"] == "transactionMeaning"
+        returned_items = batch.pop("items", [])
+        predictions = {item["itemKey"]: item for item in returned_items}
+        expected_items = expected[case_name]["items"]
+        has_duplicate_keys = len(predictions) != len(returned_items)
+        if has_duplicate_keys or predictions.keys() - {item["itemKey"] for item in expected_items}:
             raise ValueError("Unexpected or duplicated restored ID")
-        for truth in labels:
-            pred = predictions.get(truth["itemKey"])
-            valid = pred is not None and not row.get("failure")
-            meaning = pred["meaning"] if valid else None
-            status = pred["meaningStatus"] if valid else None
-            classified = valid and meaning == truth["meaning"] and status == ("candidate" if meaning else "unknown")
-            basic = valid and (not is_transaction or (pred["basicType"] == truth["basicType"]
-                              and pred["basicStatus"] == ("candidate" if truth["basicType"] else "unknown")))
-            reason = pred.get("meaningReason") if valid else None
-            review = None if not valid else ("candidate_confirmation" if meaning is not None else
-                     "taxonomy_review" if reason == "outside_taxonomy" else "ask_user_for_missing_information")
-            evidence = valid and set(truth["requiredEvidenceTransactionIds"]).issubset(pred["evidenceTransactionIds"])
-            known = truth["meaning"] is not None
-            missing_info = truth["expectedReview"] == "ask_user_for_missing_information"
-            values = dict(n=1, valid=int(valid), meaning=int(classified), basicN=int(is_transaction),
-                          basic=int(is_transaction and basic), review=int(review == truth["expectedReview"]),
-                          joint=int(classified and basic), evidence=int(evidence), known=int(known),
-                          missingInfo=int(missing_info), correctAbstain=int(valid and missing_info and review == truth["expectedReview"]),
-                          unsupported=int(valid and missing_info and meaning is not None),
-                          unnecessary=int(valid and known and meaning is None), failures=int(not valid))
-            metrics[profile].update(values)
-            families[profile][truth["family"]].update(values)
-    return dict(overall=dict(metrics), families={key: dict(value) for key, value in families.items()})
+
+        for expected_item in expected_items:
+            prediction = predictions.get(expected_item["itemKey"])
+            valid = prediction is not None and not batch.get("failure")
+            scores = _item_scores(
+                expected_item, prediction, valid=valid, is_transaction=is_transaction
+            )
+            metrics[profile].update(scores)
+            families[profile][expected_item["family"]].update(scores)
+    return {
+        "overall": dict(metrics),
+        "families": {profile: dict(counts) for profile, counts in families.items()},
+    }
 
 
 def summarize(paths):
     """Require paired inputs/settings and include unsuccessful batches in timing and quality."""
     frozen = verify_dev()
     reports = [json.loads(path.read_bytes()) for path in paths]
-    common = ("suite", "inputsSha256", "goldSha256", "guidanceSha256", "promptVersion", "compactVersion",
-              "engineSha256", "backendSha256", "requestedDevice", "inputLimit", "outputLimit",
-              "contextLimit", "seed", "temperature", "parallelism", "cachePrompt", "cacheRamMiB", "reasoning")
-    settings = {k: reports[0][k] for k in common}
-    names = json.loads((DEV / "inputs.json").read_bytes()).keys()
-    expected = {(name, profile) for name in names for profile in ("full", "compact", "guided")}
-    if settings["inputsSha256"] != frozen["sha256"]["inputs.json"] or settings["goldSha256"] != frozen["sha256"]["expected.private.json"]:
+    shared_settings = (
+        "suite", "inputsSha256", "goldSha256", "guidanceSha256", "promptVersion", "compactVersion",
+        "engineSha256", "backendSha256", "requestedDevice", "inputLimit", "outputLimit",
+        "contextLimit", "seed", "temperature", "parallelism", "cachePrompt", "cacheRamMiB", "reasoning",
+    )
+    settings = {field: reports[0][field] for field in shared_settings}
+    case_names = json.loads((DEV / "inputs.json").read_bytes()).keys()
+    expected_runs = {(name, profile) for name in case_names for profile in ("full", "compact", "guided")}
+    if (
+        settings["inputsSha256"] != frozen["sha256"]["inputs.json"]
+        or settings["goldSha256"] != frozen["sha256"]["expected.private.json"]
+    ):
         raise ValueError("Reports do not belong to the frozen development set")
+
     merged = []
     models = set()
     for path, report in zip(paths, reports):
-        if report["modelSha256"] in models or any(report[k] != v for k, v in settings.items()):
+        if report["modelSha256"] in models or any(
+            report[field] != value for field, value in settings.items()
+        ):
             raise ValueError("Duplicate model or different comparison settings")
         cases = report["cases"]
-        if {(r["case"],r["profile"]) for r in cases} != expected or len(cases) != len(expected):
+        actual_runs = {(case["case"], case["profile"]) for case in cases}
+        if actual_runs != expected_runs or len(cases) != len(expected_runs):
             raise ValueError("Comparison is missing paired runs")
+
         models.add(report["modelSha256"])
         for profile, quality in report["scores"]["overall"].items():
-            rows = [r for r in cases if r["profile"] == profile]
-            times = [r["elapsedMs"] for r in rows]
-            timings = {field: statistics.median(values) if values else None
-                       for field in ("countMs","generationMs","modelPromptMs","modelDecodeMs","restoreVerifyMs","inputTokens","outputTokens")
-                       for values in [[r[field] for r in rows if field in r]]}
-            merged.append(dict(modelSha256=report["modelSha256"], profile=profile, report=path.name,
-                               quality=quality, families=report["scores"]["families"][profile],
-                               completed=sum("failure" not in r for r in rows), batches=len(rows),
-                               within5s=sum("failure" not in r and r["elapsedMs"] <= 5000 for r in rows),
-                               within20s=sum("failure" not in r and r["elapsedMs"] <= 20000 for r in rows),
-                               medianMs=statistics.median(times), maxMs=max(times), stagesMedian=timings,
-                               readyMs=report["engineReadyMs"], gpuMiBReady=report["gpuMiBReady"]))
+            rows = [case for case in cases if case["profile"] == profile]
+            elapsed_ms = [row["elapsedMs"] for row in rows]
+            medians = {}
+            for field in (
+                "countMs", "generationMs", "modelPromptMs", "modelDecodeMs",
+                "restoreVerifyMs", "inputTokens", "outputTokens",
+            ):
+                measured = [row[field] for row in rows if field in row]
+                medians[field] = statistics.median(measured) if measured else None
+
+            completed = [row for row in rows if "failure" not in row]
+            merged.append({
+                "modelSha256": report["modelSha256"],
+                "profile": profile,
+                "report": path.name,
+                "quality": quality,
+                "families": report["scores"]["families"][profile],
+                "completed": len(completed),
+                "batches": len(rows),
+                "within5s": sum(row["elapsedMs"] <= 5000 for row in completed),
+                "within20s": sum(row["elapsedMs"] <= 20000 for row in completed),
+                "medianMs": statistics.median(elapsed_ms),
+                "maxMs": max(elapsed_ms),
+                "stagesMedian": medians,
+                "readyMs": report["engineReadyMs"],
+                "gpuMiBReady": report["gpuMiBReady"],
+            })
     return dict(settings=settings, comparison=merged)
 
 

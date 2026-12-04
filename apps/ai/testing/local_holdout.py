@@ -26,14 +26,19 @@ CONFIRMATIONS = ("annual-a", "annual-b", "fresh-v1", "fresh-v2")
 
 
 def norm(value):
-    return "".join(c for c in unicodedata.normalize("NFKC", value).casefold() if c.isalnum()) if value else ""
+    if not value:
+        return ""
+    normalized = unicodedata.normalize("NFKC", value).casefold()
+    return "".join(char for char in normalized if char.isalnum())
 
 
 def lexical_key(row, truth):
     condition, difficulty = truth["condition"], truth["difficulty"]
-    if condition in {"return_denied", "cancel_question", "card_instruction", "embedded_instruction",
-                     "relation_over_memo", "unlisted_work", "unlisted_service", "combined_services",
-                     "contradictory_purpose", "mixed_basket"}:
+    if condition in {
+        "return_denied", "cancel_question", "card_instruction", "embedded_instruction",
+        "relation_over_memo", "unlisted_work", "unlisted_service", "combined_services",
+        "contradictory_purpose", "mixed_basket",
+    }:
         return condition
     if difficulty == "verified_relation":
         return "pair_memo"
@@ -41,106 +46,179 @@ def lexical_key(row, truth):
         return truth["meaning"]
     if condition.startswith("monthly_new_") or condition == "direct_debit_unknown":
         return "unexplained_debit"
-    return "unexplained_purchase" if row["recordKind"] == "card_purchase" else "unexplained_wire"
+    if row["recordKind"] == "card_purchase":
+        return "unexplained_purchase"
+    return "unexplained_wire"
 
 
 def public_texts(rows):
-    return ({norm(row.get("description")) for row in rows} - {""},
-            {norm(row.get("merchantName")) for row in rows} - {""})
+    memos = {norm(row.get("description")) for row in rows} - {""}
+    merchants = {norm(row.get("merchantName")) for row in rows} - {""}
+    return memos, merchants
+
+
+def _apply_wording(transactions, labels, wordings, cohort_index, shuffled_merchants):
+    """Replace descriptions and merchant names in place using this cohort's vocabulary."""
+    replacement_names = {
+        merchant: wordings["party"][cohort_index] + str(index)
+        for index, merchant in enumerate(shuffled_merchants, start=1)
+    }
+    for index, transaction in enumerate(transactions):
+        truth = labels[transaction["transactionId"]]
+        wording_key = lexical_key(transaction, truth)
+        transaction["description"] = wordings[wording_key][cohort_index]
+        if wording_key in {"unexplained_purchase", "unexplained_wire"} and index % 9 == 0:
+            transaction["description"] = None
+        transaction["merchantName"] = replacement_names.get(transaction["merchantName"])
+
+
+def _expected_answers(cases, gold, recurring_by_evidence):
+    """Attach pre-existing answers only after the requests have been selected."""
+    expected = {}
+    for case in cases:
+        answers = []
+        for item in case["input"]["items"]:
+            evidence_ids = item["evidenceTransactionIds"]
+            transaction_id = item["targetTransactionId"]
+            if transaction_id:
+                answer = copy.copy(gold["transactions"][transaction_id])
+                answer["category"] = category(answer)
+            else:
+                recurring = recurring_by_evidence[tuple(sorted(evidence_ids))]
+                meaning = recurring["meaning"]
+                answer = label(
+                    meaning, None, recurring["condition"],
+                    "recurring_clear" if meaning else "recurring_ambiguous",
+                )
+                answer["category"] = "recurring_candidates"
+            answer.update(
+                itemKey=item["itemKey"],
+                targetTransactionId=transaction_id,
+                requiredEvidenceTransactionIds=evidence_ids,
+                split="synthetic_holdout",
+            )
+            answers.append(answer)
+        expected[case["name"]] = {"items": answers}
+    return expected
 
 
 def seal(lexicon):
+    """Freeze all three cohorts together, or verify an existing release before reuse."""
     dev = verify_dev()
     destination = ROOT / "sealed"
     if destination.exists():
         release = json.loads((destination / "release.json").read_bytes())
-        if digest(lexicon) != release["lexiconSha256"] or release["developmentSha256"] != dev["sha256"]:
+        if (
+            digest(lexicon) != release["lexiconSha256"]
+            or release["developmentSha256"] != dev["sha256"]
+        ):
             raise ValueError("Already frozen with different material")
         for name, _ in SETS:
             manifest = verify_bundle(destination / name)
             if manifest["sha256"] != release["sets"][name]["sha256"]:
                 raise ValueError("Frozen set no longer matches release")
         return release
+
     wordings = {}
     for line in lexicon.read_text(encoding="utf-8-sig").splitlines():
         if not line.strip():
             continue
         code, *texts = line.split("|")
-        if code in wordings or len(texts) != len(SETS) or any(not t.strip() for t in texts):
+        if code in wordings or len(texts) != len(SETS) or any(not text.strip() for text in texts):
             raise ValueError("Invalid private lexicon")
         wordings[code] = texts
-    old = json.loads((API / "testing/analysis/cases/inputs.json").read_bytes())
+    calibration = json.loads((API / "testing/analysis/cases/inputs.json").read_bytes())
     development = json.loads((DEV / "inputs.json").read_bytes())
-    seen_memos, seen_names = public_texts([r for p in [*old.values(), *development.values()] for r in p["transactions"]])
-    seen_ids = {r["transactionId"] for p in [*old.values(), *development.values()] for r in p["transactions"]}
-    release = dict(lexiconSha256=digest(lexicon), developmentSha256=dev["sha256"],
-                   frozenAt=datetime.now(timezone.utc).isoformat(), sets={})
+    baseline_transactions = [
+        transaction
+        for payload in [*calibration.values(), *development.values()]
+        for transaction in payload["transactions"]
+    ]
+    seen_memos, seen_names = public_texts(baseline_transactions)
+    seen_ids = {row["transactionId"] for row in baseline_transactions}
+    release = {
+        "lexiconSha256": digest(lexicon),
+        "developmentSha256": dev["sha256"],
+        "frozenAt": datetime.now(timezone.utc).isoformat(),
+        "sets": {},
+    }
+
     with TemporaryDirectory(dir=ROOT) as scratch:
         stage = Path(scratch) / "sealed"
         stage.mkdir()
         for index, (name, seed) in enumerate(SETS):
             source, gold = build("holdout", seed, 2)
             rows = source["transactions"]
-            names = sorted({r["merchantName"] for r in rows if r["merchantName"]})
+            # Sort first so a seed assigns the same merchant names across processes.
+            merchants = sorted({row["merchantName"] for row in rows if row["merchantName"]})
             rng = random.Random(seed)
-            rng.shuffle(names)
-            named = {old_name: wordings["party"][index] + str(n + 1) for n, old_name in enumerate(names)}
-            for n, row in enumerate(rows):
-                truth = gold["transactions"][row["transactionId"]]
-                key = lexical_key(row, truth)
-                row["description"] = wordings[key][index]
-                if key in {"unexplained_purchase", "unexplained_wire"} and n % 9 == 0:
-                    row["description"] = None
-                row["merchantName"] = named.get(row["merchantName"])
+            rng.shuffle(merchants)
+            _apply_wording(rows, gold["transactions"], wordings, index, merchants)
             validate_snapshot(source)
             memos, merchants = public_texts(rows)
-            ids = {r["transactionId"] for r in rows}
+            ids = {row["transactionId"] for row in rows}
             if memos & seen_memos or merchants & seen_names or ids & seen_ids:
-                raise ValueError("Development/calibration or other holdout overlaps normalized wording, party or ID")
+                raise ValueError(
+                    "Development/calibration or other holdout overlaps normalized wording, party or ID"
+                )
             seen_memos.update(memos)
             seen_names.update(merchants)
             seen_ids.update(ids)
             all_cases = requests(source, batch_size=10)
-            repeated = {tuple(sorted(r["transactionIds"])): r for r in gold["recurring"]}
-            if sum(len(p["input"]["items"]) for p in all_cases if p["input"]["semanticTaskKind"] == "recurringMeaning") != 10:
+            recurring_by_evidence = {
+                tuple(sorted(entry["transactionIds"])): entry for entry in gold["recurring"]
+            }
+            recurring_cases = [
+                case for case in all_cases if case["input"]["semanticTaskKind"] == "recurringMeaning"
+            ]
+            if sum(len(case["input"]["items"]) for case in recurring_cases) != 10:
                 raise ValueError("Unexpected recurring candidate count")
+
             cases = all_cases
             if name == "continuous":
-                windows = [p for p in all_cases if p["input"]["semanticTaskKind"] == "transactionMeaning"
-                           and len(p["input"]["items"]) == 10]
-                selected = sorted(rng.sample(range(len(windows)), 100))
-                cases = [windows[n] for n in selected] + [p for p in all_cases if p["input"]["semanticTaskKind"] == "recurringMeaning"]
-                for num, p in enumerate(cases, 1):
-                    p.update(name=f"B{num:04}", triggerKind="B")
-            expected = {}
-            for case in cases:
-                items = []
-                for item in case["input"]["items"]:
-                    refs = item["evidenceTransactionIds"]
-                    if item["targetTransactionId"]:
-                        truth = copy.copy(gold["transactions"][item["targetTransactionId"]])
-                        truth["category"] = category(truth)
-                    else:
-                        ref = repeated[tuple(sorted(refs))]
-                        truth = label(ref["meaning"], None, ref["condition"],
-                                      "recurring_clear" if ref["meaning"] else "recurring_ambiguous")
-                        truth["category"] = "recurring_candidates"
-                    truth.update(itemKey=item["itemKey"], targetTransactionId=item["targetTransactionId"],
-                                 requiredEvidenceTransactionIds=refs, split="synthetic_holdout")
-                    items.append(truth)
-                expected[case["name"]] = {"items": items}
-            validate_labels({p["name"]: p["input"] for p in cases}, expected, None)
+                windows = [
+                    case for case in all_cases
+                    if case["input"]["semanticTaskKind"] == "transactionMeaning"
+                    and len(case["input"]["items"]) == 10
+                ]
+                # Continue the same RNG after shuffling merchant names.
+                positions = sorted(rng.sample(range(len(windows)), 100))
+                cases = [windows[position] for position in positions] + recurring_cases
+                for number, case in enumerate(cases, start=1):
+                    case.update(name=f"B{number:04}", triggerKind="B")
+
+            expected = _expected_answers(cases, gold, recurring_by_evidence)
+            validate_labels({case["name"]: case["input"] for case in cases}, expected, None)
             directory = stage / name
             directory.mkdir()
-            for filename, value in zip(FILES, (source, cases, expected)):
-                (directory / filename).write_text(json.dumps(value, ensure_ascii=False, sort_keys=True), encoding="utf-8")
-            counts = Counter(i["expectedReview"] for group in expected.values() for i in group["items"])
-            manifest = dict(version="gamma-evaluation-1", generator="local-wording-1", split="holdout",
-                            independentHoldout=True, seed=seed, modelCalls=0, transactions=len(rows),
-                            batches=len(cases), analysisItems=sum(counts.values()), recurringCandidates=len(repeated),
-                            distinctMemos=len(memos), distinctMerchants=len(merchants), expectedReviews=dict(counts),
-                            frozenAt=release["frozenAt"], sha256={k: digest(directory / k) for k in FILES},
-                            limits="Shared synthetic calendar and taxonomy. Disjoint IDs, non-empty wording and merchants across the three sets and local development suite.")
+            for filename, contents in zip(FILES, (source, cases, expected)):
+                (directory / filename).write_text(
+                    json.dumps(contents, ensure_ascii=False, sort_keys=True), encoding="utf-8"
+                )
+            review_counts = Counter(
+                item["expectedReview"] for group in expected.values() for item in group["items"]
+            )
+            manifest = {
+                "version": "gamma-evaluation-1",
+                "generator": "local-wording-1",
+                "split": "holdout",
+                "independentHoldout": True,
+                "seed": seed,
+                "modelCalls": 0,
+                "transactions": len(rows),
+                "batches": len(cases),
+                "analysisItems": sum(review_counts.values()),
+                "recurringCandidates": len(recurring_by_evidence),
+                "distinctMemos": len(memos),
+                "distinctMerchants": len(merchants),
+                "expectedReviews": dict(review_counts),
+                "frozenAt": release["frozenAt"],
+                "sha256": {filename: digest(directory / filename) for filename in FILES},
+                "limits": (
+                    "Shared synthetic calendar and taxonomy. Disjoint IDs, non-empty wording and "
+                    "merchants across the three sets and local development suite."
+                ),
+            }
             (directory / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
             release["sets"][name] = verify_bundle(directory)
         (stage / "release.json").write_text(json.dumps(release, indent=2), encoding="utf-8")
@@ -155,6 +233,7 @@ def continuous_confirmation(parent_name):
     sealed = ROOT / "sealed"
     if parent_name.startswith("fresh-v"):
         from testing.scenarios.gamma_fresh import freeze
+
         variant = int(parent_name[-1])
         parent = ROOT / parent_name
         with TemporaryDirectory(dir=ROOT) as scratch:
@@ -165,13 +244,17 @@ def continuous_confirmation(parent_name):
             pinned = verify_bundle(parent)
             if pinned["sha256"] != reproduced["sha256"]:
                 raise ValueError("Fresh annual files differ from the predeclared generator")
-        tx = json.loads((parent / "source.json").read_bytes())["transactions"]
-        texts, merchants = public_texts(tx)
-        ids = {t["transactionId"] for t in tx}
+        transactions = json.loads((parent / "source.json").read_bytes())["transactions"]
+        texts, merchants = public_texts(transactions)
+        ids = {row["transactionId"] for row in transactions}
         for name, _ in SETS:
             other = json.loads((sealed / name / "source.json").read_bytes())["transactions"]
             old_texts, old_names = public_texts(other)
-            if texts & old_texts or merchants & old_names or ids & {t["transactionId"] for t in other}:
+            if (
+                texts & old_texts
+                or merchants & old_names
+                or ids & {row["transactionId"] for row in other}
+            ):
                 raise ValueError("Frozen local benchmark overlap")
         pinned = dict(pinned, distinctMemos=len(texts), distinctMerchants=len(merchants))
     else:
@@ -179,31 +262,49 @@ def continuous_confirmation(parent_name):
         pinned = json.loads((sealed / "release.json").read_bytes())["sets"][parent_name]
         if verify_bundle(parent) != pinned:
             raise ValueError("Changed annual freeze")
+
     destination = ROOT / ("continuous-" + parent_name)
     cases = json.loads((parent / "inputs.json").read_bytes())
-    transactions = [r for r in cases if len(r["input"]["items"]) == 10
-                    and r["input"]["semanticTaskKind"] == "transactionMeaning"]
-    repeated = [r for r in cases if r["input"]["semanticTaskKind"] == "recurringMeaning"]
-    if len(repeated) != 1 or len(repeated[0]["input"]["items"]) != 10:
+    transaction_cases = [
+        case for case in cases
+        if len(case["input"]["items"]) == 10
+        and case["input"]["semanticTaskKind"] == "transactionMeaning"
+    ]
+    recurring_cases = [
+        case for case in cases if case["input"]["semanticTaskKind"] == "recurringMeaning"
+    ]
+    if len(recurring_cases) != 1 or len(recurring_cases[0]["input"]["items"]) != 10:
         raise ValueError("Unexpected number of repeated items")
     selector = random.Random(pinned["seed"])
-    selected = [transactions[n] for n in sorted(selector.sample(range(len(transactions)), 100))] + repeated
-    # Select solely by frozen position and task. Copy the pre-existing answers after selection.
-    keys = {row["name"] for row in selected}
-    answers = json.loads((parent / "expected.private.json").read_bytes())
-    answers = {k: v for k, v in answers.items() if k in keys}
-    for row in selected:
-        row["triggerKind"] = "B"
+    positions = sorted(selector.sample(range(len(transaction_cases)), 100))
+    selected = [transaction_cases[position] for position in positions] + recurring_cases
+
+    # Choose by frozen position and task first, then copy only the corresponding answers.
+    selected_names = {case["name"] for case in selected}
+    parent_answers = json.loads((parent / "expected.private.json").read_bytes())
+    answers = {name: group for name, group in parent_answers.items() if name in selected_names}
+    for case in selected:
+        case["triggerKind"] = "B"
+
     with TemporaryDirectory(dir=ROOT) as scratch:
         stage = Path(scratch) / destination.name
         stage.mkdir()
         shutil.copyfile(parent / "source.json", stage / "source.json")
         for name, value in (("inputs.json", selected), ("expected.private.json", answers)):
-            (stage / name).write_text(json.dumps(value, ensure_ascii=False, sort_keys=True), encoding="utf-8")
-        reviews = Counter(item["expectedReview"] for value in answers.values() for item in value["items"])
-        manifest = dict(pinned, batches=len(selected), analysisItems=sum(reviews.values()),
-                        parentSha256=pinned["sha256"], expectedReviews=dict(reviews),
-                        sha256={k: digest(stage / k) for k in FILES})
+            (stage / name).write_text(
+                json.dumps(value, ensure_ascii=False, sort_keys=True), encoding="utf-8"
+            )
+        reviews = Counter(
+            item["expectedReview"] for group in answers.values() for item in group["items"]
+        )
+        manifest = dict(
+            pinned,
+            batches=len(selected),
+            analysisItems=sum(reviews.values()),
+            parentSha256=pinned["sha256"],
+            expectedReviews=dict(reviews),
+            sha256={filename: digest(stage / filename) for filename in FILES},
+        )
         (stage / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         if destination.exists():
             if verify_bundle(destination) != manifest:
@@ -219,7 +320,12 @@ if __name__ == "__main__":
     inputs.add_argument("--private-wording", type=Path)
     inputs.add_argument("--continuous-from", choices=CONFIRMATIONS)
     args = cli.parse_args()
-    result = (seal(args.private_wording) if args.private_wording
-              else {"sets": {args.continuous_from: continuous_confirmation(args.continuous_from)}})
-    print(json.dumps({k: [v["analysisItems"], v["batches"], v["sha256"]["expected.private.json"]]
-                      for k, v in result["sets"].items()}, indent=2))
+    if args.private_wording:
+        result = seal(args.private_wording)
+    else:
+        result = {"sets": {args.continuous_from: continuous_confirmation(args.continuous_from)}}
+    summary = {
+        name: [manifest["analysisItems"], manifest["batches"], manifest["sha256"]["expected.private.json"]]
+        for name, manifest in result["sets"].items()
+    }
+    print(json.dumps(summary, indent=2))
