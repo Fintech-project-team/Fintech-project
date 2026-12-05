@@ -85,28 +85,44 @@ def readiness(port, key):
     return True
 
 
-def serve(args, path, key):
-    """Verify the model and supervise only this foreground command’s inference child."""
-    server = args.server.resolve(strict=True)
-    model = args.model.resolve(strict=True)
+def verify_model(model):
+    """Check the entire GGUF before starting a new engine."""
     with model.open("rb") as source:
         if hashlib.file_digest(source, "sha256").hexdigest() != MODEL_SHA256:
             raise ValueError("모델 SHA-256이 검증된 Qwen 파일과 다릅니다.")
-    if readiness(args.port, key):
-        raise ValueError("해당 포트에 Qwen이 이미 실행 중입니다.")
+
+
+def engine_environment(server, backend_lib):
+    """Use the selected native libraries in the child only."""
     env = os.environ.copy()
-    if args.backend_lib:
-        backend = args.backend_lib.resolve(strict=True)
+    if backend_lib:
+        backend = backend_lib.resolve(strict=True)
         env["GGML_BACKEND_PATH"] = str(backend)
         env["PATH"] = os.pathsep.join((str(backend.parent), str(server.parent), env.get("PATH", "")))
-    command = [
-        str(server), "--model", str(model), "--alias", MODEL_ALIAS, "--host", "127.0.0.1",
+    return env
+
+
+def engine_command(args, path):
+    """Build the same pinned inference arguments for foreground and managed operation."""
+    return [
+        str(args.server), "--model", str(args.model), "--alias", MODEL_ALIAS, "--host", "127.0.0.1",
         "--port", str(args.port), "--api-key-file", str(path),
         "--ctx-size", str(SLOTS * CONTEXT_PER_SLOT), "--parallel", str(SLOTS), "--threads", "4",
         "--device", args.device, "--gpu-layers", "0" if args.device == "none" else "all",
         "--cache-ram", "0", "--reasoning", "off", "--chat-template-kwargs", '{"enable_thinking":false}',
         "--offline", "--no-webui", "--no-slots", "--no-mmproj", "--no-context-shift", "--log-disable",
     ]
+
+
+def serve(args, path, key):
+    """Verify the model and supervise only this foreground command’s inference child."""
+    args.server = args.server.resolve(strict=True)
+    args.model = args.model.resolve(strict=True)
+    verify_model(args.model)
+    if readiness(args.port, key):
+        raise ValueError("해당 포트에 Qwen이 이미 실행 중입니다.")
+    env = engine_environment(args.server, args.backend_lib)
+    command = engine_command(args, path)
     hidden = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL, creationflags=hidden) as engine:

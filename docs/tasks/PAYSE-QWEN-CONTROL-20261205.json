@@ -1,0 +1,30 @@
+{
+  "id": "PAYSE-QWEN-CONTROL-20261205",
+  "role": "data",
+  "baseCommit": "bc81f29347a443ed413cd49bf03267a34aa99df3",
+  "branch": "feat/ai/local-llm-smoke",
+  "allowedPaths": [
+    "apps/ai/tools/qwen_server.py",
+    "apps/ai/tools/qwen_control.py",
+    "apps/ai/tools/Install-QwenControls.ps1",
+    "apps/ai/testing/test_qwen_control.py",
+    "apps/ai/docs/qwen-server.md",
+    "apps/api/tools/server_runtime.py"
+  ],
+  "acceptance": [
+    "설치된 Qwen을 바탕 화면에서 각각 시작·종료·상태 확인하고 창을 닫아도 시작된 엔진이 계속 실행된다.",
+    "중복 실행, 다른 프로세스의 포트·PID, 기동 실패를 구분하고 이 설치가 소유한 엔진만 종료한다.",
+    "추론 없이 모델 준비·프로세스·자원·작업 현황을 표시한다. 운영 API·DB, 비밀 키와 기존 공급자 선택을 보존한다."
+  ],
+  "readBefore": [
+    "AGENTS.md",
+    "apps/ai/AGENTS.md",
+    "apps/api/AGENTS.md",
+    "apps/ai/docs/qwen-server.md",
+    "apps/api/docs/local-server-guide.md",
+    "docs/EXTENSION_POINTS.md",
+    "docs/harness/COMMIT_PR_POLICY.md",
+    "docs/toolchain.md",
+    "docs/development-workflow.md"
+  ]
+}
