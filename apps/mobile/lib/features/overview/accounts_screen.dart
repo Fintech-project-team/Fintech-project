@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../../data/connection/financial_api.dart';
 import '../../data/financial_snapshot.dart';
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/confirm_dialog.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../connection/connection_flow_controller.dart';
-import '../connection/connection_page.dart';
 import '../connection/connection_presentation_policy.dart';
 import '../connection/connection_review.dart';
 import '../connection/connection_screens.dart';
@@ -90,7 +91,11 @@ class AccountsScreen extends StatelessWidget {
   /// 2026-10-30: 아래로 당겨 새로고침(시안 R-5·R-6). 없으면 당겨도 새로고침하지 않는다.
   final PullRefresh? onRefresh;
 
-  /// 2026-10-29: 계좌 [account]의 이름 바꾸기 시트를 열고, 저장되면 앱에 반영한 뒤 알림을 보인다.
+  /// 계좌 [account]의 이름 바꾸기 시트를 열고, 저장되면 앱에 반영한 뒤 알림을 보인다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy AccountsScreen.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Future<void> _rename(BuildContext context, Account account) async {
     final w = writer;
     if (w == null) return;
@@ -111,7 +116,7 @@ class AccountsScreen extends StatelessWidget {
       ..showSnackBar(
         SnackBar(
           key: const ValueKey('rename-saved'),
-          content: Text(result.reverted ? '원래 이름으로 되돌렸어요.' : '계좌 이름을 바꿨어요.'),
+          content: KoText(result.reverted ? '원래 이름으로 되돌렸어요.' : '계좌 이름을 바꿨어요.'),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(
             PayseSpace.x4,
@@ -136,8 +141,13 @@ class AccountsScreen extends StatelessWidget {
     );
   }
 
-  /// 2026-10-29: 잔액 요약·버튼·금융사별 계좌 목록을 반환한다. 계산 포함 계좌가 있는 금융사를 먼저, 묶음 안에서는
+  /// 잔액 요약·버튼·금융사별 계좌 목록을 반환한다. 계산 포함 계좌가 있는 금융사를 먼저, 묶음 안에서는
   /// 포함 계좌를 먼저 두고 나머지는 데이터 순서를 따른다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 목적 안내를 새로고침 실패 띠 위에 둠
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final accounts = snapshot.accounts ?? const <Account>[];
@@ -166,8 +176,8 @@ class AccountsScreen extends StatelessWidget {
       child: PullRefreshScrollView(
         scrollKey: const ValueKey('accounts-list'),
         onRefresh: onRefresh,
-        slivers: [
-          const SliverToBoxAdapter(
+        leading: const [
+          SliverToBoxAdapter(
             child: TabPurpose(
               key: ValueKey('accounts-purpose'),
               icon: Icons.account_balance_outlined,
@@ -175,6 +185,8 @@ class AccountsScreen extends StatelessWidget {
               description: '계산에 쓸 계좌를 바꾸고 연결 정보를 확인해요.',
             ),
           ),
+        ],
+        slivers: [
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
               PayseSpace.screenHorizontal,
@@ -191,7 +203,7 @@ class AccountsScreen extends StatelessWidget {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: b == null
-                        ? const Text(
+                        ? const KoText(
                             '확인할 수 없어요',
                             key: ValueKey('accounts-total-unknown'),
                             style: TextStyle(
@@ -231,7 +243,7 @@ class AccountsScreen extends StatelessWidget {
                           ),
                   ),
                 ),
-                Text(
+                KoText(
                   '계좌 $included개 · ${asOfLabel(snapshot.asOf)}',
                   key: const ValueKey('accounts-meta'),
                   style: PayseTypography.caption,
@@ -268,7 +280,7 @@ class AccountsScreen extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    child: const Text('계산할 계좌 바꾸기'),
+                    child: const KoText('계산할 계좌 바꾸기'),
                   ),
                 ),
                 const SizedBox(height: PayseSpace.x5),
@@ -282,7 +294,7 @@ class AccountsScreen extends StatelessWidget {
                   const SizedBox(height: PayseSpace.x5),
                   Padding(
                     padding: EdgeInsets.zero,
-                    child: Text(
+                    child: KoText(
                       g.name,
                       style: const TextStyle(
                         fontSize: 15,
@@ -316,7 +328,7 @@ class AccountsScreen extends StatelessWidget {
                   const SizedBox(height: PayseSpace.x6),
                   const Padding(
                     padding: EdgeInsets.only(bottom: 2),
-                    child: Text(
+                    child: KoText(
                       '카드',
                       style: TextStyle(
                         fontSize: 15,
@@ -382,7 +394,11 @@ class _AccountRow extends StatelessWidget {
     ];
   }
 
-  /// 2026-10-29: 계좌 한 줄을 반환한다.
+  /// 계좌 한 줄을 반환한다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final a = account;
@@ -417,7 +433,7 @@ class _AccountRow extends StatelessWidget {
                             runSpacing: PayseSpace.x1,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text(
+                              KoText(
                                 name,
                                 style: TextStyle(
                                   fontSize: 15,
@@ -454,7 +470,7 @@ class _AccountRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: PayseSpace.x3),
-                    Text(
+                    KoText(
                       balance == null ? '잔액 미확인' : formatKrw(balance),
                       semanticsLabel: balance == null
                           ? '잔액 미확인'
@@ -512,7 +528,11 @@ class _Details extends StatelessWidget {
 
   final List<String> parts;
 
-  /// 2026-10-29: 보조 줄을 반환한다.
+  /// 보조 줄을 반환한다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final style = DefaultTextStyle.of(context).style
@@ -529,12 +549,12 @@ class _Details extends StatelessWidget {
         final fits = !painter.didExceedMaxLines;
         painter.dispose();
         if (fits || parts.length == 1) {
-          return Text(full, style: PayseTypography.caption);
+          return KoText(full, style: PayseTypography.caption);
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final p in parts) Text(p, style: PayseTypography.caption),
+            for (final p in parts) KoText(p, style: PayseTypography.caption),
           ],
         );
       },
@@ -557,7 +577,11 @@ class _CardRow extends StatelessWidget {
   final PaymentCard card;
   final VoidCallback onOpen;
 
-  /// 2026-10-31: 카드 줄을 반환한다.
+  /// 카드 줄을 반환한다.
+  ///
+  /// @created 2026-10-31
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final id = card.withdrawalAccountId;
@@ -580,7 +604,7 @@ class _CardRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    KoText(
                       card.productName,
                       style: const TextStyle(
                         fontSize: 15,
@@ -589,7 +613,7 @@ class _CardRow extends StatelessWidget {
                         color: PayseColors.textPrimary,
                       ),
                     ),
-                    Text(
+                    KoText(
                       [
                         '카드 ····${lastFour(card.maskedNumber)}',
                         withdrawal == null
@@ -625,7 +649,11 @@ class _SalaryRow extends StatelessWidget {
   final String text;
   final VoidCallback? onTap;
 
-  /// 2026-10-29: 월급 정보 줄을 반환한다.
+  /// 월급 정보 줄을 반환한다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -647,7 +675,7 @@ class _SalaryRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    const KoText(
                       '월급 정보',
                       style: TextStyle(
                         fontSize: 15,
@@ -656,7 +684,7 @@ class _SalaryRow extends StatelessWidget {
                         color: PayseColors.textPrimary,
                       ),
                     ),
-                    Text(text, style: PayseTypography.caption),
+                    KoText(text, style: PayseTypography.caption),
                   ],
                 ),
               ),
@@ -688,7 +716,11 @@ class _Tag extends StatelessWidget {
   final Color background;
   final Color color;
 
-  /// 2026-10-29: 라벨을 반환한다.
+  /// 라벨을 반환한다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -700,7 +732,7 @@ class _Tag extends StatelessWidget {
       ),
       child: Align(
         widthFactor: 1,
-        child: Text(
+        child: KoText(
           text,
           style: TextStyle(
             fontSize: 13,
@@ -751,7 +783,7 @@ class _AccountSelectionPageState extends State<AccountSelectionPage> {
   Future<void> _leave() async {
     if (_c.selectionSave is SaveInProgress) return;
     if (_c.selectionChanged) {
-      final stay = await showConnectionConfirm(
+      final stay = await showConfirmDialog(
         context,
         key: const ValueKey('selection-leave-dialog'),
         title: '저장하지 않은 변경이 있어요',

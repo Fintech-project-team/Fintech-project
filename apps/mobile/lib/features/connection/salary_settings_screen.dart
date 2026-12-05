@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/financial_snapshot.dart';
+import '../../shared/design/confirm_dialog.dart';
+import '../../shared/design/ko_text.dart';
+import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_text_field.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../../shared/design/primary_button.dart';
 import '../../shared/design/selection_controls.dart';
-import '../overview/home_screen.dart' show NoticeBand;
+import '../../shared/design/status_notice.dart';
 import 'connection_flow_controller.dart';
 import 'connection_page.dart';
 import 'connection_review.dart';
@@ -66,9 +69,12 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
     if (mounted) setState(() {});
   }
 
-  /// 2026-10-28: 저장한다. 성공하면 입력칸을 저장 값으로 맞추고 01-2에 새 Snapshot을 넘기며 저장했다고 알린다.
-  /// 2026-10-29: [SalarySettingsScreen.onSaved]가 있으면 그쪽에 응답 Snapshot을 넘기고 끝낸다.
-  /// 알림은 아래 버튼을 가리지 않게 버튼 위에 띄운다.
+  /// 저장한다. 성공하면 입력칸을 저장 값으로 맞추고 01-2에 새 Snapshot을 넘기며 저장했다고 알린다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy _SalarySettingsScreenState.build
+  /// @modified 2026-10-29 - [SalarySettingsScreen.onSaved]가 있으면 그쪽에 응답 Snapshot을 넘기고 끝낸다. 알림은 아래 버튼을 가리지 않게 버튼 위에 띄운다.
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Future<void> _save() async {
     final next = await _c.submit();
     if (!mounted || next == null) return;
@@ -83,7 +89,7 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
-          content: Text('월급 설정을 저장했어요.'),
+          content: KoText('월급 설정을 저장했어요.'),
           behavior: SnackBarBehavior.floating,
           margin: EdgeInsets.fromLTRB(
             PayseSpace.x4,
@@ -108,7 +114,7 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
   Future<void> _leave() async {
     if (_c.busy) return;
     if (_c.dirty) {
-      final stay = await showConnectionConfirm(
+      final stay = await showConfirmDialog(
         context,
         key: const ValueKey('salary-leave-dialog'),
         title: '저장하지 않은 변경이 있어요',
@@ -179,7 +185,12 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
     return a == null ? '계좌 정보 없음' : accountLabel(_c.snapshot, a);
   }
 
-  /// 2026-10-28: 저장·불러오기 실패 안내 띠를 반환한다. 실패가 없으면 null이다.
+  /// 저장·불러오기 실패 안내 띠를 반환한다. 실패가 없으면 null이다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy _SalarySettingsScreenState.build
+  /// @modified 2026-12-01 - 저장 실패·저장 불가를 design.md 저장 실패 띠(StatusNotice)로 바꿈
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Widget? _band() {
     if (_c.reload == ReloadStatus.failed) {
       return NoticeBand(
@@ -192,34 +203,42 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
       );
     }
     return switch (_c.save) {
-      SaveFailed(failure: ConnectionSaveFailure.retryable) => const NoticeBand(
-        key: ValueKey('salary-band-retryable'),
-        title: '월급 설정을 저장하지 못했어요',
-        body: '입력한 내용은 그대로 남아 있어요. 잠시 후 다시 저장해 주세요.',
-      ),
+      SaveFailed(failure: ConnectionSaveFailure.retryable) =>
+        const StatusNotice(
+          key: ValueKey('salary-band-retryable'),
+          kind: StatusNoticeKind.saveFailed,
+          title: '월급 설정을 저장하지 못했어요',
+          message: '입력한 내용은 그대로 남아 있어요. 잠시 후 다시 저장해 주세요.',
+        ),
       SaveFailed(failure: ConnectionSaveFailure.outdated) => NoticeBand(
         key: const ValueKey('salary-band-outdated'),
         title: '저장 전에 정보가 바뀌었어요',
         body: '최신 정보를 불러온 뒤 다시 저장해 주세요. 입력한 내용은 그대로 남아 있어요.',
-        actionLabel: _c.reload == ReloadStatus.loading
-            ? '불러오는 중'
-            : '최신 정보 불러오기',
+        actionLabel: _c.reload == ReloadStatus.loading ? '불러오는 중' : '다시 불러오기',
         actionKey: const ValueKey('salary-reload'),
         onAction: _c.reload == ReloadStatus.loading ? null : _reload,
       ),
-      SaveFailed(failure: ConnectionSaveFailure.rejected) => const NoticeBand(
+      SaveFailed(failure: ConnectionSaveFailure.rejected) => const StatusNotice(
         key: ValueKey('salary-band-rejected'),
+        kind: StatusNoticeKind.saveFailed,
         title: '월급 설정을 저장할 수 없어요',
-        body: '입력한 내용을 다시 확인해 주세요.',
+        message: '입력한 내용을 다시 확인해 주세요.',
       ),
       _ => null,
     };
   }
 
-  /// 2026-10-28: 제목 → 안내 띠 → '월급 설정' 묶음(월급일·예상 금액·계좌) → 저장 버튼 → 하단 '확인 화면으로 돌아가기'.
+  /// 제목 → 안내 띠 → '월급 설정' 묶음(월급일·예상 금액·계좌) → 저장 버튼 → 하단 '확인 화면으로 돌아가기'.
+  /// 키보드가 열려 있으면 하단 막대를 숨겨 입력칸·저장 버튼을 가리지 않는다(뒤로 가기·위 '‹'는 그대로).
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter State
+  /// @modified 2026-12-01 - 키보드가 열린 동안 하단 막대를 숨기고 금액 칸을 계획 편집과 같은 오른쪽 '0 원'으로 맞춤
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final busy = _c.busy;
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     final band = _band();
     const field = EdgeInsets.fromLTRB(
       PayseSpace.screenHorizontal,
@@ -272,7 +291,8 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
                   label: '예상 월급 금액',
                   controller: _amount,
                   enabled: !busy,
-                  hintText: '금액 입력',
+                  hintText: '0',
+                  textAlign: TextAlign.end,
                   keyboardType: TextInputType.number,
                   inputFormatters: const [GroupedDigitsFormatter()],
                   textInputAction: TextInputAction.done,
@@ -281,7 +301,7 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
                   helperText: '앞으로 받을 것으로 예상하는 금액이며, 현재 잔액에는 더하지 않아요.',
                   trailing: const Padding(
                     padding: EdgeInsets.only(left: PayseSpace.x1),
-                    child: Text(
+                    child: KoText(
                       '원',
                       style: TextStyle(
                         fontSize: 17,
@@ -319,12 +339,14 @@ class _SalarySettingsScreenState extends State<SalarySettingsScreen> {
             ],
           ),
         ),
-        bottom: PrimaryButton(
-          key: const ValueKey('salary-done'),
-          label: '확인 화면으로 돌아가기',
-          back: true,
-          onPressed: busy ? null : _leave,
-        ),
+        bottom: typing
+            ? null
+            : PrimaryButton(
+                key: const ValueKey('salary-done'),
+                label: '확인 화면으로 돌아가기',
+                back: true,
+                onPressed: busy ? null : _leave,
+              ),
       ),
     );
   }
@@ -371,7 +393,11 @@ class _SettingsSection extends StatelessWidget {
 
   final String title;
 
-  /// 2026-10-28: 묶음 이름 줄을 반환한다.
+  /// 묶음 이름 줄을 반환한다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -389,7 +415,7 @@ class _SettingsSection extends StatelessWidget {
       ),
       child: Semantics(
         header: true,
-        child: Text(
+        child: KoText(
           title,
           style: const TextStyle(
             fontSize: 15,
@@ -412,7 +438,11 @@ class _SaveButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
 
-  /// 2026-10-28: 테두리 버튼을 반환한다.
+  /// 테두리 버튼을 반환한다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
@@ -434,7 +464,7 @@ class _SaveButton extends StatelessWidget {
         ),
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
-      child: Text(label),
+      child: KoText(label),
     );
   }
 }
@@ -455,7 +485,11 @@ class _SheetFrame extends StatelessWidget {
   final String helper;
   final Widget child;
 
-  /// 2026-10-28: 시트 내용을 반환한다. 손잡이·제목·도움말은 고정하고 내용만 시트 안에서 스크롤한다.
+  /// 시트 내용을 반환한다. 손잡이·제목·도움말은 고정하고 내용만 시트 안에서 스크롤한다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     const side = PayseSpace.screenHorizontal;
@@ -489,7 +523,7 @@ class _SheetFrame extends StatelessWidget {
                 const SizedBox(height: PayseSpace.x5),
                 Semantics(
                   header: true,
-                  child: Text(
+                  child: KoText(
                     title,
                     style: const TextStyle(
                       fontSize: 17,
@@ -500,7 +534,7 @@ class _SheetFrame extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: PayseSpace.x1),
-                Text(
+                KoText(
                   helper,
                   style: const TextStyle(
                     fontSize: 13,
@@ -579,7 +613,11 @@ class _DayCell extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// 2026-10-28: 날짜 칸을 반환한다.
+  /// 날짜 칸을 반환한다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -602,7 +640,7 @@ class _DayCell extends StatelessWidget {
                     shape: BoxShape.circle,
                   )
                 : null,
-            child: Text(
+            child: KoText(
               '$day',
               style: TextStyle(
                 fontSize: 16,

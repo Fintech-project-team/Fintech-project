@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../data/financial_snapshot.dart';
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/ko_text.dart';
+import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../connection/connection_review.dart';
 import 'calculation_detail_screen.dart' show md;
@@ -99,9 +101,13 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  /// 2026-10-31: '계좌·카드별 보기' 시트(조회 대상 확인과 개별 조회 진입을 하나로 합침, #163 후속). 계좌 묶음·카드 묶음
+  /// '계좌·카드별 보기' 시트(조회 대상 확인과 개별 조회 진입을 하나로 합침, #163 후속). 계좌 묶음·카드 묶음
   /// (카드는 출금 계좌 함께), 출금 계좌를 확인할 수 없는 카드는 따로 두고 세지 않는다. 누르면 이 화면의 기간으로 개별 조회를
   /// 연다. 아래 '계산할 계좌 바꾸기'만 계산 설정을 바꾸는 저장 화면으로 간다.
+  ///
+  /// @created 2026-10-31
+  /// @usedBy _PeriodFlowScreenState.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   void _showScope(FlowScope scope, FlowPeriod period) {
     final links = widget.links;
     showPayseSheet<void>(
@@ -130,7 +136,7 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    child: const Text('계산할 계좌 바꾸기'),
+                    child: const KoText('계산할 계좌 바꾸기'),
                   ),
                 ),
           children: [
@@ -156,7 +162,7 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
               ),
             if (scope.unknownCards.isNotEmpty) ...[
               const SizedBox(height: PayseSpace.x5),
-              const Text(
+              const KoText(
                 '포함 여부를 확인할 수 없는 카드',
                 key: ValueKey('flow-scope-unknown'),
                 style: TextStyle(
@@ -220,7 +226,12 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
     }
   }
 
-  /// 2026-10-31: 화면을 반환한다.
+  /// 목적 안내·안내 띠·이번 기간 거래 화면을 반환한다.
+  ///
+  /// @created 2026-10-31
+  /// @usedBy Flutter State
+  /// @modified 2026-12-01 - 목적 안내를 새로고침 실패 띠 위에 두고 조회 실패 띠를 홈과 같은 모양·문구로 맞춤
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final scope = FlowScope.of(_snap);
@@ -244,7 +255,7 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
       scrollKey: const ValueKey('period-list'),
       controller: _scroll,
       onRefresh: widget.links.onRefresh,
-      slivers: [
+      leading: [
         SliverToBoxAdapter(
           child: switch (period) {
             FlowPeriodKnown(:final previous) => TabPurpose(
@@ -260,13 +271,17 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
             ),
           },
         ),
+      ],
+      slivers: [
         if (feed.stale)
           SliverToBoxAdapter(
             child: NoticeBand(
               key: const ValueKey('flow-band-stale'),
-              title: '새로고침하지 못했어요',
-              body: '이전 정보를 보여드려요.',
-              onRetry: feed.collect,
+              title: '새 정보를 불러오지 못했어요',
+              body: '이전에 불러온 정보를 보여드려요',
+              actionLabel: '다시 시도',
+              actionKey: const ValueKey('tx-retry'),
+              onAction: feed.collect,
             ),
           ),
         if (partial)
@@ -294,7 +309,7 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
                     child: _PeriodTitle(period: period),
                   ),
                 ),
-                Text(
+                KoText(
                   feed.load == TxLoad.loading
                       ? '거래 내역을 불러오는 중이에요'
                       : asOfLabel(_snap.asOf),
@@ -336,7 +351,11 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
             : scope.cardIds.contains(c.targetId)),
   );
 
-  /// 2026-10-31: 목록 본문. 기간 미상·불러오는 중·조회 실패·대상 없음·거래 없음·날짜별 목록을 구분한다.
+  /// 목록 본문. 기간 미상·불러오는 중·조회 실패·대상 없음·거래 없음·날짜별 목록을 구분한다.
+  ///
+  /// @created 2026-10-31
+  /// @usedBy _PeriodFlowScreenState.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   List<Widget> _body(FlowPeriod period, List<FlowItem> items, FlowScope scope) {
     final all = ('전체 거래 보기', widget.onShowAll);
     if (period is FlowPeriodUnknown) {
@@ -348,7 +367,7 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: PayseSpace.x2),
-            const Text(
+            const KoText(
               '월급 주기를 알 수 없어\n이번 기간의 거래를 보여드릴 수 없어요.',
               style: TextStyle(
                 fontSize: 15,
@@ -475,22 +494,27 @@ class _PeriodTitle extends StatelessWidget {
 
   final FlowPeriodKnown period;
 
-  /// 2026-10-31: 제목을 반환한다.
+  /// 제목을 반환한다.
+  ///
+  /// @created 2026-10-31
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     final p = period;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '${md(p.start)} – ${md(p.end.addDays(-1))}',
+        KoText(
+          '${md(p.start)} ~ ${md(p.end.addDays(-1))}',
           key: const ValueKey('flow-period'),
           style: tabKeyStyle,
         ),
         if (p.previous)
           const Padding(
             padding: EdgeInsets.only(top: PayseSpace.x1),
-            child: Text(
+            child: KoText(
               '월급 입금 확인 전이에요',
               key: ValueKey('flow-awaiting'),
               style: TextStyle(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'amount_format.dart';
+import 'ko_text.dart';
 import 'payse_tokens.dart';
 
 /// 2026-10-20: 장부 한 줄(마이너스 선 → 항목명 → 색 칩 … 금액 › ). 홈과 계산 내역이 함께 쓴다.
@@ -43,7 +44,11 @@ class LedgerRow extends StatelessWidget {
   static const int nameMaxLines = 2;
   static const double amountMaxWidthFactor = 0.6;
 
-  /// 2026-10-20: 첫 줄 높이에 기호·칩·금액·화살표를 맞춘 행을 반환한다.
+  /// 첫 줄 높이에 기호·칩·금액·화살표를 맞춘 행을 반환한다.
+  ///
+  /// @created 2026-10-20
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final nameStyle = PayseTypography.ledgerName.copyWith(
@@ -90,7 +95,7 @@ class LedgerRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Flexible(
-                        child: Text(
+                        child: KoText(
                           name,
                           key: const ValueKey('ledger-name'),
                           style: nameStyle,
@@ -118,7 +123,7 @@ class LedgerRow extends StatelessWidget {
                     ],
                   ),
                   if (subtitle != null)
-                    Text(
+                    KoText(
                       subtitle!,
                       style: PayseTypography.caption.copyWith(height: 18 / 12),
                     ),
@@ -136,7 +141,7 @@ class LedgerRow extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
-                    child: Text(
+                    child: KoText(
                       formatKrw(amountKrw),
                       key: const ValueKey('ledger-amount'),
                       style: PayseTypography.ledgerAmount,

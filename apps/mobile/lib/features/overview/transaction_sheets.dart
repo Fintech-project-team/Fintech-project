@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/financial_snapshot.dart';
 import '../../data/statement_relations.dart';
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../connection/connection_review.dart';
 import '../planning/card_bill_screen.dart';
@@ -45,7 +46,11 @@ class SelectSheet extends StatelessWidget {
 
   final Widget? header;
 
-  /// 2026-11-02: 본문 끝과 적용 위 선 사이 여백. 기기 하단 안전 영역과 무관하게 같다.
+  /// 본문 끝과 적용 위 선 사이 여백. 기기 하단 안전 영역과 무관하게 같다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   static const double bottomGap = PayseSpace.x6;
 
   final String title;
@@ -81,7 +86,7 @@ class SelectSheet extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(
+                child: KoText(
                   title,
                   style: const TextStyle(
                     fontSize: 17,
@@ -123,7 +128,7 @@ class SelectSheet extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (note != null) ...[
-                Text(
+                KoText(
                   note!,
                   key: const ValueKey('sheet-note'),
                   style: PayseTypography.caption.copyWith(
@@ -149,7 +154,7 @@ class SelectSheet extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  child: const Text('적용'),
+                  child: const KoText('적용'),
                 ),
               ),
             ],
@@ -162,8 +167,12 @@ class SelectSheet extends StatelessWidget {
 
 /// 2026-10-30: 라디오 줄(최소 56dp).
 class RadioRow extends StatelessWidget {
-  /// 2026-10-30: 문구 [label], 선택 [selected], 누르기 [onTap]으로 만든다.
-  /// 2026-11-02: [caption]은 문구 아래 보조 줄(계획 탭 월급 기간 위치)이다.
+  /// 문구 [label], 선택 [selected], 누르기 [onTap]으로 만든다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy RadioRow, PeriodSheet.PeriodSheet, TypeSheet.TypeSheet 외 3곳
+  /// @modified 2026-11-02 - [caption]은 문구 아래 보조 줄(계획 탭 월급 기간 위치)이다.
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   const RadioRow({
     required this.label,
     required this.selected,
@@ -204,7 +213,7 @@ class RadioRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    KoText(
                       label,
                       style: TextStyle(
                         fontSize: 15,
@@ -215,7 +224,7 @@ class RadioRow extends StatelessWidget {
                       ),
                     ),
                     if (caption case final caption?)
-                      Text(caption, style: PayseTypography.caption),
+                      KoText(caption, style: PayseTypography.caption),
                   ],
                 ),
               ),
@@ -230,8 +239,12 @@ class RadioRow extends StatelessWidget {
 /// 2026-10-30: '기간 선택' 시트. 선택지는 이름만, 선택한 조회 기간은 적용 위에 한 번. 월 선택은 조회 범위 안의 달만이며
 /// 양 끝 부분 월은 '20일부터'·'19일까지'를 붙인다.
 class PeriodSheet extends StatefulWidget {
-  /// 2026-10-30: 조회 범위 [bounds]와 현재 선택 [current]로 만든다.
-  /// 2026-10-31: [inherited]는 들어온 화면에서 물려받은 월급 주기이며, 있으면 맨 위 선택지로 둔다.
+  /// 조회 범위 [bounds]와 현재 선택 [current]로 만든다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy PeriodSheet, transactions_screen
+  /// @modified 2026-10-31 - [inherited]는 들어온 화면에서 물려받은 월급 주기이며, 있으면 맨 위 선택지로 둔다.
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   const PeriodSheet({
     required this.bounds,
     required this.current,
@@ -303,7 +316,7 @@ class _PeriodSheetState extends State<PeriodSheet> {
           for (final entry in byYear.entries) ...[
             Padding(
               padding: const EdgeInsets.only(top: PayseSpace.x2, bottom: 4),
-              child: Text('${entry.key}년', style: PayseTypography.caption),
+              child: KoText('${entry.key}년', style: PayseTypography.caption),
             ),
             GridView.count(
               crossAxisCount: 4,
@@ -344,7 +357,7 @@ class _PeriodSheetState extends State<PeriodSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              KoText(
                 '${int.parse(month.substring(5))}월',
                 style: TextStyle(
                   fontSize: 15,
@@ -353,7 +366,7 @@ class _PeriodSheetState extends State<PeriodSheet> {
                 ),
               ),
               if (note != null)
-                Text(
+                KoText(
                   note,
                   style: TextStyle(
                     fontSize: 11,
@@ -394,7 +407,11 @@ class _CheckRow extends StatelessWidget {
   final bool indent;
   final bool topLine;
 
-  /// 2026-10-30: 묶음 안 항목 들여쓰기(상자 24 + 간격 12, 머리 글자 위치).
+  /// 묶음 안 항목 들여쓰기(상자 24 + 간격 12, 머리 글자 위치).
+  ///
+  /// @created 2026-10-30
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   static const double indentWidth = 36;
 
   @override
@@ -431,7 +448,7 @@ class _CheckRow extends StatelessWidget {
               ),
               const SizedBox(width: PayseSpace.x3),
               Expanded(
-                child: Text(
+                child: KoText(
                   label,
                   style: TextStyle(
                     fontSize: 15,
@@ -451,7 +468,11 @@ class _CheckRow extends StatelessWidget {
 /// 2026-10-30: '거래 수단 선택' 시트(복수 선택). 전체·계좌 전체·카드 전체는 묶음 선택이며 0개면 적용을 막는다.
 /// 적용하면 (계좌 ID 집합, 카드 ID 집합)을 반환하며 묶음 전체면 null이다.
 class MeansSheet extends StatefulWidget {
-  /// 2026-10-30: [snapshot]의 계좌·카드와 현재 선택 [accountIds]·[cardIds]로 만든다.
+  /// [snapshot]의 계좌·카드와 현재 선택 [accountIds]·[cardIds]로 만든다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy MeansSheet, transactions_screen
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   const MeansSheet({
     required this.snapshot,
     required this.accountIds,
@@ -536,7 +557,7 @@ class _MeansSheetState extends State<MeansSheet> {
               top: PayseSpace.x2,
               left: _CheckRow.indentWidth,
             ),
-            child: Text(bank, style: PayseTypography.caption),
+            child: KoText(bank, style: PayseTypography.caption),
           ),
         );
         lastBank = bank;
@@ -673,8 +694,12 @@ class TransactionDetailSheet extends StatelessWidget {
       );
   }
 
-  /// 2026-11-02: 거래 상세의 청구 연결(T6). 카드 기록은 그 거래를 포함한 청구 전부('포함된 청구'), 계좌 출금은 유효 정산 →
+  /// 거래 상세의 청구 연결(T6). 카드 기록은 그 거래를 포함한 청구 전부('포함된 청구'), 계좌 출금은 유효 정산 →
   /// 예정 지출 → 청구가 이어질 때만 '결제한 카드 대금'이다. 관계가 없으면 null, 제한 표식으로 끊겼으면 안내만 둔다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy TransactionDetailSheet.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Widget? _statementLinks(BuildContext context) {
     final t = transaction;
     final relations = StatementRelations(snapshot);
@@ -702,7 +727,7 @@ class TransactionDetailSheet extends StatelessWidget {
             top: PayseSpace.x6,
             bottom: PayseSpace.x1,
           ),
-          child: Text(
+          child: KoText(
             title,
             style: const TextStyle(
               fontSize: 13,
@@ -723,7 +748,7 @@ class TransactionDetailSheet extends StatelessWidget {
         if (restricted)
           const Padding(
             padding: EdgeInsets.only(top: PayseSpace.x3),
-            child: Text(
+            child: KoText(
               '연결된 청구를 확인할 수 없어요',
               key: ValueKey('detail-statement-restricted'),
               style: PayseTypography.caption,
@@ -769,7 +794,7 @@ class TransactionDetailSheet extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      KoText(
                         t.merchantName,
                         key: const ValueKey('detail-title'),
                         style: const TextStyle(
@@ -780,7 +805,7 @@ class TransactionDetailSheet extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
+                      KoText(
                         amountText(t),
                         key: const ValueKey('detail-amount'),
                         style: TextStyle(
@@ -830,7 +855,7 @@ class TransactionDetailSheet extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: 76,
-                        child: Text(
+                        child: KoText(
                           label,
                           style: const TextStyle(
                             fontSize: 15,
@@ -844,7 +869,7 @@ class TransactionDetailSheet extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Text(
+                            KoText(
                               value,
                               textAlign: TextAlign.right,
                               style: const TextStyle(
@@ -854,7 +879,7 @@ class TransactionDetailSheet extends StatelessWidget {
                               ),
                             ),
                             if (note != null)
-                              Text(
+                              KoText(
                                 note,
                                 textAlign: TextAlign.right,
                                 style: PayseTypography.caption,
@@ -891,7 +916,11 @@ class _StatementLink extends StatelessWidget {
   final bool byCard;
   final VoidCallback onTap;
 
-  /// 2026-11-02: 줄을 반환한다.
+  /// 줄을 반환한다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final s = statement;
@@ -920,7 +949,7 @@ class _StatementLink extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    KoText(
                       byCard ? cardText : dueText,
                       style: const TextStyle(
                         fontSize: 15,
@@ -929,7 +958,7 @@ class _StatementLink extends StatelessWidget {
                         color: PayseColors.textPrimary,
                       ),
                     ),
-                    Text(
+                    KoText(
                       byCard ? '$dueText · $amount' : '$cardText · $amount',
                       style: PayseTypography.caption,
                     ),

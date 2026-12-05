@@ -11,6 +11,7 @@ import 'package:payse/shared/design/payse_theme.dart';
 
 import '../data/connection/connection_test_utils.dart';
 import '../features/connection/connection_test_support.dart';
+import '../support/drawn_text.dart';
 
 const _kbDeposit = '2c56e23d-2e82-59ed-8fce-21459e226167';
 const _hanaDemand = '48feba1a-c98e-5d0e-91e1-23d8e1ef00fc';
@@ -83,7 +84,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('1,300,000', findRichText: true),
+        findDrawnTextContaining('1,300,000'),
         findsWidgets,
         reason: '데모알파 홈 쓸 수 있는 돈',
       );
@@ -91,7 +92,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(NavigationBar),
-          matching: find.text('계좌·카드'),
+          matching: findDrawnText('계좌·카드'),
         ),
       );
       await tester.pumpAndSettle();
@@ -120,7 +121,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('account-row-$_hanaDemand')),
-          matching: find.text('생활비'),
+          matching: findDrawnText('생활비'),
         ),
         findsOneWidget,
       );
@@ -142,7 +143,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('account-$_kbDeposit')));
       await tester.pump();
-      await tester.tap(find.text('이 계좌로 계산하기'));
+      await tester.tap(findDrawnText('이 계좌로 계산하기'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('accounts-meta')),
@@ -152,17 +153,17 @@ void main() {
           matching: find.byType(Scrollable),
         ),
       );
-      expect(find.text('계좌 5개 · 10월 19일 12:00 기준'), findsOneWidget);
+      expect(findDrawnText('계좌 5개 · 10월 19일 12:00 기준'), findsOneWidget);
 
       await tester.tap(
         find.descendant(
           of: find.byType(NavigationBar),
-          matching: find.text('홈'),
+          matching: findDrawnText('홈'),
         ),
       );
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('2,300,000', findRichText: true),
+        findDrawnTextContaining('2,300,000'),
         findsWidgets,
         reason: '정기예금 1,000,000원이 계산에 더해진 새 Snapshot으로 다시 계산',
       );
@@ -199,7 +200,7 @@ void main() {
         await tester.tap(
           find.descendant(
             of: find.byType(NavigationBar),
-            matching: find.text(label),
+            matching: findDrawnText(label),
           ),
         );
         await tester.pumpAndSettle();
@@ -241,8 +242,8 @@ void main() {
       expect(find.byKey(const ValueKey('account-tx-title')), findsOneWidget);
       expect(find.byKey(const ValueKey('chip-means')), findsNothing);
       expect(find.byKey(const ValueKey('chip-type')), findsOneWidget);
-      expect(find.text('모아결식품 해솔길점'), findsOneWidget);
-      expect(find.text('새온결플러스'), findsNothing, reason: '다른 거래 수단 제외');
+      expect(findDrawnText('모아결식품 해솔길점'), findsOneWidget);
+      expect(findDrawnText('새온결플러스'), findsNothing, reason: '다른 거래 수단 제외');
 
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -256,7 +257,7 @@ void main() {
         -120,
         scrollable: list,
       );
-      expect(find.text('계좌 4개 · 10월 19일 12:00 기준'), findsOneWidget);
+      expect(findDrawnText('계좌 4개 · 10월 19일 12:00 기준'), findsOneWidget);
     },
   );
 
@@ -288,10 +289,13 @@ void main() {
     await tester.tap(period);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('period-list')), findsOneWidget);
-    expect(find.text('9/25 – 10/24'), findsOneWidget);
+    expect(findDrawnText('9/25 ~ 10/24'), findsOneWidget);
 
     await tester.tap(
-      find.descendant(of: find.byType(NavigationBar), matching: find.text('홈')),
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: findDrawnText('홈'),
+      ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-row-balance')));
@@ -302,11 +306,11 @@ void main() {
     expect(account, findsOneWidget, reason: '계좌 잔액 항목이 펼쳐져 있다');
     await tester.tap(account);
     await tester.pumpAndSettle();
-    expect(find.text('입출금 내역'), findsOneWidget);
-    expect(find.text('계산에 포함'), findsOneWidget);
+    expect(findDrawnText('입출금 내역'), findsOneWidget);
+    expect(findDrawnText('계산에 포함'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('계산 내역'), findsOneWidget);
+    expect(findDrawnText('계산 내역'), findsOneWidget);
     expect(account, findsOneWidget, reason: '펼침 상태 유지');
   });
 
@@ -336,7 +340,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('계좌·카드'),
+        matching: findDrawnText('계좌·카드'),
       ),
     );
     await tester.pumpAndSettle();
@@ -350,8 +354,8 @@ void main() {
       scopeTop,
       reason: '세 탭 목적 제목은 같은 높이에서 시작',
     );
-    expect(find.text('모든 계좌·카드의 거래'), findsOneWidget);
-    expect(find.text('연결한 계좌·카드를 계산 포함 여부와 관계없이 보여줘요.'), findsOneWidget);
+    expect(findDrawnText('모든 계좌·카드의 거래'), findsOneWidget);
+    expect(findDrawnText('연결한 계좌·카드를 계산 포함 여부와 관계없이 보여줘요.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('period-prev')));
     await tester.pumpAndSettle();
     void expectCentered(String month) {
@@ -367,7 +371,7 @@ void main() {
       final text = tester.getRect(
         find.descendant(
           of: find.byKey(const ValueKey('period-title')),
-          matching: find.text(month),
+          matching: findDrawnText(month),
         ),
       );
       expect(
@@ -379,7 +383,7 @@ void main() {
 
     Finder title(String text) => find.descendant(
       of: find.byKey(const ValueKey('period-title')),
-      matching: find.text(text),
+      matching: findDrawnText(text),
     );
     expect(title('2026년 9월'), findsOneWidget);
     expect(
@@ -394,7 +398,7 @@ void main() {
     expectCentered('2026년 9월');
     await tester.tap(find.byKey(const ValueKey('tx-pick-instrument')));
     await tester.pumpAndSettle();
-    expect(find.text('계좌 6개'), findsOneWidget, reason: '전체 거래는 연결한 전체');
+    expect(findDrawnText('계좌 6개'), findsOneWidget, reason: '전체 거래는 연결한 전체');
     await tester.tap(
       find.byKey(
         const ValueKey(
@@ -418,10 +422,10 @@ void main() {
       scopeTop,
       reason: '계좌 관리 목적 제목도 같은 높이',
     );
-    expect(find.text('계산할 계좌 관리'), findsOneWidget);
-    expect(find.text('계산에 쓸 계좌를 바꾸고 연결 정보를 확인해요.'), findsOneWidget);
+    expect(findDrawnText('계산할 계좌 관리'), findsOneWidget);
+    expect(findDrawnText('계산에 쓸 계좌를 바꾸고 연결 정보를 확인해요.'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('계산에 포함한 계좌 잔액')).dy,
+      tester.getTopLeft(findDrawnText('계산에 포함한 계좌 잔액')).dy,
       greaterThan(scopeTop),
       reason: '잔액 라벨은 목적 안내 아래에 유지',
     );

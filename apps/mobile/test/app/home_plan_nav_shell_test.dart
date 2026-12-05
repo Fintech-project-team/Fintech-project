@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payse/app/app_shell.dart';
 import 'package:payse/data/financial_snapshot.dart';
+import 'package:payse/shared/design/ko_text.dart';
 import 'package:payse/shared/design/payse_theme.dart';
 
 import '../data/calculation_input_adapter_test.dart' show alphaWithReceipt;
@@ -51,7 +52,7 @@ String? _title(WidgetTester tester) => tester
     .widget<Text>(
       find.descendant(
         of: find.byKey(const ValueKey('plan-period')),
-        matching: find.byType(Text),
+        matching: find.byType(KoText),
       ),
     )
     .data;

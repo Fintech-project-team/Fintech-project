@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'ko_text.dart';
 import 'payse_tokens.dart';
 
 /// 2026-11-04: 글꼴 밑줄 대신 글자 아래에 선을 직접 그은 글자(#212). 글꼴 밑줄은 띄어쓰기에서 높이가 달라져 보여서 쓰지 않는다.
@@ -22,10 +23,14 @@ class UnderlinedText extends StatelessWidget {
   /// 2026-11-04: 선 두께(dp).
   static const double thickness = 1;
 
-  /// 2026-11-04: 글자와 아래 선을 반환한다.
+  /// 글자와 아래 선을 반환한다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
-    final label = Text(text, style: style);
+    final label = KoText(text, style: style);
     if (!underline) return label;
     final color =
         lineColor ??

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/financial_snapshot.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../overview/accounts_screen.dart';
 import '../overview/home_screen.dart' show asOfLabel;
@@ -72,7 +73,11 @@ class _MyInfoScreenState extends State<MyInfoScreen> {
     setState(() => _version = 'PAYSE $version ($buildNumber)');
   }
 
-  /// 2026-11-04: 앱 비밀번호 바꾸기를 열고, 바꾸면 알림을 보인다.
+  /// 앱 비밀번호 바꾸기를 열고, 바꾸면 알림을 보인다.
+  ///
+  /// @created 2026-11-04
+  /// @usedBy _MyInfoScreenState.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Future<void> _changePin(Future<bool> Function(BuildContext) open) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final changed = await open(context);
@@ -82,7 +87,7 @@ class _MyInfoScreenState extends State<MyInfoScreen> {
       ..showSnackBar(
         const SnackBar(
           key: ValueKey('my-info-pin-changed'),
-          content: Text('앱 비밀번호를 바꿨어요.'),
+          content: KoText('앱 비밀번호를 바꿨어요.'),
           behavior: SnackBarBehavior.floating,
           margin: EdgeInsets.fromLTRB(
             PayseSpace.x4,
@@ -94,7 +99,11 @@ class _MyInfoScreenState extends State<MyInfoScreen> {
       );
   }
 
-  /// 2026-11-03: 화면을 반환한다. 아래 위젯과 버전은 내용이 짧으면 화면 아래에 붙는다.
+  /// 화면을 반환한다. 아래 위젯과 버전은 내용이 짧으면 화면 아래에 붙는다.
+  ///
+  /// @created 2026-11-03
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final snapshot = widget.snapshot;
@@ -120,7 +129,7 @@ class _MyInfoScreenState extends State<MyInfoScreen> {
                   const SizedBox(height: PayseSpace.x6),
                   Semantics(
                     header: true,
-                    child: const Text(
+                    child: const KoText(
                       '내 정보',
                       style: TextStyle(
                         fontSize: 24,
@@ -132,7 +141,7 @@ class _MyInfoScreenState extends State<MyInfoScreen> {
                   ),
                   if (name != null && name.isNotEmpty) ...[
                     const SizedBox(height: PayseSpace.x5),
-                    Text(
+                    KoText(
                       '$name님',
                       key: const ValueKey('my-info-name'),
                       style: const TextStyle(
@@ -144,7 +153,7 @@ class _MyInfoScreenState extends State<MyInfoScreen> {
                     ),
                   ],
                   const SizedBox(height: PayseSpace.x6),
-                  Text(
+                  KoText(
                     asOfLabel(snapshot.asOf),
                     key: const ValueKey('my-info-as-of'),
                     style: PayseTypography.caption,
@@ -186,7 +195,7 @@ class _MyInfoScreenState extends State<MyInfoScreen> {
                   if (_version case final version?)
                     Padding(
                       padding: const EdgeInsets.only(top: PayseSpace.x4),
-                      child: Text(
+                      child: KoText(
                         version,
                         key: const ValueKey('my-info-version'),
                         textAlign: TextAlign.center,
@@ -218,7 +227,11 @@ class _MyInfoRow extends StatelessWidget {
   final String? text;
   final VoidCallback? onTap;
 
-  /// 2026-11-03: 설정 줄을 반환한다.
+  /// 설정 줄을 반환한다.
+  ///
+  /// @created 2026-11-03
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -238,7 +251,7 @@ class _MyInfoRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
+                    KoText(
                       title,
                       style: const TextStyle(
                         fontSize: 15,
@@ -248,7 +261,7 @@ class _MyInfoRow extends StatelessWidget {
                       ),
                     ),
                     if (text case final text?)
-                      Text(text, style: PayseTypography.caption),
+                      KoText(text, style: PayseTypography.caption),
                   ],
                 ),
               ),

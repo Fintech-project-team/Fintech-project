@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/coachmark_record_store.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
 
 /// 2026-10-28: 02-1a 1단계 문구 종류. U가 있으면 [computed], 지난 회차 월급 입금 근거가 없어 U가 없으면
@@ -204,7 +205,11 @@ class _Panel extends StatelessWidget {
   final VoidCallback onNext;
   final VoidCallback? onSkip;
 
-  /// 2026-10-28: 안내 면을 반환한다. 화면 읽기 프로그램에는 '사용법 n / 3' 대화 상자로 알린다.
+  /// 안내 면을 반환한다. 화면 읽기 프로그램에는 '사용법 n / 3' 대화 상자로 알린다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final skip = onSkip;
@@ -227,7 +232,7 @@ class _Panel extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: Text(
+                child: KoText(
                   title,
                   style: const TextStyle(
                     fontSize: 18,
@@ -238,7 +243,7 @@ class _Panel extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
+              KoText(
                 body,
                 style: const TextStyle(
                   fontSize: 14,
@@ -270,8 +275,12 @@ class _Panel extends StatelessWidget {
     fontWeight: FontWeight.w600,
   );
 
-  /// 2026-10-28: 아래 줄(건너뛰기 · n / 3 · 다음)을 반환한다. 안내 면 안쪽 폭에 한 줄로 들어가지 않으면(좁은 화면·큰 글자)
+  /// 아래 줄(건너뛰기 · n / 3 · 다음)을 반환한다. 안내 면 안쪽 폭에 한 줄로 들어가지 않으면(좁은 화면·큰 글자)
   /// 건너뛰기를 위 줄 왼쪽에, 'n / 3'과 버튼을 아래 줄 오른쪽에 둔다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy _Panel.build
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   Widget _actions(BuildContext context, VoidCallback? skip) {
     final scaler = MediaQuery.textScalerOf(context);
     double width(String text, TextStyle style) {
@@ -308,12 +317,16 @@ class _Panel extends StatelessWidget {
               foregroundColor: const Color(0xC7FFFFFF),
               textStyle: _skipStyle,
             ),
-            child: const Text('건너뛰기'),
+            child: const KoText('건너뛰기'),
           );
     final progress = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(count, semanticsLabel: '${step + 1}단계 중 3단계', style: _countStyle),
+        KoText(
+          count,
+          semanticsLabel: '${step + 1}단계 중 3단계',
+          style: _countStyle,
+        ),
         const SizedBox(width: 14),
         FilledButton(
           key: const ValueKey('coachmark-next'),
@@ -328,7 +341,7 @@ class _Panel extends StatelessWidget {
             ),
             textStyle: _nextStyle,
           ),
-          child: Text(label),
+          child: KoText(label),
         ),
       ],
     );

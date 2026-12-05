@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 시작 화면 달 마크(MoonGlyph와 같은 모양: 차콜 원 + 왼쪽 옐로 밝은 면 20%). Android 11 이하 시작 배경용 72dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path
+        android:fillColor="#FF242629"
+        android:pathData="M36,3 A33,33 0 1,1 35.99,3 Z" />
+    <path
+        android:fillColor="#FFF4CF65"
+        android:pathData="M36,3 A33,33 0 0,0 36,69 A19.8,33 0 0,1 36,3 Z" />
+</vector>

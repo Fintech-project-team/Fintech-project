@@ -37,7 +37,7 @@ class _EndSessionOverride implements AuthRepository, SessionResolver {
   String? userIdForToken(String token) => inner.userIdForToken(token);
 }
 
-/// 2026-11-02: 세션·PIN이 있는 기기로 홈까지 연 뒤 내 정보 탭에서 로그아웃 확인 창의 '네'를 누른다.
+/// 2026-11-02: 세션·PIN이 있는 기기로 홈까지 연 뒤 내 정보 탭에서 로그아웃 확인 창의 '로그아웃'을 누른다.
 Future<(MemorySessionStore, MemoryLocalPinStore, _EndSessionOverride)>
 _logoutFromHome(WidgetTester tester, AuthOutcome<void>? endResult) async {
   final (sessions, pins, auth) = await signedInStores();
@@ -59,7 +59,7 @@ _logoutFromHome(WidgetTester tester, AuthOutcome<void>? endResult) async {
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('logout-button')));
   await tester.pumpAndSettle();
-  expect(find.text('로그아웃 하시겠습니까?'), findsOneWidget);
+  expect(find.text('로그아웃할까요?'), findsOneWidget);
   await tester.tap(find.byKey(const ValueKey('logout-confirm')));
   await tester.pumpAndSettle();
   return (sessions, pins, repo);
@@ -109,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('logout-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('아니오'));
+    await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(await sessions.read(), isNotNull);
     expect(find.byKey(const ValueKey('logout-button')), findsOneWidget);

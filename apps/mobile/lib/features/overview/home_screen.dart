@@ -3,9 +3,11 @@ import 'package:payse_calculation/payse_calculation.dart' as calc;
 
 import '../../shared/design/amount_format.dart';
 import '../../shared/design/amount_hero.dart';
+import '../../shared/design/ko_text.dart';
+import '../../shared/design/notice_band.dart';
+import '../../shared/design/payse_tokens.dart';
 import '../../shared/design/primary_button.dart';
 import '../../shared/design/status_notice.dart';
-import '../../shared/design/payse_tokens.dart';
 import 'calculation_detail_screen.dart';
 import 'composition_bar.dart';
 import 'cycle_moon.dart';
@@ -14,7 +16,6 @@ import 'home_skeleton.dart';
 import 'overview_links.dart';
 import 'overview_pages.dart' show openCalculation;
 import 'salary_notice.dart';
-import '../../shared/design/underlined_text.dart';
 
 /// 2026-10-23: 02-1 홈. 공유 계산 결과 [calculation]만 표시하며 금액을 직접 계산하지 않는다.
 /// 데이터 오류·예상하지 못한 오류에서는 이전 금액을 보이지 않고 [onReload]로 다시 불러온다.
@@ -51,8 +52,12 @@ class HomeScreen extends StatelessWidget {
 
   static const String amountLabel = '다음 월급일까지\n쓸 수 있는 돈';
 
-  /// 2026-10-23: 계산 상태에 맞는 홈 화면을 반환한다.
-  /// 2026-10-26: 새로고침 중이면 이전 숫자 대신 로딩 틀을, 실패하면 표시할 이전 결과를 유지하거나(없으면 ④) 보인다.
+  /// 계산 상태에 맞는 홈 화면을 반환한다.
+  ///
+  /// @created 2026-10-23
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-10-26 - 새로고침 중이면 이전 숫자 대신 로딩 틀을, 실패하면 표시할 이전 결과를 유지하거나(없으면 ④) 보인다.
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     if (refresh == HomeRefresh.loading) return const _HomeLoading();
@@ -75,13 +80,13 @@ class HomeScreen extends StatelessWidget {
         key: const ValueKey('home-data-error'),
         title: '받은 금융 정보로는 계산할 수 없어요',
         message:
-            '정보 형식이나 연결 기록이 맞지 않아 금액을 표시하지 않았어요. 다시 불러와도 같으면 잠시 후 다시 확인해주세요.',
+            '정보 형식이나 연결 기록이 맞지 않아 금액을 표시하지 않았어요. 다시 불러와도 같으면 잠시 후 다시 확인해 주세요.',
         onReload: onReload,
       ),
       HomeCalculationUnexpectedError() => _HomeError(
         key: const ValueKey('home-unexpected-error'),
         title: '금액을 계산하지 못했어요',
-        message: '예상하지 못한 문제가 생겨 금액을 표시하지 않았어요. 다시 불러와도 같으면 앱을 닫았다가 다시 열어주세요.',
+        message: '예상하지 못한 문제가 생겨 금액을 표시하지 않았어요. 다시 불러와도 같으면 앱을 닫았다가 다시 열어 주세요.',
         onReload: onReload,
       ),
     };
@@ -151,9 +156,14 @@ class _HomeReady extends StatelessWidget {
   final SalaryNoticeControl? salaryNotice;
   final OverviewLinks? links;
 
-  /// 2026-10-26: 머리·주기 줄·금액·상태 안내·장부를 스크롤 영역에 두고 '계산 내역 보기' 띠 버튼을 화면 아래에 고정한다.
-  /// 2026-10-31: 금액 영역 전체가 계산 내역을 열고, 아래 고정 띠 대신 장부 아래에 '이번 기간 내역 보기'를 둔다(#163).
-  /// 2026-11-01: 금액 아래 '계산 내역 보기' 글자는 '이번 기간 내역 보기'와 헷갈려 빼고, 진입은 금액 오른쪽 '›'로 알린다.
+  /// 머리·주기 줄·금액·상태 안내·장부를 스크롤 영역에 두고 '계산 내역 보기' 띠 버튼을 화면 아래에 고정한다.
+  ///
+  /// @created 2026-10-26
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-10-31 - 금액 영역 전체가 계산 내역을 열고, 아래 고정 띠 대신 장부 아래에 '이번 기간 내역 보기'를 둔다(#163).
+  /// @modified 2026-11-01 - 금액 아래 '계산 내역 보기' 글자는 '이번 기간 내역 보기'와 헷갈려 빼고, 진입은 금액 오른쪽 '›'로 알린다.
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 지난 회차 입금 근거가 없을 때 안내 띠가 펼쳐져 있으면 같은 사유를 금액 아래에 반복하지 않음(띠를 접으면 다시 보임)
   @override
   Widget build(BuildContext context) {
     final result = calculation.result;
@@ -179,6 +189,8 @@ class _HomeReady extends StatelessWidget {
     final control = this.salaryNotice;
     final folded =
         salaryNotice != null && (control?.isFolded(salaryNotice) ?? false);
+    final reasonInBand =
+        salaryNotice?.kind == SalaryNoticeKind.absent && !folded;
     final waiting =
         result.placementTotals?[calc.ObligationPlacement.awaitingSalary];
 
@@ -256,7 +268,7 @@ class _HomeReady extends StatelessWidget {
                           ),
                           amountKrw: u,
                           asOfLabel: asOfLabel(result.context.asOf),
-                          message: u == null && !reported
+                          message: u == null && !reported && !reasonInBand
                               ? _insufficientText(result, payDay)
                               : null,
                           unavailableLabel: absent && !reported
@@ -281,7 +293,7 @@ class _HomeReady extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     _padded(
-                      const Text(
+                      const KoText(
                         '현재는 쓸 수 있는 돈을 계산하기 어려워요. 입금되면 아래에서 거래를 선택해 주세요.',
                         style: TextStyle(
                           fontSize: 14,
@@ -301,7 +313,7 @@ class _HomeReady extends StatelessWidget {
                     _padded(
                       Padding(
                         padding: const EdgeInsets.only(top: PayseSpace.x3),
-                        child: Text(
+                        child: KoText(
                           '입금 확인 후 반영할 지출 ${formatKrw(waiting.totalKrw)}'
                           '(${waiting.count}건)은 아직 빼지 않았어요.',
                           key: const ValueKey('home-awaiting-caption'),
@@ -440,7 +452,11 @@ class _PeriodLink extends StatelessWidget {
 
   final VoidCallback onTap;
 
-  /// 2026-10-31: 행을 반환한다.
+  /// 행을 반환한다.
+  ///
+  /// @created 2026-10-31
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -453,7 +469,7 @@ class _PeriodLink extends StatelessWidget {
           child: const Row(
             children: [
               Expanded(
-                child: Text(
+                child: KoText(
                   '이번 기간 내역 보기',
                   style: TextStyle(
                     fontSize: 16,
@@ -485,7 +501,11 @@ class _HomeHeader extends StatelessWidget {
 
   final VoidCallback? onReload;
 
-  /// 2026-10-26: 머리 줄을 반환한다.
+  /// 머리 줄을 반환한다.
+  ///
+  /// @created 2026-10-26
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -498,7 +518,7 @@ class _HomeHeader extends StatelessWidget {
       child: Row(
         children: [
           const Expanded(
-            child: Text(
+            child: KoText(
               'PAYSE',
               style: TextStyle(
                 fontSize: 19,
@@ -523,7 +543,7 @@ class _HomeHeader extends StatelessWidget {
                         children: [
                           LoadingMoon(),
                           SizedBox(width: PayseSpace.x2),
-                          Text(
+                          KoText(
                             '불러오는 중',
                             style: TextStyle(
                               fontSize: 13,
@@ -667,7 +687,11 @@ class _HomeLedgerRow extends StatelessWidget {
     color: PayseColors.textSecondary,
   );
 
-  /// 2026-10-26: 행을 반환한다.
+  /// 행을 반환한다.
+  ///
+  /// @created 2026-10-26
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final value = amount;
@@ -682,7 +706,7 @@ class _HomeLedgerRow extends StatelessWidget {
               children: [
                 Text.rich(
                   TextSpan(
-                    text: name,
+                    text: keepKoreanWords(name),
                     children: [
                       if (chip != null)
                         WidgetSpan(
@@ -716,7 +740,7 @@ class _HomeLedgerRow extends StatelessWidget {
                           TextSpan(text: subtitle),
                           style: _subtitleStyle,
                         )
-                      : Text(subtitle!, style: _subtitleStyle),
+                      : KoText(subtitle!, style: _subtitleStyle),
               ],
             ),
           ),
@@ -736,7 +760,7 @@ class _HomeLedgerRow extends StatelessWidget {
                 : FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
-                    child: Text(
+                    child: KoText(
                       value ?? missingText,
                       key: const ValueKey('home-row-amount'),
                       maxLines: 1,
@@ -807,7 +831,11 @@ class _WideOutlinedButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
 
-  /// 2026-10-26: 버튼을 반환한다.
+  /// 버튼을 반환한다.
+  ///
+  /// @created 2026-10-26
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
@@ -828,7 +856,7 @@ class _WideOutlinedButton extends StatelessWidget {
         ),
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
-      child: Text(label, textAlign: TextAlign.center),
+      child: KoText(label, textAlign: TextAlign.center),
     );
   }
 }
@@ -899,18 +927,26 @@ class _CycleLine extends StatelessWidget {
     return '월급까지 $days일';
   }
 
-  /// 2026-10-23: 정상 구간이면 'M/D – M/D'(끝 전날까지)를, 시작을 모르면 '~ M/D'를 반환한다. 그 밖에는 null이다.
+  /// 정상 구간이면 'M/D – M/D'(끝 전날까지)를, 시작을 모르면 '~ M/D'를 반환한다. 그 밖에는 null이다.
+  ///
+  /// @created 2026-10-23
+  /// @usedBy _CycleLine.build, plan_periods, reserve_edit_screen 외 7곳
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   String? get range {
     final c = cycle;
     if (c == null || c.state != calc.SalaryCycleState.normal) return null;
     final last = c.periodEnd!.addDays(-1);
     final start = c.periodStart;
     final end = '${last.month}/${last.day}';
-    return start == null ? '~ $end' : '${start.month}/${start.day} – $end';
+    return start == null ? '~ $end' : '${start.month}/${start.day} ~ $end';
   }
 
-  /// 2026-10-23: 달 그림·상태 문장과 오른쪽 구간 날짜를 반환한다.
-  /// 2026-10-26: 확정 시안(v78)대로 달 39dp·간격 12, 줄 아래 구분선을 화면 여백 안에 둔다.
+  /// 달 그림·상태 문장과 오른쪽 구간 날짜를 반환한다.
+  ///
+  /// @created 2026-10-23
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-10-26 - 확정 시안(v78)대로 달 39dp·간격 12, 줄 아래 구분선을 화면 여백 안에 둔다.
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final r = range;
@@ -937,8 +973,8 @@ class _CycleLine extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: PayseSpace.x2,
                 children: [
-                  Text(text, style: PayseTypography.meta),
-                  if (r != null) Text(r, style: PayseTypography.caption),
+                  KoText(text, style: PayseTypography.meta),
+                  if (r != null) KoText(r, style: PayseTypography.caption),
                 ],
               ),
             ),
@@ -963,7 +999,11 @@ class _HomeError extends StatelessWidget {
   final String message;
   final VoidCallback onReload;
 
-  /// 2026-10-23: 안내와 다시 불러오기 버튼을 반환한다.
+  /// 안내와 다시 불러오기 버튼을 반환한다.
+  ///
+  /// @created 2026-10-23
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -975,7 +1015,7 @@ class _HomeError extends StatelessWidget {
             padding: const EdgeInsets.symmetric(
               horizontal: PayseSpace.screenHorizontal,
             ),
-            child: Text(
+            child: KoText(
               HomeScreen.amountLabel,
               style: PayseTypography.amountLabel,
             ),
@@ -994,124 +1034,18 @@ class _HomeError extends StatelessWidget {
   }
 }
 
-/// 2026-10-26: 새로고침 실패 안내 띠(design.md §6). 옅은 중립 바탕, 빨간 안내 아이콘, 오른쪽 '다시 시도' 글자 버튼.
-/// 좁은 화면·큰 글자에서는 버튼이 설명 바로 아래로 붙는다. 원인을 모를 수 있어 인터넷 문제로 단정하지 않는다.
-/// 2026-10-27: 01-2도 같은 띠를 쓰도록 공개하고 설명·글자 버튼을 선택으로 바꿨다(같은 원인 문장을 반복하지 않음).
-class NoticeBand extends StatelessWidget {
-  /// 2026-10-26: 제목 [title], 설명 [body], 글자 버튼 [actionLabel]·[onAction]으로 만든다.
-  /// 2026-10-27: [body]·버튼은 생략할 수 있고 버튼 키는 [actionKey]다.
-  const NoticeBand({
-    super.key,
-    required this.title,
-    this.body,
-    this.actionLabel,
-    this.actionKey,
-    this.onAction,
-  });
-
-  final String title;
-  final String? body;
-  final String? actionLabel;
-  final Key? actionKey;
-  final VoidCallback? onAction;
-
-  /// 2026-10-26: 안내 띠를 반환한다.
-  @override
-  Widget build(BuildContext context) {
-    final body = this.body;
-    final action = actionLabel;
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Semantics(
-        liveRegion: true,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            color: PayseColors.insufficientNoticeSurface,
-            border: Border.symmetric(
-              horizontal: BorderSide(color: PayseColors.border),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: PayseSpace.screenHorizontal,
-              vertical: PayseSpace.x3,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 2),
-                  child: Icon(
-                    Icons.error_outline,
-                    size: 18,
-                    color: PayseColors.error,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: PayseSpace.x3,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              height: 20 / 14,
-                              fontWeight: FontWeight.w600,
-                              color: PayseColors.textPrimary,
-                            ),
-                          ),
-                          if (body != null)
-                            Text(
-                              body,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                height: 19 / 13,
-                                color: PayseColors.textSecondary,
-                              ),
-                            ),
-                        ],
-                      ),
-                      if (action != null)
-                        TextButton(
-                          key: actionKey,
-                          onPressed: onAction,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(44, PayseSize.touchMin),
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            foregroundColor: PayseColors.textPrimary,
-                            textStyle: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          child: UnderlinedText(action),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// 2026-10-26: 새로고침 중 홈(최초 로딩과 같은 화면). 이전 숫자를 보이지 않고 같은 크기의 로딩 틀만 둔다.
 /// 2026-10-28: 틀은 정상 홈과 같은 간격·글자 모양의 견본으로 크기를 정해 로딩 전후 자리가 같고, 옅은 빛이 지나간다.
 class _HomeLoading extends StatelessWidget {
   /// 2026-10-26: 인자 없이 만든다.
   const _HomeLoading();
 
-  /// 2026-10-26: 머리 로딩 표시·로딩 틀·비활성 '계산 내역 보기'를 반환한다.
+  /// 머리 로딩 표시·로딩 틀·비활성 '계산 내역 보기'를 반환한다.
+  ///
+  /// @created 2026-10-26
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   @override
   Widget build(BuildContext context) {
     Widget padded(Widget child) => Padding(
@@ -1158,7 +1092,7 @@ class _HomeLoading extends StatelessWidget {
                                       style: PayseTypography.meta,
                                     ),
                                     SkeletonBone.text(
-                                      TextSpan(text: '00/00 – 00/00'),
+                                      TextSpan(text: '00/00 ~ 00/00'),
                                       style: PayseTypography.caption,
                                     ),
                                   ],
@@ -1171,7 +1105,7 @@ class _HomeLoading extends StatelessWidget {
                     ),
                     const SizedBox(height: PayseSpace.section),
                     padded(
-                      const Text(
+                      const KoText(
                         HomeScreen.amountLabel,
                         style: PayseTypography.amountLabel,
                       ),
@@ -1198,7 +1132,7 @@ class _HomeLoading extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     padded(
-                      const Text(
+                      const KoText(
                         '금융 정보를 불러오고 있어요',
                         style: PayseTypography.caption,
                       ),
@@ -1261,7 +1195,11 @@ class _HomeLoadFailed extends StatelessWidget {
 
   final VoidCallback onReload;
 
-  /// 2026-10-26: 홈 틀과 실패 안내를 반환한다.
+  /// 홈 틀과 실패 안내를 반환한다.
+  ///
+  /// @created 2026-10-26
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     Widget padded(Widget child) => Padding(
@@ -1306,7 +1244,7 @@ class _HomeLoadFailed extends StatelessWidget {
                             ),
                             SizedBox(width: PayseSpace.x3),
                             Expanded(
-                              child: Text(
+                              child: KoText(
                                 '월급 주기를 확인할 수 없어요',
                                 style: TextStyle(
                                   fontSize: 14,

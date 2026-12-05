@@ -1,0 +1,29 @@
+{
+  "id": "PAYSE-MOBILE-KOREAN-WRAP-240-20261201",
+  "role": "integration",
+  "baseCommit": "49c2a1346e68f65e2a16ccb7c4e1e3c95e45a705",
+  "branch": "feat/integration/korean-wrap-240",
+  "allowedPaths": [
+    "docs/tasks/PAYSE-MOBILE-KOREAN-WRAP-240-20261201.json",
+    "docs/design.md",
+    "apps/mobile/lib/",
+    "apps/mobile/test/"
+  ],
+  "acceptance": [
+    "목적: 이슈 #240 3차. #236 점검 Q-44(글자 크기를 키우면 한글이 단어 중간에서 줄바꿈되고 한 글자만 다음 줄로 넘어감)를 앱 전체 안내문·라벨에서 막는다(2026-12-01 혜연 결정: 앱 전체, 호출부 이름 바꾸기 방식). baseCommit은 1·2차가 merge된 hyeyeon-dev 49c2a13이다",
+    "방법: 공통 위젯 KoText(lib/shared/design/ko_text.dart, Text 하위 클래스)를 만들고 앱 코드의 Text(...) 호출을 KoText(...)로 바꾼다(lib/zz_ 로컬 파일 제외). KoText는 그릴 때만 한글 2~8자 어절의 한글 글자 사이에 U+2060을 넣는다. 숫자가 든 어절(금액·날짜·건수), 8자 초과 어절, 한글 없는 문장은 바꾸지 않는다. 위젯 값(data)과 화면 읽기 문장은 원문이며, 트리에 글자 위젯을 하나 더 두지 않는다",
+    "Dart 규칙: 호출을 바꾼 선언의 문서 주석은 @created(기존 날짜)·@usedBy·@modified 형식으로 옮긴다",
+    "테스트: KoText 단위·위젯 테스트(금지 문자 위치, 숫자·긴 어절 제외, 원문 값·읽기 문장, 좁은 폭 2배 글자에서 띄어쓰기에서만 줄바꿈). 기존 테스트 중 그려진 글자(findRichText)를 읽는 곳은 금지 문자를 무시하는 공통 찾기 도우미(test/support/drawn_text.dart)로, 바깥 Text 종류를 찾는 곳은 KoText로 바꾼다. 공식 검증은 npm run verify -- --task <이 명세>(mobile:check 포함). 테스트폰에서 1.3배·2배 글자로 점검 때 문제였던 화면을 확인한다",
+    "범위 밖: 입력칸 값(EditableText)과 Text.rich 문장, 화면 문구 변경(4차), 금액 배치 규칙, 서버·DB·API 계약. 커밋·PR·merge는 혜연 요청 전 실행하지 않는다"
+  ],
+  "readBefore": [
+    "docs/ownership.md",
+    "docs/harness/GATE_MATRIX.md",
+    "docs/harness/CODE_SPEC.md",
+    "docs/EXTENSION_POINTS.md",
+    "docs/app-architecture.md",
+    "docs/design.md",
+    "apps/mobile/AGENTS.md",
+    "docs/harness/AGENT_REVIEW.md"
+  ]
+}

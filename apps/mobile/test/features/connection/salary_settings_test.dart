@@ -9,6 +9,7 @@ import 'package:payse/features/connection/salary_settings_controller.dart';
 import 'package:payse/features/connection/salary_settings_screen.dart';
 import 'package:payse/shared/design/payse_theme.dart';
 import 'package:payse/shared/design/primary_button.dart';
+import 'package:payse/shared/design/status_notice.dart';
 
 import 'connection_test_support.dart';
 
@@ -394,6 +395,21 @@ void main() {
       expect(find.text('예상 월급 금액을 입력해 주세요.'), findsNothing);
     });
 
+    testWidgets('키보드가 열리면 하단 막대를 숨겨 입력·저장을 가리지 않는다', (tester) async {
+      await open(tester, _snapshot());
+      expect(find.byKey(const ValueKey('salary-done')), findsOneWidget);
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('salary-done')), findsNothing);
+      expect(find.byKey(const ValueKey('salary-save')), findsOneWidget);
+
+      tester.view.resetViewInsets();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('salary-done')), findsOneWidget);
+    });
+
     testWidgets('the bottom button points back', (tester) async {
       await open(tester, _snapshot());
       final button = find.byKey(const ValueKey('salary-done'));
@@ -456,6 +472,15 @@ void main() {
         expect(
           find.byKey(const ValueKey('salary-band-retryable')),
           findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<StatusNotice>(
+                find.byKey(const ValueKey('salary-band-retryable')),
+              )
+              .kind,
+          StatusNoticeKind.saveFailed,
+          reason: '01-1과 같은 저장 실패 띠',
         );
         expect(find.text('월급 설정을 저장하지 못했어요'), findsOneWidget);
         expect(find.text('3,200,000'), findsOneWidget, reason: '입력 보존');

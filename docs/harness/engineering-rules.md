@@ -2,19 +2,19 @@
 
 이 문서는 규칙의 진입점이다. 같은 정책은 아래 담당 문서에 한 번만 정의하며, 작업별 미확인·변경 부분과 필요한 구현 상세를 읽는다. 모든 문서를 매번 재독하는 절차를 추가하지 않는다.
 
-| 확인할 항목                            | 기준                                                                                                                |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 2인 공동 PM·업무·문서 위치             | [팀 운영](../team-plan.md), [작성·공유](../development-notes.md)                                                    |
-| 경로 역할·허용 범위·단일 쓰기 checkout | [소유권과 수정 범위](../ownership.md)                                                                               |
-| 작업 시작·통합 순서                    | [개발 흐름](../development-workflow.md)                                                                             |
-| 브랜치·커밋·PR·merge                   | [Git 정책](COMMIT_PR_POLICY.md)                                                                                     |
-| 제품 범위·확정 정책                    | [제품 기준](../product-baseline.md)                                                                                 |
-| 로컬 계산·서버 저장·의존성·상태 수명   | [앱 구조](../app-architecture.md), [계산](../calculation-rules.md)                                                  |
-| 공통 필드·HTTP·DB 기준                 | [데이터 계약 색인](../data-contracts.md)                                                                            |
-| 코드 구조·설정·주석                    | [코드 명세](CODE_SPEC.md), API 전용 [필수 규칙](../../apps/api/AGENTS.md)                                           |
-| 후속 기능 경계                         | [확장 경계](../EXTENSION_POINTS.md)                                                                                 |
-| 버전·도구·플랫폼 준비                  | [도구](../toolchain.md), [Flutter](FLUTTER_TRANSITION.md), [Spring 초기화](../../apps/api/docs/spring-bootstrap.md) |
-| 필수 검사·상태·재사용·결과 기록        | [검사 기준](GATE_MATRIX.md), [자기검증](AGENT_REVIEW.md)                                                            |
+| 확인할 항목                            | 기준                                                                                                                       |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 2인 공동 PM·업무·문서 위치             | [팀 운영](../team-plan.md), [작성·공유](../development-notes.md)                                                           |
+| 경로 역할·허용 범위·단일 쓰기 checkout | [소유권과 수정 범위](../ownership.md)                                                                                      |
+| 작업 시작·통합 순서                    | [개발 흐름](../development-workflow.md)                                                                                    |
+| 브랜치·커밋·PR·merge                   | [Git 정책](COMMIT_PR_POLICY.md)                                                                                            |
+| 제품 범위·확정 정책                    | [제품 기준](../product-baseline.md)                                                                                        |
+| 로컬 계산·서버 저장·의존성·상태 수명   | [앱 구조](../app-architecture.md), [계산](../calculation-rules.md)                                                         |
+| 공통 필드·HTTP·DB 기준                 | [데이터 계약 색인](../data-contracts.md)                                                                                   |
+| 코드 구조·설정·주석                    | [코드 명세](CODE_SPEC.md), API 전용 [필수 규칙](../../apps/api/AGENTS.md), Dart [모바일 규칙](../../apps/mobile/AGENTS.md) |
+| 후속 기능 경계                         | [확장 경계](../EXTENSION_POINTS.md)                                                                                        |
+| 버전·도구·플랫폼 준비                  | [도구](../toolchain.md), [Flutter](FLUTTER_TRANSITION.md), [Spring 초기화](../../apps/api/docs/spring-bootstrap.md)        |
+| 필수 검사·상태·재사용·결과 기록        | [검사 기준](GATE_MATRIX.md), [자기검증](AGENT_REVIEW.md)                                                                   |
 
 ## 보안과 외부 입력
 

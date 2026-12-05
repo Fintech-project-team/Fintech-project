@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'ko_text.dart';
 import 'payse_text_field.dart';
 import 'payse_tokens.dart';
 import 'underlined_text.dart';
@@ -41,8 +42,12 @@ class CodeTimerField extends StatelessWidget {
     return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
   }
 
-  /// 2026-10-21: 입력칸(뒤쪽 타이머)과 아래 다시 받기 줄을 반환한다.
+  /// 입력칸(뒤쪽 타이머)과 아래 다시 받기 줄을 반환한다.
   /// 다시 받기는 표시가 0:00이 되는 순간(남은 시간 1초 미만)부터 켜진다. 표시와 같은 경계다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     final expired = remaining.inSeconds <= 0;
@@ -69,7 +74,7 @@ class CodeTimerField extends StatelessWidget {
             color: PayseColors.textPrimary,
             fontFeatures: PayseTypography.tabular,
           ),
-          trailing: Text(
+          trailing: KoText(
             format(remaining),
             key: const ValueKey('code-timer-text'),
             semanticsLabel: '남은 시간 ${format(remaining)}',
@@ -88,7 +93,7 @@ class CodeTimerField extends StatelessWidget {
             Expanded(
               child: resendHint == null
                   ? const SizedBox.shrink()
-                  : Text(
+                  : KoText(
                       resendHint!,
                       style: const TextStyle(
                         fontSize: 13,

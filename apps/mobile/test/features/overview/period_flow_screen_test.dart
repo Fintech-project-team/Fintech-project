@@ -13,6 +13,7 @@ import 'package:payse/features/overview/transactions_screen.dart';
 
 import '../../data/calculation_input_adapter_test.dart' show alphaWithReceipt;
 import '../../data/connection/connection_test_utils.dart';
+import '../../support/drawn_text.dart';
 
 const _kb = '6069b37a-abf5-56fc-8bf0-153f5301fd1c';
 const _hyundai = 'dd908fb3-e0db-5927-8ce4-edc29d758df7';
@@ -63,14 +64,14 @@ Future<ValueNotifier<OverviewState>> _pump(
 /// 2026-10-31: [key] 안에 [text]가 있는지.
 Finder _in(String key, String text) => find.descendant(
   of: find.byKey(ValueKey(key)),
-  matching: find.textContaining(text, findRichText: true),
+  matching: findDrawnTextContaining(text),
 );
 
 void main() {
   testWidgets('정상: 계산 결과의 월급 주기와 계산에 포함한 계좌·카드만, 제외 계좌 거래는 없다', (tester) async {
     await _pump(tester, alphaWithReceipt());
-    expect(find.text('9/25 – 10/24'), findsOneWidget);
-    expect(find.text('이번 월급 주기의 거래'), findsOneWidget);
+    expect(findDrawnText('9/25 ~ 10/24'), findsOneWidget);
+    expect(findDrawnText('이번 월급 주기의 거래'), findsOneWidget);
     final surfaceFinder = find.byKey(const ValueKey('tab-purpose-surface'));
     final surface = tester.widget<Container>(surfaceFinder);
     expect(
@@ -113,18 +114,26 @@ void main() {
       findsNothing,
       reason: '기간은 면 밖 흰 바탕',
     );
-    expect(find.text('계산에 쓰는 계좌와 연결 카드의 내역이에요.'), findsOneWidget);
-    expect(find.text('이번 월급 주기'), findsNothing, reason: '제목과 겹치는 기간 옆 라벨은 없음');
-    expect(find.text('계산에 포함한 계좌·카드'), findsNothing, reason: '범위 문구는 설명으로 대체');
+    expect(findDrawnText('계산에 쓰는 계좌와 연결 카드의 내역이에요.'), findsOneWidget);
+    expect(
+      findDrawnText('이번 월급 주기'),
+      findsNothing,
+      reason: '제목과 겹치는 기간 옆 라벨은 없음',
+    );
+    expect(
+      findDrawnText('계산에 포함한 계좌·카드'),
+      findsNothing,
+      reason: '범위 문구는 설명으로 대체',
+    );
     expect(_in('flow-pick-instrument', '계좌 2개 · 카드 3개'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('flow-pick-instrument')),
       findsOneWidget,
       reason: '대상 개수와 계좌·카드별 보기는 한 버튼',
     );
-    expect(find.text('10월 19일 12:00 기준'), findsOneWidget);
-    expect(find.text('모아결식품 해솔길점'), findsNothing, reason: '하나(제외) 계좌 거래');
-    expect(find.text('돈 흐름'), findsNothing);
+    expect(findDrawnText('10월 19일 12:00 기준'), findsOneWidget);
+    expect(findDrawnText('모아결식품 해솔길점'), findsNothing, reason: '하나(제외) 계좌 거래');
+    expect(findDrawnText('돈 흐름'), findsNothing);
   });
 
   testWidgets('이체는 경로·금액·아이콘·내 계좌 이체만, 의미 설명은 상세에서', (tester) async {
@@ -136,11 +145,11 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(
-      find.descendant(of: row, matching: find.text('입출금 통장 → 자유 적금')),
+      find.descendant(of: row, matching: findDrawnText('입출금 통장 → 자유 적금')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: row, matching: find.text('내 계좌 이체')),
+      find.descendant(of: row, matching: findDrawnText('내 계좌 이체')),
       findsOneWidget,
     );
     expect(
@@ -150,16 +159,16 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('합계 잔액은 그대로'), findsNothing);
+    expect(findDrawnTextContaining('합계 잔액은 그대로'), findsNothing);
     expect(
-      find.descendant(of: row, matching: find.text('50,000원')),
+      find.descendant(of: row, matching: findDrawnText('50,000원')),
       findsOneWidget,
       reason: '두 계좌 모두 포함이면 부호 없음',
     );
     await tester.tap(row);
     await tester.pumpAndSettle();
-    expect(find.text('변동 없음'), findsOneWidget);
-    expect(find.text('두 계좌가 모두 계산에 포함돼 있어요.'), findsOneWidget);
+    expect(findDrawnText('변동 없음'), findsOneWidget);
+    expect(findDrawnText('두 계좌가 모두 계산에 포함돼 있어요.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('transfer-open-out')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('detail-amount')), findsOneWidget);
@@ -176,8 +185,8 @@ void main() {
       find.byKey(const ValueKey('flow-transfer-$_transferOut')),
       findsNothing,
     );
-    expect(find.textContaining('카드 사용 · '), findsWidgets);
-    expect(find.textContaining('입금'), findsNothing);
+    expect(findDrawnTextContaining('카드 사용 · '), findsWidgets);
+    expect(findDrawnTextContaining('입금'), findsNothing);
     final refund = find.text('+12,000원');
     expect(
       tester.widget<Text>(refund).style!.color,
@@ -221,23 +230,23 @@ void main() {
     expect(_in('flow-pick-instrument', '계좌 2개 · 카드 2개'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('flow-pick-instrument')));
     await tester.pumpAndSettle();
-    expect(find.text('계좌·카드별 보기'), findsWidgets);
-    expect(find.text('계좌 2개'), findsOneWidget);
+    expect(findDrawnText('계좌·카드별 보기'), findsWidgets);
+    expect(findDrawnText('계좌 2개'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(InfoSheet),
-        matching: find.textContaining('카드 2개', findRichText: true),
+        matching: findDrawnTextContaining('카드 2개'),
       ),
       findsOneWidget,
     );
-    expect(find.text('포함 여부를 확인할 수 없는 카드'), findsOneWidget);
+    expect(findDrawnText('포함 여부를 확인할 수 없는 카드'), findsOneWidget);
     expect(
-      find.text('카드 ····0002 · 출금 계좌 국민은행 ····0001'),
+      findDrawnText('카드 ····0002 · 출금 계좌 국민은행 ····0001'),
       findsOneWidget,
       reason: '카드 번호와 출금 계좌(은행·끝 번호)를 구분해 보인다',
     );
     expect(_in('flow-scope-unknown-$_hyundai', '출금 계좌 미확인'), findsOneWidget);
-    expect(find.text('국민 체크카드'), findsNothing, reason: '출금 계좌가 계산 제외 계좌');
+    expect(findDrawnText('국민 체크카드'), findsNothing, reason: '출금 계좌가 계산 제외 계좌');
     expect(
       find.byKey(const ValueKey('flow-change-selection')),
       findsNothing,
@@ -248,8 +257,8 @@ void main() {
   testWidgets('월급 입금 확인 전: 지난 계산 기간과 상태를 안내하고 전체 거래 보기를 둔다', (tester) async {
     var all = 0;
     await _pump(tester, readSource('salary-wait'), onShowAll: () => all++);
-    expect(find.text('지난 계산 기간의 거래'), findsOneWidget);
-    expect(find.text('지난 계산 기간'), findsNothing, reason: '제목과 겹치는 라벨은 없음');
+    expect(findDrawnText('지난 계산 기간의 거래'), findsOneWidget);
+    expect(findDrawnText('지난 계산 기간'), findsNothing, reason: '제목과 겹치는 라벨은 없음');
     expect(find.byKey(const ValueKey('flow-period')), findsOneWidget);
     expect(find.byKey(const ValueKey('flow-awaiting')), findsOneWidget);
     final button = find.byKey(const ValueKey('tx-action-전체 거래 보기'));
@@ -270,11 +279,14 @@ void main() {
     var all = 0;
     await _pump(tester, readSource('alpha-ready'), onShowAll: () => all++);
     expect(find.byKey(const ValueKey('flow-period-unknown')), findsOneWidget);
-    expect(find.text('이번 기간 내역'), findsWidgets);
-    expect(find.text('월급 주기를 알 수 없어\n이번 기간의 거래를 보여드릴 수 없어요.'), findsOneWidget);
-    expect(find.text('조회 기간을 확인해 주세요'), findsNothing);
+    expect(findDrawnText('이번 기간 내역'), findsWidgets);
     expect(
-      find.text('조회 기간을 확인할 수 없어요'),
+      findDrawnText('월급 주기를 알 수 없어\n이번 기간의 거래를 보여드릴 수 없어요.'),
+      findsOneWidget,
+    );
+    expect(findDrawnText('조회 기간을 확인해 주세요'), findsNothing);
+    expect(
+      findDrawnText('조회 기간을 확인할 수 없어요'),
       findsNothing,
       reason: '같은 안내를 반복하지 않음',
     );
@@ -300,23 +312,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(InstrumentPage), findsOneWidget);
     expect(_in('account-tx-title', '입출금 통장'), findsOneWidget);
-    expect(find.text('계산에 포함'), findsOneWidget);
-    expect(_in('period-title', '9/25 – 10/24'), findsOneWidget);
+    expect(findDrawnText('계산에 포함'), findsOneWidget);
+    expect(_in('period-title', '9/25 ~ 10/24'), findsOneWidget);
     final list = find.descendant(
       of: find.byKey(const ValueKey('transactions-list')),
       matching: find.byType(Scrollable),
     );
     await tester.scrollUntilVisible(
-      find.text('9월 25일 금요일'),
+      findDrawnText('9월 25일 금요일'),
       300,
       scrollable: list.first,
     );
     expect(
-      find.text('9월 25일 금요일'),
+      findDrawnText('9월 25일 금요일'),
       findsOneWidget,
       reason: '9월 거래도 실제 목록에 들어간다(달을 걸친 주기)',
     );
-    expect(find.text('9월 24일 목요일'), findsNothing, reason: '시작일 전은 빠진다');
+    expect(findDrawnText('9월 24일 목요일'), findsNothing, reason: '시작일 전은 빠진다');
 
     await tester.tap(find.byKey(const ValueKey('instrument-switch')));
     await tester.pumpAndSettle();
@@ -333,9 +345,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('instrument-choice-$_hyundai')));
     await tester.pumpAndSettle();
     expect(_in('account-tx-title', '현대 신용카드'), findsOneWidget);
-    expect(find.text('카드 사용·환불'), findsOneWidget);
+    expect(findDrawnText('카드 사용·환불'), findsOneWidget);
     expect(
-      _in('period-title', '9/25 – 10/24'),
+      _in('period-title', '9/25 ~ 10/24'),
       findsOneWidget,
       reason: '바꾸기 뒤 기간 유지',
     );
@@ -361,7 +373,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(InstrumentPage), findsNothing);
     expect(_in('flow-chip-kind', '계좌 입출금'), findsOneWidget, reason: '부모 조건 유지');
-    expect(find.text('9/25 – 10/24'), findsOneWidget, reason: '부모 기간 유지');
+    expect(findDrawnText('9/25 ~ 10/24'), findsOneWidget, reason: '부모 기간 유지');
     final accounts = state.value.calculation.snapshot.accounts!;
     expect(
       [

@@ -44,7 +44,7 @@ void main() {
             PayseTextField(
               label: '이름',
               controller: controller,
-              errorText: '이름을 확인해주세요.',
+              errorText: '이름을 확인해 주세요.',
             ),
           ),
         );
@@ -343,7 +343,7 @@ void main() {
           child: SizedBox(
             height: 500,
             child: PinPad(
-              title: '앱 비밀번호 6자리를\n만들어주세요',
+              title: '앱 비밀번호 6자리를\n만들어 주세요',
               filled: 0,
               message: error,
               isError: error != null,
@@ -379,14 +379,14 @@ void main() {
         await pumpErrorPad(tester, null);
         final rest = dotX(tester);
 
-        await pumpErrorPad(tester, '같은 숫자나 연속된 숫자는 쓸 수 없어요');
+        await pumpErrorPad(tester, '같은 숫자나 연속된 숫자는 쓸 수 없어요.');
         await tester.pump(const Duration(milliseconds: 30));
         expect(dotX(tester), isNot(rest), reason: '흔들리는 중');
         await tester.pumpAndSettle();
         expect(dotX(tester), rest, reason: '0.4초 뒤 제자리');
         expect(haptics, hasLength(1));
 
-        await pumpErrorPad(tester, '같은 숫자나 연속된 숫자는 쓸 수 없어요');
+        await pumpErrorPad(tester, '같은 숫자나 연속된 숫자는 쓸 수 없어요.');
         await tester.pump(const Duration(milliseconds: 30));
         expect(dotX(tester), rest, reason: '같은 오류 유지는 다시 흔들지 않음');
         expect(haptics, hasLength(1));
@@ -414,7 +414,7 @@ void main() {
       final rest = dotX(tester);
       await pumpErrorPad(
         tester,
-        '비밀번호가 일치하지 않아요. 다시 입력해주세요',
+        '비밀번호가 일치하지 않아요. 다시 입력해 주세요.',
         reduceMotion: true,
       );
       await tester.pump(const Duration(milliseconds: 30));
@@ -429,7 +429,7 @@ void main() {
         await pumpPad(
           tester,
           PinPad(
-            title: '비밀번호를 입력해주세요',
+            title: '비밀번호를 입력해 주세요',
             filled: 2,
             message: '안내',
             onDigit: pressed.add,
@@ -497,9 +497,9 @@ void main() {
         PinPad(
           title: 't',
           filled: 0,
-          message: '비밀번호를 5번 틀렸어요',
+          message: '비밀번호를 5번 틀렸어요.',
           isError: true,
-          secondaryMessage: '본인 확인 후 비밀번호를 다시 만들 수 있어요',
+          secondaryMessage: '본인 확인 후 비밀번호를 다시 만들 수 있어요.',
           showKeypad: false,
           onDigit: (_) {},
           onBackspace: () {},

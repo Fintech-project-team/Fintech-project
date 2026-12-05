@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/auth/auth_repository.dart';
 import '../../data/auth/credential_stores.dart';
+import '../../shared/design/floating_notice.dart';
 import 'auth_screens.dart';
 import 'auth_services.dart';
 import 'auth_view_models.dart';
@@ -159,11 +160,14 @@ class _SignupFlowState extends State<SignupFlow> {
     }
   }
 
-  /// 2026-11-02: 화면이 있으면 [message]를 아래 알림으로 보인다.
+  /// 화면이 있으면 [message]를 떠 있는 알림으로 보인다.
+  ///
+  /// @created 2026-11-02
+  /// @usedBy _SignupFlowState (저장·연결 실패 4곳)
+  /// @modified 2026-12-01 - 실패·안내 알림을 화면 아래 기본 알림 대신 떠 있는 차콜 알림으로 보임
   void _notify(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(_nav.currentContext!)
-        .showSnackBar(SnackBar(content: Text(message)));
+    showFloatingNotice(_nav.currentContext!, message);
   }
 
   /// 2026-10-21: 시스템 뒤로 가기를 흐름 Navigator로 넘기는 흐름 화면을 반환한다.

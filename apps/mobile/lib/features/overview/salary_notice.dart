@@ -3,10 +3,11 @@ import 'package:payse_calculation/payse_calculation.dart' as calc;
 
 import '../../data/connection/financial_api.dart';
 import '../../data/financial_snapshot.dart';
+import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
+import '../../shared/design/underlined_text.dart';
 import '../connection/salary_settings_controller.dart';
 import '../connection/salary_settings_screen.dart';
-import '../../shared/design/underlined_text.dart';
 
 /// 2026-10-29: 홈 월급 입금 확인 안내 연결. [onEdit]은 월급 정보 편집 화면 열기다(없으면 버튼이 눌리지 않는다).
 /// 2026-11-01: [isFolded]는 안내가 지금 접혀 보이는지, [onFold]는 '나중에 확인'으로 접기, [onOpen]은 작은 표시를 눌러 이 화면에서만
@@ -124,7 +125,11 @@ class SalaryNoticeBand extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback onLater;
 
-  /// 2026-10-29: 안내 띠를 반환한다.
+  /// 안내 띠를 반환한다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     ButtonStyle link(FontWeight weight, Color color) => TextButton.styleFrom(
@@ -166,7 +171,7 @@ class SalaryNoticeBand extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    KoText(
                       notice.title,
                       style: const TextStyle(
                         fontSize: 14,
@@ -175,7 +180,7 @@ class SalaryNoticeBand extends StatelessWidget {
                         color: PayseColors.textPrimary,
                       ),
                     ),
-                    Text(
+                    KoText(
                       notice.body,
                       style: const TextStyle(
                         fontSize: 13,
@@ -221,7 +226,11 @@ class SalaryNoticeFolded extends StatelessWidget {
 
   final VoidCallback onOpen;
 
-  /// 2026-10-29: 작은 표시를 반환한다.
+  /// 작은 표시를 반환한다.
+  ///
+  /// @created 2026-10-29
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   @override
   Widget build(BuildContext context) {
     return Align(
@@ -244,7 +253,7 @@ class SalaryNoticeFolded extends StatelessWidget {
               color: PayseColors.textSecondary,
             ),
             SizedBox(width: 6),
-            Text('월급 입금 확인 필요'),
+            KoText('월급 입금 확인 필요'),
             Icon(
               Icons.chevron_right,
               size: 16,
@@ -257,8 +266,12 @@ class SalaryNoticeFolded extends StatelessWidget {
   }
 }
 
-/// 2026-10-29: 월급 정보 편집 화면(01-2 '확인·수정'과 같은 화면)을 연다. 저장에 성공하면 화면을 닫고 응답 Snapshot을
+/// 월급 정보 편집 화면(01-2 '확인·수정'과 같은 화면)을 연다. 저장에 성공하면 화면을 닫고 응답 Snapshot을
 /// [onSnapshot]으로 넘긴 뒤 연 화면의 아래 [bottomGap] 위에 '월급 정보를 저장했어요'를 띄운다. 입금 확인으로 표현하지 않는다.
+///
+/// @created 2026-10-29
+/// @usedBy app_shell, accounts_screen
+/// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
 Future<void> openSalaryEditor(
   BuildContext context, {
   required FinancialSnapshot snapshot,
@@ -291,7 +304,7 @@ Future<void> openSalaryEditor(
     ..showSnackBar(
       SnackBar(
         key: const ValueKey('salary-saved'),
-        content: const Text('월급 정보를 저장했어요'),
+        content: const KoText('월급 정보를 저장했어요'),
         behavior: SnackBarBehavior.floating,
         margin: EdgeInsets.fromLTRB(PayseSpace.x4, 0, PayseSpace.x4, bottomGap),
       ),
