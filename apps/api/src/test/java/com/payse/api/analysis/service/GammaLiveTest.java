@@ -414,7 +414,7 @@ class GammaLiveTest {
         for (var entry : localProperties.entrySet()) {
             properties.put(GammaLocal.PREFIX + entry.getKey(), setting(entry.getValue()));
         }
-        if (!localQwen()) {
+        if (!localQwen() || deploymentProfile()) {
             properties.put(
                 GammaLocal.PREFIX + GammaLocal.LLM_FILE_PROPERTY,
                 setting(GammaLocal.ENV_LLM_FILE)
@@ -429,7 +429,7 @@ class GammaLiveTest {
      * @modified 2026-11-04 - 실제 배포 프로필과 제한된 독립 재검토 구성 선택
      */
     private void launch() {
-        boolean deployment = "approved".equals(System.getenv("PAYSE_GAMMA_DEPLOYMENT"));
+        boolean deployment = deploymentProfile();
         SpringApplication application = deployment
             ? new SpringApplication(PayseApiApplication.class)
             : new SpringApplication(PayseApiApplication.class, GammaLocalConfig.class);
@@ -626,6 +626,15 @@ class GammaLiveTest {
             return null;
         }
         return (ObjectNode) AnalysisJson.JSON.readTree(response.body());
+    }
+
+    /**
+     * 배포 프로필 검사는 운영 설정 파일과 Spring 구성을 함께 사용한다.
+     * @created 2026-12-05
+     * @usedBy configure, launch
+     */
+    private static boolean deploymentProfile() {
+        return GammaLocal.APPROVED.equals(System.getenv("PAYSE_GAMMA_DEPLOYMENT"));
     }
 
     /**

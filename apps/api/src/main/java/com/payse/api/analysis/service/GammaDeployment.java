@@ -47,15 +47,34 @@ import tools.jackson.databind.node.ObjectNode;
 @Profile("database & auth & finance & analysis & gamma-local")
 public class GammaDeployment {
     /**
+     * 감마 전용 설정을 한 번 읽어 준비 상태와 실제 요청이 같은 공급자를 사용하도록 한다.
+     * @created 2026-12-05
+     * @usedBy gammaReadiness, deployedGammaRuntime
+     */
+    @Bean
+    LlmSettings gammaLlmSettings(@Value("${payse.gamma-local.llm-file:}") String file) {
+        if (file.isBlank() || !Path.of(file).isAbsolute()) {
+            throw new IllegalStateException(ApiMessageConstants.GammaLocal.INCOMPLETE);
+        }
+        LlmSettings settings = LlmSettings.read(Path.of(file));
+        if (!settings.enabled()) {
+            throw new IllegalStateException(ApiMessageConstants.GammaLocal.INVALID_POLICY);
+        }
+        return settings;
+    }
+
+    /**
      * 설치 도구로 만든 비공개 상태 폴더를 명시적으로 선택한다.
      * @created 2026-11-04
      * @usedBy deployedGammaCapacity, deployedGammaRuntime
+     * @modified 2026-12-05 - 명시한 공급자의 준비 프로필을 선택
      */
     @Bean(destroyMethod = "close")
     AnalysisReadiness gammaReadiness(
-        @Value("${payse.gamma-local.state-directory:}") String directory
+        @Value("${payse.gamma-local.state-directory:}") String directory,
+        LlmSettings llm
     ) {
-        return new AnalysisReadiness(Path.of(directory));
+        return new AnalysisReadiness(Path.of(directory), llm);
     }
 
     /**
@@ -107,6 +126,7 @@ public class GammaDeployment {
      * 로컬 키 작업은 외부 비용이 없고 모델 호출에는 기존 DB 비용 장부를 그대로 적용한다.
      * @created 2026-11-04
      * @usedBy Spring 시험 구성
+     * @modified 2026-12-05 - 감마에서도 선택한 공급자의 단가와 응답 버전을 적용
      */
     @Bean
     @Primary
@@ -114,19 +134,19 @@ public class GammaDeployment {
         GammaLocalKeys keys,
         AnalysisReadiness readiness,
         AnalysisCosts costs,
-        @Value("${payse.gamma-local.llm-file:}") String file,
+        LlmSettings llm,
         @Value("${payse.gamma-local.project:}") String project,
         @Value("${payse.gamma-local.pricing:}") String version,
         @Value("${payse.gamma-local.source-version:}") String sourceVersion,
         @Value("${payse.analysis.settings-file:}") String kmsSettings
     ) {
         if (!kmsSettings.isBlank() || !validSource(sourceVersion)
-            || file.isBlank() || !Path.of(file).isAbsolute()
             || project.isBlank() || version.isBlank()) {
             throw new IllegalStateException(ApiMessageConstants.GammaLocal.INCOMPLETE);
         }
-        LlmSettings llm = LlmSettings.read(Path.of(file));
-        AnalysisPricing pricing = new AnalysisPricing(costs.policy(project, version), llm.model());
+        AnalysisPricing pricing = new AnalysisPricing(
+            costs.policy(project, version), llm.model(), llm.localQwen()
+        );
         ObjectNode profile = readiness.profile();
         if (!llm.enabled() || pricing.kmsMicros() != 0
             || !llm.model().equals(profile.path(Readiness.MODEL).asString())
@@ -149,7 +169,7 @@ public class GammaDeployment {
         ObjectNode versions = AnalysisJson.JSON.createObjectNode()
             .put(ApiFieldConstants.Analysis.MODEL, llm.model())
             .put(ApiFieldConstants.Analysis.PROMPT, analysis.promptVersion())
-            .put(ApiFieldConstants.Analysis.RESPONSE, GammaLocal.VERSION)
+            .put(ApiFieldConstants.Analysis.RESPONSE, llm.responseVersion(GammaLocal.VERSION))
             .put(ApiFieldConstants.Analysis.POLICY, version);
         var execution = new AnalysisRuntime.Execution(models, costs, pricing, project, version);
         String configuration = llm.configurationFingerprint() + keys.fingerprint()
