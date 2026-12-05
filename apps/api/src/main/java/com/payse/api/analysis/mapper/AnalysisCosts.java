@@ -49,6 +49,26 @@ public class AnalysisCosts {
     }
 
     /**
+     * 로컬 추론에서 외부 KMS를 사용할 때 키 호출의 승인 단가 한 항목만 읽는다.
+     * @created 2026-12-05
+     * @usedBy AnalysisConfiguration.analysisRuntime
+     */
+    public long kmsMicros(String project, String version) {
+        return transactions.run(() -> {
+            Object value = entityManager.createNativeQuery(
+                "SELECT (payse.analysis_cost_policy(?1, ?2)->'kmsMicros')::text"
+            ).setParameter(1, project).setParameter(2, version).getSingleResult();
+            if (value != null) {
+                var rate = AnalysisJson.JSON.readTree(value.toString());
+                if (rate.isIntegralNumber() && rate.canConvertToLong() && rate.asLong() > 0) {
+                    return rate.asLong();
+                }
+            }
+            throw new IllegalArgumentException(Execution.INVALID_PRICING);
+        });
+    }
+
+    /**
      * 작업·시도와 같은 트랜잭션에 최대 비용을 예약한다. 이 메서드는 커밋하지 않는다.
      * @created 2026-11-03
      * @usedBy AnalysisRuntime.reserve, reserveCall

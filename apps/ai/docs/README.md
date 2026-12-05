@@ -43,11 +43,11 @@ Git에 공유하는 [llm.properties.example](../config/llm.properties.example)�
 
 파일은 최대 16 KiB의 UTF-8 properties이며 중복·알 수 없는 키를 거절한다. 구성은 명시 로드 시 고정되므로 키 교체 후 새 구성을 로드해야 한다. 원문·키는 문자열 출력·예외에 포함하지 않는다. 파일 자체의 저장 암호화를 구현한 것은 아니므로 비공개 파일 권한이 필요하다.
 
-파일 읽기·팩토리 생성에는 통신이 없다. `enabled=true`는 설정 사용 조건이며 실제 유료 호출 승인·예산 검사·운영 활성화를 대신하지 않는다. 비공개 설정과 비용 장부를 연결하는 `AnalysisConfiguration`은 구현되어 있으며 기본 `AnalysisRuntime`은 전송을 거절한다. 실제 활성화에는 [분석 실행 설정](../../api/docs/analysis-runtime.md)의 공급자·KMS·비용 정책이 필요하다. 운영 연결 시 서버 설정에서 비공개 파일의 경로만 전달한다. 테스트의 `test-key`·`test-model`은 합성 값이며 개인 계정 정보가 아니다.
+파일 읽기·팩토리 생성에는 통신이 없다. `enabled=true`는 설정 사용 조건이며 실제 유료 호출 승인·예산 검사·운영 활성화를 대신하지 않는다. 비공개 설정과 비용 장부를 연결하는 `AnalysisConfiguration`은 구현되어 있으며 기본 `AnalysisRuntime`은 전송을 거절한다. Qwen의 로컬 계수와 생성은 모델 가격표 없이 실행한다. 일반 프로필은 KMS 키와 KMS 비용 정책을, 감마 로컬 프로필은 기존 로컬 키를 사용한다. [분석 실행 설정](../../api/docs/analysis-runtime.md) 운영 연결 시 서버 설정에서 비공개 파일의 경로만 전달한다. 테스트의 `test-key`·`test-model`은 합성 값이며 개인 계정 정보가 아니다.
 
 ## 사용과 검증
 
-분석 HTTP는 `AnalysisJobs` → `AnalysisRuntime` → `AnalysisService.analyzeForStorage`로 연결된다. API는 인증·소유권·현재 원천·재사용·동시성을 확인하고 DB 트랜잭션 밖에서 실행한 뒤 다시 권한·원천·삭제 상태를 검증해 암호화 저장한다. 저장용 AI 응답은 의미 출력과 개별 보존 정보를 함께 검증한다. 비용 예약·정산 장부는 구현되어 있으며 운영 활성화에는 실제 사용액·단가 확인과 비공개 설정이 필요하다. `ModelFactory`는 승인된 공급자 구현을 요청별 지침·스키마와 조합한다. OpenAI 구성에서는 고정 모델·키 공급자·추론 설정·상한으로 `provider.openai.OpenAiGateway`를 만든다. **서비스 생성만으로 외부 통신은 발생하지 않는다.** OpenAI의 입력 토큰 계수는 외부 전송이다. 다른 구현은 해당 모델의 로컬 계수를 사용할 수 있다.
+분석 HTTP는 `AnalysisJobs` → `AnalysisRuntime` → `AnalysisService.analyzeForStorage`로 연결된다. API는 인증·소유권·현재 원천·재사용·동시성을 확인하고 DB 트랜잭션 밖에서 실행한 뒤 다시 권한·원천·삭제 상태를 검증해 암호화 저장한다. 저장용 AI 응답은 의미 출력과 개별 보존 정보를 함께 검증한다. OpenAI와 외부 KMS 호출은 확인한 단가로 예산을 예약·정산한다. Qwen의 로컬 처리에는 분석 시도의 전송·완료 상태를 기록한다. `ModelFactory`는 승인된 공급자 구현을 요청별 지침·스키마와 조합한다. OpenAI 구성에서는 고정 모델·키 공급자·추론 설정·상한으로 `provider.openai.OpenAiGateway`를 만든다. **서비스 생성만으로 외부 통신은 발생하지 않는다.** OpenAI의 입력 토큰 계수는 외부 전송이다. 다른 구현은 해당 모델의 로컬 계수를 사용할 수 있다.
 
 저장한 응답만 필요할 때는 이 서비스에 다시 보내지 않는다. 기존 결과 반환·시도 합류는 API에서 처리한다. 원천으로 확인된 사실이나 사용자 정정은 모델로 다시 판정하지 않으며 유효 재사용 자격은 API에서 확인한다. 이 모듈에 합성 `verified=true`만 믿는 우회 경로는 없다.
 

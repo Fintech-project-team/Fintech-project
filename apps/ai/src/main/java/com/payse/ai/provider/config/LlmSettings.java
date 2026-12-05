@@ -337,7 +337,7 @@ public final class LlmSettings {
                 || outputLimit > AiConfigConstants.Llm.QWEN_OUTPUT_LIMIT) {
                 throw invalid();
             }
-            return QwenGateway.factory(localPort, apiKey, AiConfigConstants.Llm.QWEN_TIMEOUT_SECONDS, outputLimit);
+            return localFactory(outputLimit);
         }
         return (instructions, schema) -> new OpenAiGateway(
             http,
@@ -351,6 +351,18 @@ public final class LlmSettings {
             serviceTier,
             verbosity
         );
+    }
+
+    /**
+     * 고정된 로컬 엔진과 자격만 사용해 요청별 게이트웨이를 생성한다.
+     * @created 2026-12-05
+     * @usedBy LocalInference, LlmSettings.factory
+     */
+    public ModelFactory localFactory(int outputLimit) {
+        if (!enabled || !localQwen || outputLimit < 1 || outputLimit > AiConfigConstants.Llm.QWEN_OUTPUT_LIMIT) {
+            throw invalid();
+        }
+        return QwenGateway.factory(localPort, apiKey, AiConfigConstants.Llm.QWEN_TIMEOUT_SECONDS, outputLimit);
     }
 
     /**

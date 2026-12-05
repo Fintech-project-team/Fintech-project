@@ -190,7 +190,7 @@ class GammaLiveTest {
                     (System.nanoTime() - importStarted) / 1_000_000);
             }
             summary.put(GammaLocal.MAX_ACTIVE, maximumActive);
-            long modelCalls = admin.queryForObject(
+            long modelCalls = localDeployment() ? calls() : admin.queryForObject(
                 "SELECT count(*) FROM payse.analysis_cost_calls WHERE category='model' "
                     + "AND dispatched_at IS NOT NULL",
                 Long.class
@@ -200,6 +200,9 @@ class GammaLiveTest {
                 summary.put(GammaLocal.EVALUATION_COMPLETE, outcomes.size() == cases.size());
             } else {
                 assertEquals(3L, modelCalls);
+            }
+            if (localDeployment()) {
+                assertEquals(0L, admin.queryForObject("SELECT count(*) FROM payse.analysis_cost_calls", Long.class));
             }
             long kmsCalls = admin.queryForObject(
                 "SELECT count(*) FROM payse.analysis_cost_calls WHERE category='kms'",
@@ -404,15 +407,15 @@ class GammaLiveTest {
         var localProperties = Map.of(
             GammaLocal.KEY_FILE_PROPERTY,
             GammaLocal.ENV_KEY_FILE,
-            GammaLocal.PROJECT_PROPERTY,
-            GammaLocal.ENV_PROJECT,
-            GammaLocal.PRICING_PROPERTY,
-            GammaLocal.ENV_PRICING,
             GammaLocal.SOURCE_PROPERTY,
             GammaLocal.ENV_SOURCE_VERSION
         );
         for (var entry : localProperties.entrySet()) {
             properties.put(GammaLocal.PREFIX + entry.getKey(), setting(entry.getValue()));
+        }
+        if (!localDeployment()) {
+            properties.put(GammaLocal.PREFIX + GammaLocal.PROJECT_PROPERTY, setting(GammaLocal.ENV_PROJECT));
+            properties.put(GammaLocal.PREFIX + GammaLocal.PRICING_PROPERTY, setting(GammaLocal.ENV_PRICING));
         }
         if (!localQwen() || deploymentProfile()) {
             properties.put(
@@ -638,6 +641,15 @@ class GammaLiveTest {
     }
 
     /**
+     * 배포 Qwen의 전송은 비용 행 대신 실제 분석 시도에서 추적한다.
+     * @created 2026-12-05
+     * @usedBy configure, calls, verifiesLiveAnalysisAndEncryptedRecovery
+     */
+    private static boolean localDeployment() {
+        return localQwen() && deploymentProfile();
+    }
+
+    /**
      * 명시한 감마 로컬 모델 실행에만 계좌 연결과 새 세션 복구를 수행한다.
      * @created 2026-11-30
      * @usedBy verifiesLiveAnalysisAndEncryptedRecovery, executeCase, configure
@@ -660,11 +672,15 @@ class GammaLiveTest {
     }
 
     /**
-     * 모델 본문 없이 전송을 시작한 비용 행 수만 센다.
+     * 배포 Qwen은 전송한 분석 시도, 비용을 검증하는 구성은 전송한 비용 행을 센다.
      * @created 2026-11-03
      * @usedBy verifiesLiveAnalysisAndEncryptedRecovery
      */
     private long calls() {
+        if (localDeployment()) {
+            return admin.queryForObject(
+                "SELECT count(*) FROM payse.analysis_attempts WHERE dispatch_state <> 'notSent'", Long.class);
+        }
         return admin.queryForObject(
             "SELECT count(*) FROM payse.analysis_cost_calls WHERE dispatched_at IS NOT NULL",
             Long.class

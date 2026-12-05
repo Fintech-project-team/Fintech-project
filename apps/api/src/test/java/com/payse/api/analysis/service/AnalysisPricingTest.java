@@ -2,6 +2,10 @@ package com.payse.api.analysis.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.RETURNS_SELF;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -9,8 +13,12 @@ import static org.mockito.Mockito.when;
 import com.payse.ai.provider.dto.TokenUsage;
 import com.payse.api.ApiTestConstants.Execution;
 import com.payse.api.analysis.mapper.AnalysisCosts;
+import com.payse.api.auth.mapper.AuthTransactions;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.node.ObjectNode;
@@ -107,23 +115,35 @@ class AnalysisPricingTest {
     }
 
     /**
-     * 로컬 추론 비용 0을 장부에 보존하고 외부 모델·KMS의 단가 검증은 독립 적용한다.
-     * @created 2026-12-04
+     * 유료 모델은 단가를 비워 두거나 로컬 실행으로 오인할 수 없도록 0원 정책을 거절한다.
+     * @created 2026-12-05
      * @usedBy JUnit
      */
     @Test
-    void requiresZeroInferenceRatesOnlyForLocalQwen() {
-        ObjectNode policy = prices().put("inputMicrosPerMillion", 0).put("cachedMicrosPerMillion", 0)
+    void paidModelRejectsZeroInferenceRates() {
+        ObjectNode free = prices().put("inputMicrosPerMillion", 0).put("cachedMicrosPerMillion", 0)
             .put("outputMicrosPerMillion", 0).put("countingMicros", 0);
-        var pricing = new AnalysisPricing(policy, Execution.MODEL, true);
-        assertEquals(0, pricing.maximum());
-        assertEquals(0, pricing.cost(new TokenUsage(100, null, 10)));
-        assertEquals(11, pricing.kmsMicros());
-        assertThrows(IllegalArgumentException.class, () -> new AnalysisPricing(policy, Execution.MODEL));
-        for (String field : java.util.List.of("inputMicrosPerMillion", "cachedMicrosPerMillion",
-            "outputMicrosPerMillion", "countingMicros")) {
-            var charged = policy.deepCopy().put(field, 1);
-            assertThrows(IllegalArgumentException.class, () -> new AnalysisPricing(charged, Execution.MODEL, true));
+        assertThrows(IllegalArgumentException.class, () -> new AnalysisPricing(free, Execution.MODEL));
+    }
+
+    /**
+     * KMS 전용 정책의 JSON 숫자만 허용하고 미지정·문자열·범위 밖 단가를 거절한다.
+     * @created 2026-12-05
+     * @usedBy JUnit
+     */
+    @Test
+    void readsOnlyPositiveIntegralKmsRates() {
+        EntityManager entityManager = mock(EntityManager.class);
+        AuthTransactions transactions = mock(AuthTransactions.class);
+        doAnswer(call -> call.<Supplier<?>>getArgument(0).get()).when(transactions).run(any());
+        Query query = mock(Query.class, RETURNS_SELF);
+        when(entityManager.createNativeQuery(contains("->'kmsMicros'"))).thenReturn(query);
+        var costs = new AnalysisCosts(entityManager, transactions);
+        when(query.getSingleResult()).thenReturn("11");
+        assertEquals(11L, costs.kmsMicros(Execution.PROJECT, Execution.VERSION));
+        for (String invalid : new String[]{null, "null", "0", "-1", "1.5", "\"11\"", "9223372036854775808"}) {
+            when(query.getSingleResult()).thenReturn(invalid);
+            assertThrows(IllegalArgumentException.class, () -> costs.kmsMicros(Execution.PROJECT, Execution.VERSION));
         }
     }
 

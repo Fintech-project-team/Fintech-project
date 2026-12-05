@@ -5,9 +5,10 @@ payse.gamma-local.enabled=
 payse.gamma-local.llm-file=
 payse.gamma-local.key-file=
 payse.gamma-local.state-directory=
+# External OpenAI only. Local Qwen does not use a model billing project or tariff.
 payse.gamma-local.project=
 payse.gamma-local.pricing=
 payse.gamma-local.source-version=
 # Append analysis,gamma-local to the existing profiles only when the above are ready.
-# The llm.properties file uses enabled/provider/model/reasoningEffort/apiKey/apiKeyEnvFile.
+# For local Qwen, reference the existing engine llm.properties (localPort and localBearerFile).
 # Never put an API key or a local encryption key in this template.

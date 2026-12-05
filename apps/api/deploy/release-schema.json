@@ -42,6 +42,18 @@
     "auth_require_transaction",
     "auth_ip_request"
   ],
+  "localAnalysisPrerequisites": {
+    "tables": [
+      "analysis_results",
+      "analysis_jobs",
+      "analysis_attempts",
+      "analysis_items",
+      "analysis_commands",
+      "analysis_suppressions"
+    ],
+    "columns": [],
+    "functions": ["analysis_capacity", "analysis_source_guard"]
+  },
   "analysisPrerequisites": {
     "tables": [
       "analysis_results",

@@ -52,14 +52,14 @@ python -B apps/ai/tools/qwen_server.py status --key-file "D:/PAYSE-private/qwen.
 ## PAYSE API 전환
 
 1. 이 공급자를 포함한 서버 JAR와 일반 분석 프로필을 사용한다. 기존 OpenAI 설정을 보관하고 [Qwen 설정 예시](../config/qwen.properties.example)를 비공개 `llm.properties`로 복사한다. `enabled=true`, `localPort=18081`, `localBearerFile`에는 API 서비스가 읽을 수 있는 키 파일의 절대 경로를 지정한다. Windows properties 파일에는 경로 구분자로 `/`를 쓴다.
-2. 비공개 `analysis.properties`의 `llmSettingsFile`로 그 파일을 가리킨다. 운영 DB의 승인 비용 정책에 같은 모델 ID, 새 `pricingVersion`, `inputMicrosPerMillion=0`, `cachedMicrosPerMillion=0`, `outputMicrosPerMillion=0`, `countingMicros=0`을 등록한다. 시험에 사용한 요청 한도는 입력 12,000·출력 4,000토큰이다. 기존 사용액과 예약을 보존한다. 일반 계정은 기존 Google KMS 키·권한·토큰 공급과 양수 `kmsMicros`가 필요하다. [API 설정과 비용 장부](../../api/docs/analysis-runtime.md)
-3. 엔진의 `status`가 성공하면 준비한 설정으로 PAYSE API를 재기동한다. 처음에는 합성 계정으로 신규 작업 접수, 결과 저장과 재조회를 확인한다. 모델 ID·공개 규칙 버전·비용 정책 버전이 캐시를 구분한다. 운영에서 기존 공급자로 되돌릴 때는 보관한 설정과 해당 비용 정책을 함께 복구한 뒤 API를 재기동한다.
+2. 비공개 `analysis.properties`의 `llmSettingsFile`로 Qwen 설정을 가리킨다. 로컬 추론은 모델 가격표 없이 입력 12,000·출력 4,000토큰까지 처리한다. 일반 계정에는 기존 Google KMS 키·권한·토큰과 KMS 호출의 비용 정책이 필요하다. 정책은 양의 정수 `kmsMicros`만 담을 수 있다. [API 설정과 비용 장부](../../api/docs/analysis-runtime.md)
+3. 엔진의 `status`가 성공하면 준비한 설정으로 PAYSE API를 재기동한다. 처음에는 합성 계정으로 신규 작업 접수, 결과 저장과 재조회를 확인한다. 모델 ID·프롬프트·판독기 버전·로컬 실행 규격이 캐시를 구분한다. 운영에서 기존 공급자로 되돌릴 때는 보관한 설정과 해당 비용 정책을 함께 복구한 뒤 API를 재기동한다.
 
 현재 테스트폰 서버가 `gamma-local` 프로필이라면 그 키는 감마 한 계정 전용이다. 위의 전체 계정 전환에는 일반 분석 프로필과 운영 키 보호 설정이 필요하다.
 
 ## 테스트폰의 감마 전용 연결
 
-테스트폰이 `gamma-local`을 사용하면 감마 전용 원천 및 사용자 확인과 기존 상위 암호 키를 유지한다. 전용 서버 설정에서 `payse.gamma-local.llm-file`은 위 Qwen 설정을, `payse.gamma-local.pricing`은 Qwen 전용 비용 정책 버전을 선택한다. 감마 로컬 키와 모델의 외부 호출 단가는 모두 0이며 입력·출력 상한은 12,000·4,000이다. 기존 공급자의 예약·정산 기록을 보존한다.
+새 설치에서는 공급자로 `qwen`을 고른 뒤 설치된 엔진의 `llm.properties`를 지정한다. 기존 설치는 `payse.gamma-local.llm-file`로 같은 파일을 가리킨다. 감마 프로필은 기존 상위 키와 감마 원천에만 접근하며, `payse.gamma-local.project`와 `payse.gamma-local.pricing`을 생략할 수 있다. 작업 상태에서 실제 전송과 결과 검증을 추적한다. 이전 공급자의 단가와 정산 기록은 별도로 보관된다.
 
 시작 도구는 로컬 모델 목록과 준비 응답을 인증해 확인한다. 모델과 판독기 버전이 바뀌면 새 준비 지문을 기록하고, 같은 구성의 재시작은 준비 기록을 재사용한다. 상태의 모델 접근과 실제 분석 성공은 별도 항목이다. 실기기 연결에는 등록된 유효한 클라이언트 인증서가 필요하다.
 
