@@ -1,0 +1,25 @@
+{
+  "id": "PAYSE-CI-MAVEN-429-20261205",
+  "role": "integration",
+  "baseCommit": "67ab761b3d717510cb313138ea20489e07f0025b",
+  "branch": "fix/api/gamma-phone-qwen",
+  "allowedPaths": [
+    ".github/workflows/release.yml",
+    ".github/workflows/api.yml",
+    ".github/scripts/gradle_ci.py",
+    ".github/scripts/test_gradle_ci.py"
+  ],
+  "acceptance": [
+    "push와 pull_request의 API 검사가 같은 고정 Gradle 의존성 캐시와 다운로드 제한 대응을 사용한다.",
+    "Maven Central·Gradle 플러그인 저장소의 HTTP 429로 Gradle 설정 단계에서 실패했을 때만 최대 두 번 지연 후 재시도한다. 시작된 테스트·검증 오류·다른 호스트에는 즉시 원래 종료 코드를 반환한다.",
+    "실제 실패한 push 재실행 및 최종 커밋의 push와 pull_request 검사를 각각 확인한다."
+  ],
+  "readBefore": [
+    "AGENTS.md",
+    "docs/harness/GATE_MATRIX.md",
+    "docs/development-workflow.md",
+    "docs/toolchain.md",
+    "docs/harness/COMMIT_PR_POLICY.md",
+    "docs/ownership.md"
+  ]
+}
