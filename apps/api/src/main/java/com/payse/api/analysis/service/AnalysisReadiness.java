@@ -1,5 +1,6 @@
 package com.payse.api.analysis.service;
 
+import com.payse.ai.provider.config.LlmSettings;
 import com.payse.api.constants.ApiCodeConstants;
 import com.payse.api.constants.ApiConfigConstants.GammaLocal;
 import com.payse.api.constants.ApiConfigConstants;
@@ -38,6 +39,15 @@ final class AnalysisReadiness implements AutoCloseable {
      * @usedBy GammaDeployment.gammaReadiness, AnalysisReadinessTest
      */
     AnalysisReadiness(Path directory) {
+        this(directory, null);
+    }
+
+    /**
+     * 검증된 Qwen 설정을 명시하면 모델과 판독기 버전을 실제 준비 지문에 포함한다.
+     * @created 2026-12-05
+     * @usedBy GammaDeployment.gammaReadiness, AnalysisReadiness
+     */
+    AnalysisReadiness(Path directory, LlmSettings settings) {
         FileChannel opened = null;
         FileLock acquired = null;
         try {
@@ -62,6 +72,12 @@ final class AnalysisReadiness implements AutoCloseable {
             try (var resource = AnalysisReadiness.class
                 .getResourceAsStream(GammaLocal.PERFORMANCE)) {
                 profile = (ObjectNode) AnalysisJson.JSON.readTree(resource);
+            }
+            if (settings != null && settings.localQwen()) {
+                profile.put(Readiness.MODEL, settings.model());
+                profile.put(Readiness.RESPONSE_VERSION, settings.responseVersion(GammaLocal.VERSION));
+                // 한 분석이 GPU 슬롯을 나누어 사용하므로 다른 배치가 같은 슬롯을 선점하지 않게 한다.
+                profile.put(Readiness.PARALLELISM, 1);
             }
             String format = profile.path(Readiness.FORMAT).asString();
             String mode = profile.path(Readiness.AGENT).path(Readiness.MODE).asString();

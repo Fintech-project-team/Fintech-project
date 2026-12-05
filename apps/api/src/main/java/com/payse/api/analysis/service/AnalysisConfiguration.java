@@ -46,6 +46,7 @@ public class AnalysisConfiguration {
      * @usedBy Spring 생성자 주입
      * @modified 2026-11-03 - 명시 설정·비용 장부 연결 및 Google KMS 양수 단가 확인
      * @modified 2026-11-04 - 실제 프롬프트 내용 지문을 재사용 버전에 연결
+     * @modified 2026-12-04 - 일반 계정 실행에서 로컬 모델의 가격·응답 버전을 선택
      */
     @Bean
     @ConditionalOnMissingBean(AnalysisRuntime.class)
@@ -65,31 +66,26 @@ public class AnalysisConfiguration {
             throw new IllegalArgumentException(ApiMessageConstants.Execution.INVALID_SETTINGS);
         }
         settings.kmsToken();
-        AnalysisPricing pricing = new AnalysisPricing(
-            costs.policy(settings.project(), settings.pricingVersion()),
-            llm.model()
-        );
-        if (pricing.kmsMicros() <= 0) {
-            throw new IllegalArgumentException(ApiMessageConstants.Execution.INVALID_PRICING);
-        }
         HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
         ProviderHttp http = new ProviderHttp(client, Duration.ofSeconds(60), 1048576);
-        ModelFactory models = llm.factory(http, pricing.inputLimit(), pricing.outputLimit());
-        CostedKeys keys = new CostedKeys(
-            new GoogleKms(http, settings::kmsToken, settings.kmsKey()),
-            costs,
-            settings.project(),
-            settings.pricingVersion(),
-            pricing.kmsMicros()
+        if (llm.localQwen()) {
+            long kmsRate = costs.kmsMicros(settings.project(), settings.pricingVersion());
+            EnvelopeCipher cipher = cloudCipher(settings, costs, http, kmsRate);
+            return LocalInference.runtime(llm, cipher, java.util.function.UnaryOperator.identity(), null);
+        }
+        AnalysisPricing pricing = new AnalysisPricing(
+            costs.policy(settings.project(), settings.pricingVersion()), llm.model()
         );
+        EnvelopeCipher cipher = cloudCipher(settings, costs, http, pricing.kmsMicros());
+        ModelFactory models = llm.factory(http, pricing.inputLimit(), pricing.outputLimit());
         var analysis = new AnalysisService(models, pricing.inputLimit());
         var versions = AnalysisJson.JSON.createObjectNode()
             .put(ApiFieldConstants.Analysis.MODEL, llm.model())
             .put(ApiFieldConstants.Analysis.PROMPT, analysis.promptVersion())
-            .put(ApiFieldConstants.Analysis.RESPONSE, Execution.RESPONSE_VERSION)
+            .put(ApiFieldConstants.Analysis.RESPONSE, llm.responseVersion(Execution.RESPONSE_VERSION))
             .put(ApiFieldConstants.Analysis.POLICY, settings.pricingVersion());
         var execution = new AnalysisRuntime.Execution(
             models,
@@ -100,10 +96,24 @@ public class AnalysisConfiguration {
         );
         return new AnalysisRuntime(
             analysis,
-            new EnvelopeCipher(keys),
+            cipher,
             versions,
             execution
         );
+    }
+
+    /**
+     * 일반 계정의 암호화·복호화는 승인된 양수 KMS 단가와 독립 비용 장부를 사용한다.
+     * @created 2026-12-05
+     * @usedBy analysisRuntime
+     */
+    private EnvelopeCipher cloudCipher(AnalysisSettings settings, AnalysisCosts costs, ProviderHttp http, long kmsRate) {
+        if (kmsRate <= 0) {
+            throw new IllegalArgumentException(ApiMessageConstants.Execution.INVALID_PRICING);
+        }
+        var keys = new CostedKeys(new GoogleKms(http, settings::kmsToken, settings.kmsKey()),
+            costs, settings.project(), settings.pricingVersion(), kmsRate);
+        return new EnvelopeCipher(keys);
     }
 
     /**

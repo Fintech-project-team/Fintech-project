@@ -4,6 +4,8 @@ import com.payse.ai.constants.AiConfigConstants;
 import com.payse.ai.constants.AiMessageConstants;
 import com.payse.ai.provider.ModelFactory;
 import com.payse.ai.provider.openai.OpenAiGateway;
+import com.payse.ai.provider.qwen.GroundedRows;
+import com.payse.ai.provider.qwen.QwenGateway;
 import com.payse.ai.transport.ProviderHttp;
 import java.io.IOException;
 import java.io.StringReader;
@@ -23,6 +25,7 @@ import java.util.regex.Pattern;
  * 명시한 비공개 설정과 키 파일만 읽는다. 프로세스 환경·Codex 자격을 탐색하지 않는다.
  * @created 2026-11-01
  * @usedBy LlmSettingsTest, AnalysisConfiguration.analysisRuntime
+ * @modified 2026-12-04 - 로컬 Qwen 전용 설정·키 파일·버전 분리
  * @modified 2026-11-03 - 명시적 env 키 파일 참조 지원
  */
 public final class LlmSettings {
@@ -37,6 +40,11 @@ public final class LlmSettings {
         AiConfigConstants.Llm.API_KEY,
         AiConfigConstants.Llm.REASONING_EFFORT
     );
+    private static final Set<String> QWEN_KEYS = Set.of(
+        AiConfigConstants.Llm.ENABLED, AiConfigConstants.Llm.PROVIDER, AiConfigConstants.Llm.MODEL,
+        AiConfigConstants.Llm.REASONING_EFFORT, AiConfigConstants.Llm.LOCAL_PORT,
+        AiConfigConstants.Llm.LOCAL_BEARER_FILE
+    );
     private static final Set<String> EFFORTS = Set.of(
         AiConfigConstants.Llm.EFFORT_NONE,
         AiConfigConstants.Llm.EFFORT_LOW,
@@ -46,6 +54,8 @@ public final class LlmSettings {
         AiConfigConstants.Llm.EFFORT_MAX
     );
     private final boolean enabled;
+    private final boolean localQwen;
+    private final int localPort;
     private final String model;
     private final String apiKey;
     private final String effort;
@@ -54,13 +64,17 @@ public final class LlmSettings {
      * 값·공급자를 검증하고 설정을 고정한다. 활성화되지 않은 구성은 호출에 사용할 수 없다.
      * @created 2026-11-01
      * @usedBy read
+     * @modified 2026-12-04 - 공급자별 키 조합과 로컬 엔진 포트 검증
      * @modified 2026-11-02 - 계약 문자열 상수 분리; 용도별 통합 상수 참조; 제어문 본문 구분
      * @modified 2026-11-03 - 선택적 키 파일과 기존 직접 설정을 상호 배타적으로 검증
      */
     private LlmSettings(Properties values) {
         Set<String> keys = new HashSet<>(values.stringPropertyNames());
-        keys.remove(AiConfigConstants.Llm.API_KEY_ENV_FILE);
-        if (!keys.equals(KEYS)) {
+        localQwen = AiConfigConstants.Llm.QWEN.equals(values.getProperty(AiConfigConstants.Llm.PROVIDER));
+        if (!localQwen) {
+            keys.remove(AiConfigConstants.Llm.API_KEY_ENV_FILE);
+        }
+        if (!keys.equals(localQwen ? QWEN_KEYS : KEYS)) {
             throw invalid();
         }
         String flag = values.getProperty(AiConfigConstants.Llm.ENABLED);
@@ -72,16 +86,24 @@ public final class LlmSettings {
         enabled = Boolean.parseBoolean(flag);
         model = values.getProperty(AiConfigConstants.Llm.MODEL);
         effort = values.getProperty(AiConfigConstants.Llm.REASONING_EFFORT);
-        if (enabled
-            && (!AiConfigConstants.Llm.OPENAI
-                .equals(values.getProperty(AiConfigConstants.Llm.PROVIDER))
-                || !model.matches(AiConfigConstants.Llm.MODEL_PATTERN)
-                || !EFFORTS.contains(effort))) {
-            throw invalid();
-        }
-        apiKey = enabled ? credential(values) : "";
-        if (enabled && !apiKey.matches(AiConfigConstants.Llm.BEARER_PATTERN)) {
-            throw invalid();
+        if (enabled && localQwen) {
+            String port = values.getProperty(AiConfigConstants.Llm.LOCAL_PORT);
+            if (!AiConfigConstants.Llm.QWEN_MODEL.equals(model) || !AiConfigConstants.Llm.EFFORT_NONE.equals(effort)
+                || !port.matches("[1-9][0-9]{0,4}") || Integer.parseInt(port) > 65535) {
+                throw invalid();
+            }
+            localPort = Integer.parseInt(port);
+            apiKey = localCredential(values.getProperty(AiConfigConstants.Llm.LOCAL_BEARER_FILE));
+        } else {
+            localPort = 0;
+            if (enabled && (!AiConfigConstants.Llm.OPENAI.equals(values.getProperty(AiConfigConstants.Llm.PROVIDER))
+                || !model.matches(AiConfigConstants.Llm.MODEL_PATTERN) || !EFFORTS.contains(effort))) {
+                throw invalid();
+            }
+            apiKey = enabled ? credential(values) : "";
+            if (enabled && !apiKey.matches(AiConfigConstants.Llm.BEARER_PATTERN)) {
+                throw invalid();
+            }
         }
     }
 
@@ -104,6 +126,45 @@ public final class LlmSettings {
         } catch (IOException | IllegalArgumentException | SecurityException failure) {
             throw invalid();
         }
+    }
+
+    /**
+     * 명시된 전용 로컬 엔진 키만 읽는다. OpenAI 환경 파일을 검색하지 않는다.
+     * @created 2026-12-04
+     * @usedBy LlmSettings
+     */
+    private static String localCredential(String location) {
+        Path file = Path.of(location);
+        if (!file.isAbsolute() || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw invalid();
+        }
+        try {
+            String token = text(file, LinkOption.NOFOLLOW_LINKS).strip();
+            if (!token.matches(AiConfigConstants.Llm.LOCAL_KEY_PATTERN)) {
+                throw invalid();
+            }
+            return token;
+        } catch (IOException error) {
+            throw invalid();
+        }
+    }
+
+    /**
+     * API가 로컬 추론에 맞는 토큰 가격 정책과 결과 버전을 선택하게 한다.
+     * @created 2026-12-04
+     * @usedBy AnalysisConfiguration.analysisRuntime
+     */
+    public boolean localQwen() {
+        return localQwen;
+    }
+
+    /**
+     * 로컬에서는 판독기·규칙·문맥 수까지 결과 재사용 조건에 포함한다.
+     * @created 2026-12-04
+     * @usedBy AnalysisConfiguration.analysisRuntime, configurationFingerprint
+     */
+    public String responseVersion(String defaultVersion) {
+        return localQwen ? "separate-" + GroundedRows.version(AiConfigConstants.Llm.QWEN_SLOTS) : defaultVersion;
     }
 
     /**
@@ -205,12 +266,16 @@ public final class LlmSettings {
      * 자격 회전 시 연결 확인을 무효화하며 자격 자체를 노출하지 않는다.
      * @created 2026-11-04
      * @usedBy GammaDeployment.deployedGammaRuntime
+     * @modified 2026-12-04 - 로컬 엔진 설정과 판독기 지문 포함
      * @modified 2026-11-04 - 명시 표준 처리 정책을 일회성 준비 지문에 포함
      */
     public String configurationFingerprint() {
         try {
             String material = model + "\n" + effort + "\n"
                 + AiConfigConstants.OpenAi.SERVICE_DEFAULT + "\n" + apiKey;
+            if (localQwen) {
+                material += "\n" + AiConfigConstants.Llm.QWEN + "\n" + localPort + "\n" + responseVersion("");
+            }
             byte[] hash = java.security.MessageDigest
                 .getInstance(AiConfigConstants.Llm.FINGERPRINT_ALGORITHM)
                 .digest(material.getBytes(StandardCharsets.UTF_8));
@@ -249,6 +314,7 @@ public final class LlmSettings {
      * 명시 비교의 응답 길이만 전달한다. 미지정 요청의 공급자 기본 동작은 유지한다.
      * @created 2026-11-04
      * @usedBy GammaLocalConfig.gammaRuntime, LlmSettings.factory
+     * @modified 2026-12-04 - Qwen을 요청별 로컬 팩토리에 연결
      */
     public ModelFactory factory(
         ProviderHttp http,
@@ -265,6 +331,14 @@ public final class LlmSettings {
             throw new IllegalArgumentException(AiMessageConstants.Llm.MISSING_LIMITS);
         }
 
+        if (localQwen) {
+            if (!AiConfigConstants.OpenAi.SERVICE_DEFAULT.equals(serviceTier) || verbosity != null
+                || inputLimit > AiConfigConstants.Llm.QWEN_INPUT_LIMIT
+                || outputLimit > AiConfigConstants.Llm.QWEN_OUTPUT_LIMIT) {
+                throw invalid();
+            }
+            return localFactory(outputLimit);
+        }
         return (instructions, schema) -> new OpenAiGateway(
             http,
             () -> apiKey,
@@ -277,6 +351,18 @@ public final class LlmSettings {
             serviceTier,
             verbosity
         );
+    }
+
+    /**
+     * 고정된 로컬 엔진과 자격만 사용해 요청별 게이트웨이를 생성한다.
+     * @created 2026-12-05
+     * @usedBy LocalInference, LlmSettings.factory
+     */
+    public ModelFactory localFactory(int outputLimit) {
+        if (!enabled || !localQwen || outputLimit < 1 || outputLimit > AiConfigConstants.Llm.QWEN_OUTPUT_LIMIT) {
+            throw invalid();
+        }
+        return QwenGateway.factory(localPort, apiKey, AiConfigConstants.Llm.QWEN_TIMEOUT_SECONDS, outputLimit);
     }
 
     /**

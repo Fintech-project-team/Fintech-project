@@ -236,6 +236,43 @@ public final class AiFieldConstants {
         }
     }
 
+    /**
+     * 로컬 llama.cpp 서버의 JSON 필드 이름을 보관한다.
+     * @created 2026-12-04
+     * @usedBy QwenGateway
+     */
+    public static final class Qwen {
+        public static final String DATA = "data";
+        public static final String ID = "id";
+        public static final String MESSAGES = "messages";
+        public static final String ROLE = "role";
+        public static final String CONTENT = "content";
+        public static final String PROMPT = "prompt";
+        public static final String ADD_SPECIAL = "add_special";
+        public static final String PARSE_SPECIAL = "parse_special";
+        public static final String TOKENS = "tokens";
+        public static final String PREDICT_LIMIT = "n_predict";
+        public static final String TEMPERATURE = "temperature";
+        public static final String SEED = "seed";
+        public static final String CACHE_PROMPT = "cache_prompt";
+        public static final String STREAM = "stream";
+        public static final String GRAMMAR = "grammar";
+        public static final String INDEX = "index";
+        public static final String PREDICTED = "tokens_predicted";
+        public static final String EVALUATED = "tokens_evaluated";
+        public static final String STOP = "stop";
+        public static final String TRUNCATED = "truncated";
+        public static final String STOP_TYPE = "stop_type";
+
+        /**
+         * 정적 프로토콜 이름만 보관한다.
+         * @created 2026-12-04
+         * @usedBy 없음: 상수 참조 전용
+         */
+        private Qwen() {
+        }
+    }
+
     // 공급자 HTTP 전송
     /**
      * 공급자 HTTP 전송에 속하는 값만 제공한다.

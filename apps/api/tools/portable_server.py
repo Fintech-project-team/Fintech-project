@@ -142,8 +142,8 @@ def schema_query(schema):
         if any(not re.fullmatch(r'[A-Za-z0-9_.-]{1,120}', value) for value in (project, version)):
             raise ValueError('Invalid analysis policy identity')
         policy = f"payse.analysis_cost_policy('{project}', '{version}')"
-        for name, value in (('model', 'gpt-6-luna'), ('inputLimit', '12000'),
-                            ('outputLimit', '4000'), ('kmsMicros', '0')):
+        expected = {'model': ai_setup.OPENAI_MODEL, 'inputLimit': '12000', 'outputLimit': '4000', 'kmsMicros': '0'}
+        for name, value in expected.items():
             conditions.append(f"({policy}->>'{name}')='{value}'")
     return ("BEGIN READ ONLY; SET LOCAL ROLE payse_runtime; SELECT CASE WHEN (" + ') AND ('.join(conditions)
             + ") THEN 'READY' ELSE 'INCOMPATIBLE' END FROM pg_roles WHERE rolname=session_user; ROLLBACK;")
@@ -187,12 +187,14 @@ def preflight(settings, properties, schema):
         raise RuntimeError('Insufficient physical or commit memory; server unchanged')
     checked_schema = dict(schema)
     if ai_setup.selected(properties):
-        optional = schema.get('analysisPrerequisites')
-        if not optional:
-            raise ValueError('Release does not declare AI database prerequisites')
-        checked_schema = {key: list(schema.get(key, [])) + list(optional.get(key, []))
+        local = ai_setup.read_model(properties[ai_setup.PREFIX + 'llm-file'])['provider'] == 'qwen'
+        prerequisites = schema.get('localAnalysisPrerequisites' if local else 'analysisPrerequisites')
+        if not prerequisites:
+            raise ValueError('Release does not declare prerequisites for the selected AI provider')
+        checked_schema = {key: list(schema.get(key, [])) + list(prerequisites.get(key, []))
                           for key in ('tables', 'columns', 'functions')}
-        checked_schema['analysisPolicy'] = [properties[ai_setup.PREFIX + key] for key in ('project', 'pricing')]
+        if not local:
+            checked_schema['analysisPolicy'] = [properties[ai_setup.PREFIX + key] for key in ('project', 'pricing')]
     database_check(settings, properties, checked_schema)
     return {'port': port, 'maxHeapMiB': heap, 'memory': available, 'dbPrerequisites': 'PASS_READ_ONLY_CATALOG'}
 

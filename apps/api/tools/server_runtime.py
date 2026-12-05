@@ -63,7 +63,7 @@ def write_json(path, value):
 
 
 @contextmanager
-def lock(home):
+def lock(home, *, wait_seconds=0):
     """2026-11-02: 설치별 단일 작업만 허용하며 프로세스 종료 시 OS가 잠금을 회수한다. 사용: start·stop·deploy."""
     with (Path(home) / '.control.lock').open('a+b') as stream:
         stream.seek(0, os.SEEK_END)
@@ -71,15 +71,20 @@ def lock(home):
             stream.write(b'0')
             stream.flush()
         stream.seek(0)
-        try:
-            if os.name == 'nt':
-                import msvcrt
-                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as error:
-            raise RuntimeError('Another server operation holds the installation lock') from error
+        deadline = time.monotonic() + wait_seconds
+        while True:
+            try:
+                if os.name == 'nt':
+                    import msvcrt
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError as error:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError('Another server operation holds the installation lock') from error
+                time.sleep(0.1)
         try:
             yield
         finally:
@@ -159,9 +164,10 @@ def owns_listener(record, port):
                                 for connection in process.net_connections(kind='tcp')))
 
 
-def launch(argv, home, log):
-    """2026-11-02: 숨긴 독립 프로세스로 Java를 시작하며 inherited 설정 덮어쓰기를 제거한다. 사용: start."""
-    environment = {key: value for key, value in os.environ.items()
+def launch(argv, home, log, *, environment=None):
+    """2026-11-02: 독립 콘솔로 서비스를 시작하고 상속 환경의 설정 덮어쓰기를 제거한다. 사용: API·Qwen start."""
+    source = os.environ if environment is None else environment
+    environment = {key: value for key, value in source.items()
                    if not key.upper().startswith(('PAYSE_', 'SPRING_'))
                    and key.upper() not in ('JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS', '_JAVA_OPTIONS', 'LC_ALL')}
     options = {'cwd': home, 'env': environment, 'stdin': subprocess.DEVNULL,
@@ -199,7 +205,7 @@ def signal_windows(record):
     kernel = ctypes.WinDLL('kernel32', use_last_error=True)
     kernel.FreeConsole()
     if not kernel.AttachConsole(int(record['pid'])):
-        raise RuntimeError('Cannot attach to the owned Java console; no force-kill attempted')
+        raise RuntimeError('Cannot attach to the owned service console; no force-kill attempted')
     try:
         members = (ctypes.c_ulong * 64)()
         count = kernel.GetConsoleProcessList(members, 64)
@@ -208,7 +214,7 @@ def signal_windows(record):
         if owned_process(record) is None:
             return
         if not kernel.SetConsoleCtrlHandler(None, True) or not kernel.GenerateConsoleCtrlEvent(0, 0):
-            raise RuntimeError('Normal Java stop signal failed')
+            raise RuntimeError('Normal service stop signal failed')
         time.sleep(0.1)
     finally:
         kernel.FreeConsole()
