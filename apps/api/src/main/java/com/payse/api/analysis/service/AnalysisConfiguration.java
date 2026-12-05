@@ -46,6 +46,7 @@ public class AnalysisConfiguration {
      * @usedBy Spring 생성자 주입
      * @modified 2026-11-03 - 명시 설정·비용 장부 연결 및 Google KMS 양수 단가 확인
      * @modified 2026-11-04 - 실제 프롬프트 내용 지문을 재사용 버전에 연결
+     * @modified 2026-12-04 - 일반 계정 실행에서 로컬 모델의 가격·응답 버전을 선택
      */
     @Bean
     @ConditionalOnMissingBean(AnalysisRuntime.class)
@@ -67,7 +68,8 @@ public class AnalysisConfiguration {
         settings.kmsToken();
         AnalysisPricing pricing = new AnalysisPricing(
             costs.policy(settings.project(), settings.pricingVersion()),
-            llm.model()
+            llm.model(),
+            llm.localQwen()
         );
         if (pricing.kmsMicros() <= 0) {
             throw new IllegalArgumentException(ApiMessageConstants.Execution.INVALID_PRICING);
@@ -89,7 +91,7 @@ public class AnalysisConfiguration {
         var versions = AnalysisJson.JSON.createObjectNode()
             .put(ApiFieldConstants.Analysis.MODEL, llm.model())
             .put(ApiFieldConstants.Analysis.PROMPT, analysis.promptVersion())
-            .put(ApiFieldConstants.Analysis.RESPONSE, Execution.RESPONSE_VERSION)
+            .put(ApiFieldConstants.Analysis.RESPONSE, llm.responseVersion(Execution.RESPONSE_VERSION))
             .put(ApiFieldConstants.Analysis.POLICY, settings.pricingVersion());
         var execution = new AnalysisRuntime.Execution(
             models,

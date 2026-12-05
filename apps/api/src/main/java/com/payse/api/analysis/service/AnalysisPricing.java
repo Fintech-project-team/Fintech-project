@@ -29,6 +29,15 @@ public final class AnalysisPricing {
      * @modified 2026-11-03 - 외부 키 호출이 없는 구성의 명시적 0원 단가 허용
      */
     public AnalysisPricing(ObjectNode policy, String model) {
+        this(policy, model, false);
+    }
+
+    /**
+     * 자체 Qwen 엔진에는 외부 모델·계수 요금 0을 명시해야 하며 KMS 요금은 독립 검증한다.
+     * @created 2026-12-04
+     * @usedBy AnalysisConfiguration.analysisRuntime, AnalysisPricing
+     */
+    public AnalysisPricing(ObjectNode policy, String model, boolean localQwen) {
         Set<String> expected = Set.of(
             Execution.MODEL,
             Execution.INPUT_RATE,
@@ -51,7 +60,10 @@ public final class AnalysisPricing {
         kmsMicros = number(policy, Execution.KMS_COST);
         long inputs = number(policy, Execution.INPUT_LIMIT);
         long outputs = number(policy, Execution.OUTPUT_LIMIT);
-        if (inputRate == 0 || outputRate == 0 || cachedRate > inputRate
+        boolean invalidRates = localQwen
+            ? inputRate != 0 || cachedRate != 0 || outputRate != 0 || countingMicros != 0
+            : inputRate == 0 || outputRate == 0 || cachedRate > inputRate;
+        if (invalidRates
             || inputs < 1 || inputs > 200000 || outputs < 1 || outputs > 32000) {
             throw invalid();
         }
