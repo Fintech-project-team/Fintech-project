@@ -38,6 +38,30 @@ jobs:
       - run: python -B -m unittest discover -s apps/api/tests -p test_release_server.py
       - run: python -B -m unittest discover -s apps/api/tests -p test_portable_server.py
       - run: python -B -m unittest discover -s apps/api/tests -p test_server_runtime.py
+      - run: python -B -m unittest discover -s apps/ai/testing -p test_qwen_control.py
+      - name: Install and update Windows Qwen shortcuts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'qwen private'
+          $desktop = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'qwen desktop')
+          $model = New-Item -ItemType File -Path (Join-Path $env:RUNNER_TEMP 'fixture.gguf')
+          $python = (Get-Command python.exe).Source
+          $params = @{ Root = $root; DesktopDirectory = $desktop.FullName; Python = $python; Server = $python; Model = $model.FullName; Device = 'none' }
+          & ./apps/ai/tools/Install-QwenControls.ps1 @params
+          $key = Join-Path $root 'bearer.key'
+          $original = (Get-FileHash -LiteralPath $key).Hash
+          & ./apps/ai/tools/Install-QwenControls.ps1 @params
+          if ($original -ne (Get-FileHash -LiteralPath $key).Hash) { throw 'Unexpected key rotation' }
+          $shell = New-Object -ComObject WScript.Shell
+          $launcher = Join-Path $root 'qwen.cmd'
+          $actions = @{'PAYSE AI 시작'='start-window'; 'PAYSE AI 종료'='stop-window'; 'PAYSE AI 상태'='monitor'}
+          foreach ($name in $actions.Keys) {
+            $link = $shell.CreateShortcut((Join-Path $desktop.FullName ($name + '.lnk')))
+            if ($link.TargetPath -ne $launcher -or $link.Arguments -ne $actions[$name]) { throw 'Shortcut mismatch' }
+          }
+          $state = & $launcher status --json | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $state.phase -ne 'stopped' -or $null -ne $state.pid) { throw 'Unexpected fresh engine state' }
       - name: Existing Windows installation transaction checks
         if: runner.os == 'Windows'
         shell: pwsh

@@ -1,0 +1,18 @@
+{
+  "id": "PAYSE-QWEN-CONTROL-CI-20261205",
+  "role": "integration",
+  "baseCommit": "18b94f83b062dca99320f8cec61716938c2358bd",
+  "branch": "feat/ai/local-llm-smoke",
+  "allowedPaths": [".github/workflows/release.yml"],
+  "acceptance": [
+    "Windows·macOS·Linux에서 Qwen 수명주기 회귀 검사를 실행한다.",
+    "Windows에서는 임시 바탕 화면에 실제 설치와 재설치를 실행하고, 기존 키 보존 및 시작 전 상태를 확인한다. CI는 모델을 내려받거나 운영 서버를 조작하지 않는다."
+  ],
+  "readBefore": [
+    "docs/development-workflow.md",
+    "docs/toolchain.md",
+    "docs/harness/COMMIT_PR_POLICY.md",
+    "apps/ai/docs/qwen-server.md",
+    "apps/api/deploy/continuous-delivery.md"
+  ]
+}
