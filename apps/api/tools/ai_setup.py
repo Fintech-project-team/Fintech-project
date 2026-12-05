@@ -15,6 +15,8 @@ import server_runtime as runtime
 
 
 PREFIX = 'payse.gamma-local.'
+OPENAI_MODEL = 'gpt-6-luna'
+QWEN_MODEL = 'qwen3.5-9b-q4km-03b74727'
 FIELDS = ('enabled', 'llm-file', 'key-file', 'state-directory', 'project', 'pricing', 'source-version')
 
 
@@ -41,6 +43,17 @@ def regular(path, outside=True):
 
 def credential(values):
     """2026-11-04: 명시적으로 선택한 자격만 메모리에서 읽는다. 반환값을 출력하지 않는다."""
+    if values.get('provider') == 'qwen':
+        path = Path(values['localBearerFile'])
+        if not path.is_absolute():
+            raise ValueError('Local Qwen requires an absolute bearer file')
+        key_file = regular(path)
+        if key_file.stat().st_size > 128:
+            raise ValueError('Invalid local Qwen credential')
+        key = key_file.read_text(encoding='ascii').strip()
+        if not re.fullmatch(r'[a-f0-9]{64}', key):
+            raise ValueError('Invalid local Qwen credential')
+        return key
     key = values.get('apiKey', '')
     if values.get('apiKeyEnvFile'):
         if key:
@@ -76,13 +89,45 @@ def validate(properties):
     if not state.is_dir():
         raise ValueError('Prepare the private AI state directory first')
     llm = release.properties(regular(properties[PREFIX + 'llm-file']))
-    required = {'enabled', 'provider', 'model', 'apiKey', 'reasoningEffort'}
-    if (set(llm) - {'apiKeyEnvFile'} != required
-            or llm.get('enabled') != 'true' or llm.get('provider') != 'openai'
-            or llm.get('model') != 'gpt-6-luna' or llm.get('reasoningEffort') != 'none'):
+    common = {'enabled', 'provider', 'model', 'reasoningEffort'}
+    if llm.get('enabled') != 'true' or llm.get('reasoningEffort') != 'none':
+        raise ValueError('AI settings differ from the validated gamma profile')
+    if llm.get('provider') == 'qwen':
+        if (set(llm) != common | {'localPort', 'localBearerFile'} or llm['model'] != QWEN_MODEL
+                or not re.fullmatch(r'[1-9][0-9]{0,4}', llm['localPort']) or int(llm['localPort']) > 65535):
+            raise ValueError('Invalid local Qwen settings')
+    elif (llm.get('provider') != 'openai' or llm.get('model') != OPENAI_MODEL
+            or set(llm) - {'apiKeyEnvFile'} != common | {'apiKey'}):
         raise ValueError('AI settings differ from the validated gamma profile')
     credential(llm)
     return {'enabled': True, 'state': state, 'llm': llm}
+
+
+def connection_fingerprint(llm, key):
+    """Bind access checks to the selected model, credential and (for Qwen) local endpoint."""
+    identity = llm['model'] + '\n' + key
+    if llm['provider'] == 'qwen':
+        identity += '\nqwen\n' + llm['localPort']
+    return hashlib.sha256(identity.encode()).hexdigest()
+
+
+def probe_model(llm, key, opener):
+    """Inspect model metadata and local readiness without generating or following redirects."""
+    def document(url):
+        request = Request(url, headers={'Authorization': 'Bearer ' + key})
+        with opener.open(request, timeout=8) as response:
+            raw = response.read(32769)
+            if response.status != 200 or len(raw) > 32768:
+                return {}
+            value = json.loads(raw)
+            return value if isinstance(value, dict) else {}
+
+    if llm['provider'] == 'qwen':
+        base = 'http://127.0.0.1:' + llm['localPort']
+        models = document(base + '/v1/models').get('data')
+        return (isinstance(models, list) and len(models) == 1 and isinstance(models[0], dict)
+                and models[0].get('id') == QWEN_MODEL and document(base + '/health').get('status') == 'ok')
+    return document('https://api.openai.com/v1/models/' + llm['model']).get('id') == OPENAI_MODEL
 
 
 def probe(properties, force=False, opener=None):
@@ -92,22 +137,18 @@ def probe(properties, force=False, opener=None):
         return {'status': 'DISABLED'}
     llm = config['llm']
     key = credential(llm)
-    fingerprint = hashlib.sha256((llm['model'] + '\n' + key).encode()).hexdigest()
+    fingerprint = connection_fingerprint(llm, key)
     target = config['state'] / 'ai-connection.json'
     with runtime.lock(config['state']):
         previous = read(target)
-        if (not force and previous.get('credentialFingerprint') == fingerprint
+        if (llm['provider'] != 'qwen' and not force and previous.get('credentialFingerprint') == fingerprint
                 and previous.get('status') == 'MODEL_ACCESSIBLE' and previous.get('checkedAt')):
             return dict(previous, reused=True)
         opener = opener or build_opener(ProxyHandler({}), NoRedirect(), HTTPSHandler())
         status = 'UNAVAILABLE'
         try:
-            request = Request('https://api.openai.com/v1/models/' + llm['model'],
-                              headers={'Authorization': 'Bearer ' + key})
-            with opener.open(request, timeout=8) as response:
-                body = json.loads(response.read(32769))
-                if response.status == 200 and body.get('id') == llm['model']:
-                    status = 'MODEL_ACCESSIBLE'
+            if probe_model(llm, key, opener):
+                status = 'MODEL_ACCESSIBLE'
         except HTTPError as error:
             status = 'AUTHORIZATION_FAILED' if error.code in (401, 403) else 'UNAVAILABLE'
         except (OSError, URLError, ValueError):
@@ -142,14 +183,22 @@ def status(properties, process_id=None):
     installed = read(config['state'] / 'ai-profile.json')
     connection = read(config['state'] / 'ai-connection.json')
     llm = config['llm']
-    llm_fingerprint = hashlib.sha256((llm['model'] + '\n' + llm['reasoningEffort'] + '\ndefault\n'
-                                      + credential(llm)).encode()).hexdigest()
+    key = credential(llm)
+    material = llm['model'] + '\n' + llm['reasoningEffort'] + '\ndefault\n' + key
+    matching_profile = installed.get('model') == llm['model']
+    if llm['provider'] == 'qwen':
+        response = installed.get('responseVersion')
+        if not isinstance(response, str):
+            response = ''
+        matching_profile = matching_profile and bool(re.fullmatch(r'separate-[a-f0-9]{64}', response))
+        material += '\nqwen\n' + llm['localPort'] + '\n' + response
+    llm_fingerprint = hashlib.sha256(material.encode()).hexdigest()
     key_fingerprint = 'gamma-local-v1:' + hashlib.sha256(regular(properties[PREFIX + 'key-file']).read_bytes()).hexdigest()
     configuration = llm_fingerprint + key_fingerprint + properties[PREFIX + 'project'] + ':' + properties[PREFIX + 'pricing'] + properties[PREFIX + 'source-version']
     expected = hashlib.sha256((json.dumps(installed, separators=(',', ':'), ensure_ascii=False) + configuration).encode()).hexdigest()
-    intact = bool(installed and installed == saved.get('profile') and saved.get('preparedAt')
+    intact = bool(matching_profile and installed == saved.get('profile') and saved.get('preparedAt')
                   and saved.get('fingerprint') == expected)
-    fingerprint = hashlib.sha256((config['llm']['model'] + '\n' + credential(config['llm'])).encode()).hexdigest()
+    fingerprint = connection_fingerprint(llm, key)
     current = connection.get('credentialFingerprint') == fingerprint
     return {'enabled': True, 'preparation': saved.get('preparation', 'PENDING') if intact else 'PENDING',
             'runtimeReady': bool(intact and process_id and process_id == saved.get('processId')),
