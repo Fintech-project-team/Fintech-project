@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * 일반 분석 프로필에서 로컬 추론을 선택해도 요청별 예약·운영 KMS 정책이 계속 적용된다.
+ * 일반·감마 프로필의 로컬 추론을 외부 모델 비용과 분리하고 키 보호를 확인한다.
  * @created 2026-12-04
  * @usedBy JUnit
  */
@@ -37,11 +37,8 @@ class QwenRuntimeTest {
             + "\nkmsTokenFile=" + token.toString().replace('\\', '/')
             + "\nkmsKey=projects/test/locations/global/keyRings/test/cryptoKeys/test"
             + "\nprojectId=" + Execution.PROJECT + "\npricingVersion=" + Execution.VERSION);
-        var policy = AnalysisJson.JSON.createObjectNode().put("model", alias)
-            .put("inputMicrosPerMillion", 0).put("cachedMicrosPerMillion", 0).put("outputMicrosPerMillion", 0)
-            .put("countingMicros", 0).put("kmsMicros", 11).put("inputLimit", 12000).put("outputLimit", 4000);
         AnalysisCosts ledger = mock(AnalysisCosts.class);
-        when(ledger.policy(Execution.PROJECT, Execution.VERSION)).thenReturn(policy);
+        when(ledger.kmsMicros(Execution.PROJECT, Execution.VERSION)).thenReturn(11L);
         var runtime = new AnalysisConfiguration().analysisRuntime(settings.toString(), ledger);
         runtime.requireReady();
         assertEquals(alias, runtime.versions().path("model").asString());
@@ -49,15 +46,17 @@ class QwenRuntimeTest {
         for (int i = 0; i < 2; i++) {
             UUID attempt = UUID.randomUUID();
             runtime.reserve(attempt);
-            verify(ledger).reserve(Execution.PROJECT, attempt, Execution.VERSION, "model", 0);
+            runtime.cancel(attempt);
         }
-        policy.put("kmsMicros", 0);
+        verify(ledger).kmsMicros(Execution.PROJECT, Execution.VERSION);
+        verifyNoMoreInteractions(ledger);
+        when(ledger.kmsMicros(Execution.PROJECT, Execution.VERSION)).thenReturn(0L);
         assertThrows(IllegalArgumentException.class,
             () -> new AnalysisConfiguration().analysisRuntime(settings.toString(), ledger));
     }
 
     /**
-     * 테스트폰의 실제 감마 빈에서 전용 키·무과금 단가·모델/결과 지문·재시작 준비를 함께 검증한다.
+     * 테스트폰의 실제 감마 빈에서 전용 키·가격표 없는 추론·모델/결과 지문·재시작 준비를 함께 검증한다.
      * @created 2026-12-05
      * @usedBy JUnit
      */
@@ -75,13 +74,9 @@ class QwenRuntimeTest {
         var gamma = new GammaDeployment();
         var llm = gamma.gammaLlmSettings(config.toString());
         var ledger = mock(AnalysisCosts.class);
-        var policy = AnalysisJson.JSON.createObjectNode().put("model", alias)
-            .put("inputMicrosPerMillion", 0).put("cachedMicrosPerMillion", 0).put("outputMicrosPerMillion", 0)
-            .put("countingMicros", 0).put("kmsMicros", 0).put("inputLimit", 12000).put("outputLimit", 4000);
-        when(ledger.policy(Execution.PROJECT, Execution.VERSION)).thenReturn(policy);
         try (var keys = gamma.deployedGammaKeys(true, master.toString());
              var ready = gamma.gammaReadiness(directory.toString(), llm)) {
-            var runtime = gamma.deployedGammaRuntime(keys, ready, ledger, llm, Execution.PROJECT, Execution.VERSION, source, "");
+            var runtime = gamma.deployedGammaRuntime(keys, ready, ledger, llm, "", "", source, "");
             runtime.requireReady();
             var version = runtime.versions().path("response").asString();
             assertTrue(version.matches("separate-[0-9a-f]{64}"));
@@ -89,17 +84,17 @@ class QwenRuntimeTest {
             assertEquals(alias, ready.profile().path("model").asString());
             UUID attempt = UUID.randomUUID();
             runtime.reserve(attempt);
-            verify(ledger).reserve(Execution.PROJECT, attempt, Execution.VERSION, "model", 0);
-            policy.put("countingMicros", 1);
-            assertThrows(IllegalArgumentException.class, () -> gamma.deployedGammaRuntime(
-                keys, ready, ledger, llm, Execution.PROJECT, Execution.VERSION, source, ""));
+            runtime.cancel(attempt);
+            assertEquals("qwen-local-v1", runtime.versions().path("policy").asString());
+            assertThrows(IllegalStateException.class, () -> runtime.analyze(AnalysisJson.JSON.createObjectNode()));
+            verifyNoInteractions(ledger);
         }
         try (var keys = gamma.deployedGammaKeys(true, master.toString());
              var ready = gamma.gammaReadiness(directory.toString(), llm)) {
-            policy.put("countingMicros", 0);
-            gamma.deployedGammaRuntime(keys, ready, ledger, llm, Execution.PROJECT, Execution.VERSION, source, "");
+            gamma.deployedGammaRuntime(keys, ready, ledger, llm, "", "", source, "");
             var saved = AnalysisJson.JSON.readTree(directory.resolve("ai-status.json").toFile());
             assertTrue(saved.path("preparationReused").asBoolean());
+            verifyNoInteractions(ledger);
         }
     }
 }

@@ -2,6 +2,7 @@ package com.payse.api.analysis.service;
 
 import com.payse.ai.analysis.service.AnalysisService;
 import com.payse.ai.provider.ModelFactory;
+import com.payse.ai.constants.AiConfigConstants.Llm;
 import com.payse.ai.provider.ModelGateway;
 import com.payse.ai.provider.config.LlmSettings;
 import com.payse.ai.provider.dto.ModelReply;
@@ -123,7 +124,7 @@ public class GammaDeployment {
     }
 
     /**
-     * 로컬 키 작업은 외부 비용이 없고 모델 호출에는 기존 DB 비용 장부를 그대로 적용한다.
+     * 감마 키와 모델 공급자를 연결한다. 외부 모델에서만 DB 비용 장부를 사용한다.
      * @created 2026-11-04
      * @usedBy Spring 시험 구성
      * @modified 2026-12-05 - 감마에서도 선택한 공급자의 단가와 응답 버전을 적용
@@ -140,18 +141,31 @@ public class GammaDeployment {
         @Value("${payse.gamma-local.source-version:}") String sourceVersion,
         @Value("${payse.analysis.settings-file:}") String kmsSettings
     ) {
-        if (!kmsSettings.isBlank() || !validSource(sourceVersion)
-            || project.isBlank() || version.isBlank()) {
+        if (!kmsSettings.isBlank() || !validSource(sourceVersion)) {
             throw new IllegalStateException(ApiMessageConstants.GammaLocal.INCOMPLETE);
         }
-        AnalysisPricing pricing = new AnalysisPricing(
-            costs.policy(project, version), llm.model(), llm.localQwen()
-        );
         ObjectNode profile = readiness.profile();
-        if (!llm.enabled() || pricing.kmsMicros() != 0
-            || !llm.model().equals(profile.path(Readiness.MODEL).asString())
-            || !llm.reasoningEffort().equals(profile.path(Readiness.REASONING_EFFORT).asString())
-            || pricing.inputLimit() != profile.path(Readiness.INPUT_LIMIT).asInt()
+        if (!llm.enabled() || !llm.model().equals(profile.path(Readiness.MODEL).asString())
+            || !llm.reasoningEffort().equals(profile.path(Readiness.REASONING_EFFORT).asString())) {
+            throw new IllegalStateException(ApiMessageConstants.GammaLocal.INVALID_POLICY);
+        }
+        String identity = llm.configurationFingerprint() + keys.fingerprint();
+        if (llm.localQwen()) {
+            if (profile.path(Readiness.INPUT_LIMIT).asInt() != Llm.QWEN_INPUT_LIMIT
+                || profile.path(Readiness.OUTPUT_LIMIT).asInt() != Llm.QWEN_OUTPUT_LIMIT) {
+                throw new IllegalStateException(ApiMessageConstants.GammaLocal.INVALID_POLICY);
+            }
+            var runtime = LocalInference.runtime(llm, new EnvelopeCipher(keys),
+                factory -> observed(factory, readiness), readiness);
+            readiness.prepare(runtime.versions().path(ApiFieldConstants.Analysis.PROMPT).asString(),
+                identity + ApiConfigConstants.Execution.LOCAL_QWEN_POLICY + sourceVersion);
+            return runtime;
+        }
+        if (project.isBlank() || version.isBlank()) {
+            throw new IllegalStateException(ApiMessageConstants.GammaLocal.INCOMPLETE);
+        }
+        AnalysisPricing pricing = new AnalysisPricing(costs.policy(project, version), llm.model());
+        if (pricing.kmsMicros() != 0 || pricing.inputLimit() != profile.path(Readiness.INPUT_LIMIT).asInt()
             || pricing.outputLimit() != profile.path(Readiness.OUTPUT_LIMIT).asInt()) {
             throw new IllegalStateException(ApiMessageConstants.GammaLocal.INVALID_POLICY);
         }
@@ -162,9 +176,7 @@ public class GammaDeployment {
         int timeoutSeconds = profile.path(Readiness.REQUEST_TIMEOUT_SECONDS).asInt();
         Duration timeout = Duration.ofSeconds(timeoutSeconds);
         ProviderHttp http = new ProviderHttp(client, timeout, 1048576);
-        var factory = llm.factory(http, pricing.inputLimit(), pricing.outputLimit());
-        ModelFactory models = (instructions, schema) ->
-            new ObservedModel(factory.create(instructions, schema), readiness);
+        ModelFactory models = observed(llm.factory(http, pricing.inputLimit(), pricing.outputLimit()), readiness);
         var analysis = new AnalysisService(models, pricing.inputLimit());
         ObjectNode versions = AnalysisJson.JSON.createObjectNode()
             .put(ApiFieldConstants.Analysis.MODEL, llm.model())
@@ -172,8 +184,7 @@ public class GammaDeployment {
             .put(ApiFieldConstants.Analysis.RESPONSE, llm.responseVersion(GammaLocal.VERSION))
             .put(ApiFieldConstants.Analysis.POLICY, version);
         var execution = new AnalysisRuntime.Execution(models, costs, pricing, project, version);
-        String configuration = llm.configurationFingerprint() + keys.fingerprint()
-            + project + ":" + version + sourceVersion;
+        String configuration = identity + project + ":" + version + sourceVersion;
         readiness.prepare(analysis.promptVersion(), configuration);
         return new AnalysisRuntime(
             analysis,
@@ -182,6 +193,15 @@ public class GammaDeployment {
             execution,
             readiness
         );
+    }
+
+    /**
+     * 공급자별 게이트웨이의 호출 성공·실패를 같은 감마 준비 상태에 기록한다.
+     * @created 2026-12-05
+     * @usedBy deployedGammaRuntime
+     */
+    private static ModelFactory observed(ModelFactory factory, AnalysisReadiness readiness) {
+        return (instructions, schema) -> new ObservedModel(factory.create(instructions, schema), readiness);
     }
 
     /**
