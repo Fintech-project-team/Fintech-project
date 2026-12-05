@@ -47,12 +47,21 @@ foreach ($entry in $acl.GetAccessRules($true, $true, [Security.Principal.Securit
 
 $launcher = Join-Path $Root 'qwen.cmd'
 $actions = [ordered]@{'PAYSE AI 시작' = 'start-window'; 'PAYSE AI 종료' = 'stop-window'; 'PAYSE AI 상태' = 'monitor'}
-$shell = New-Object -ComObject WScript.Shell
+if (-not ('Payse.QwenShortcut' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'QwenShortcut.cs')
+}
+function Assert-ShortcutOwner([string]$Path, [string]$Action) {
+    if ([IO.File]::Exists($Path)) {
+        $actual = [Payse.QwenShortcut]::Read($Path)
+        $target = [Environment]::ExpandEnvironmentVariables($actual[0])
+        if ($target -ne $launcher -or $actual[1] -ne $Action) {
+            throw "Another shortcut already uses $Path."
+        }
+    }
+}
 foreach ($name in $actions.Keys) {
     $path = Join-Path $DesktopDirectory ($name + '.lnk')
-    if ((Test-Path -LiteralPath $path) -and $shell.CreateShortcut($path).TargetPath -ne $launcher) {
-        throw "Another shortcut already uses $name."
-    }
+    Assert-ShortcutOwner $path $actions[$name]
 }
 if ((Test-Path -LiteralPath $launcher) -and
     -not (Select-String -LiteralPath $launcher -Pattern 'qwen_server.py|qwen_control.py' -Quiet)) {
@@ -136,11 +145,14 @@ $pending = $launcher + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
 [IO.File]::WriteAllText($pending, ($batch -replace '\r?\n', [Environment]::NewLine), [Text.Encoding]::ASCII)
 Publish-File $pending $launcher
 foreach ($name in $actions.Keys) {
-    $link = $shell.CreateShortcut((Join-Path $DesktopDirectory ($name + '.lnk')))
-    $link.TargetPath = $launcher
-    $link.Arguments = $actions[$name]
-    $link.WorkingDirectory = $Root
-    $link.Description = $name
-    $link.Save()
+    $path = Join-Path $DesktopDirectory ($name + '.lnk')
+    $pending = Join-Path $DesktopDirectory ('.payse-' + [Guid]::NewGuid().ToString('N') + '.lnk')
+    try {
+        [Payse.QwenShortcut]::Write($pending, $launcher, $actions[$name], $name)
+        Assert-ShortcutOwner $path $actions[$name]
+        Publish-File $pending $path
+    } finally {
+        [IO.File]::Delete($pending)
+    }
 }
 Write-Output "PAYSE AI 시작 · 종료 · 상태 바로가기를 설치했습니다."
