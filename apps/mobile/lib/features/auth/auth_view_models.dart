@@ -100,6 +100,13 @@ class IdentityViewModel extends ChangeNotifier {
 /// @usedBy Flutter 위젯 트리
 /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
 const String connectionFailedMessage = '연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
+
+/// 10-4 '처음부터 다시 하기'에서 세션 종료가 실패해 10-4에 머물 때의 알림(Q-37, 2026-12-01 결정).
+///
+/// @created 2026-12-02
+/// @usedBy _SignupFlowState._restartIdentity
+const String restartFailedMessage =
+    '처음부터 다시 하기를 완료하지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요.';
 const String secureConnectionMessage =
     '보안 연결을 확인하지 못했어요. 서버 인증서 또는 이 기기의 인증서 등록 상태를 확인해 주세요.';
 const String storageReadFailedMessage = '기기 정보를 읽지 못했어요. 잠시 후 다시 시도해 주세요.';
@@ -423,12 +430,19 @@ class PinLoginViewModel extends ChangeNotifier {
   bool _verifying = false;
   bool _disposed = false;
   bool _storageError = false;
+  bool _failedHere = false;
 
   /// 2026-10-21: 입력한 자리 수를 반환한다.
   int get filled => _entry.length;
 
   /// 2026-10-21: 저장소에 남은 누적 실패 횟수를 반환한다.
   int get failures => _failures;
+
+  /// 이 화면에서 비밀번호를 틀린 적이 있으면 true다. 화면이 처음 뜰 때 이전 실패 문구를 보이지 않는 데 쓴다(Q-29).
+  ///
+  /// @created 2026-12-02
+  /// @usedBy _PinLoginScreenState.build
+  bool get failedHere => _failedHere;
 
   /// 2026-10-21: 5번 틀려 복구가 필요하면 true를 반환한다.
   bool get recoveryRequired => _failures >= maxFailures;
@@ -450,8 +464,13 @@ class PinLoginViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 2026-10-21: 숫자 [digit]을 더하고 6자리가 되면 저장소로 확인한다. 맞으면 true를 반환한다.
-  /// 2026-11-02: 저장소가 확인하지 못하면 맞지 않은 것으로 보고 잠금을 풀지 않는다.
+  /// 숫자 [digit]을 더하고 6자리가 되면 저장소로 확인한다. 맞으면 true를 반환한다.
+  /// 저장소가 확인하지 못하면 맞지 않은 것으로 보고 잠금을 풀지 않는다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy _PinLoginScreenState._digit
+  /// @modified 2026-11-02 - 저장소가 확인하지 못하면 잠금을 풀지 않음
+  /// @modified 2026-12-02 - 틀리면 이 화면에서 틀린 것으로 기록(Q-29)
   Future<bool> addDigit(int digit) async {
     if (recoveryRequired || _verifying || _entry.length >= length) return false;
     _entry += '$digit';
@@ -476,6 +495,7 @@ class PinLoginViewModel extends ChangeNotifier {
     if (_disposed) return result.matched;
     _storageError = false;
     _failures = result.failures;
+    if (!result.matched) _failedHere = true;
     notifyListeners();
     return result.matched;
   }

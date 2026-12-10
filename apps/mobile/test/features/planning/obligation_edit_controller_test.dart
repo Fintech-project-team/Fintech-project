@@ -4,6 +4,8 @@ import 'package:payse/data/financial_snapshot.dart';
 import 'package:payse/features/overview/accounts_screen.dart';
 import 'package:payse/features/planning/obligation_edit.dart';
 import 'package:payse/features/planning/obligation_edit_controller.dart';
+import 'package:payse/features/planning/obligation_edit_screen.dart'
+    show unknownResultMessage;
 
 import '../../data/connection/plan_write_test_utils.dart';
 import '../connection/connection_test_support.dart';
@@ -267,6 +269,42 @@ void main() {
       _fillAdd(c);
       expect(await c.submit(), isFalse);
       expect(r.invalid, 1);
+    });
+  });
+
+  group('편집 문구', () {
+    test('입력 전 미리보기 안내는 비어 있는 칸을 입력·선택으로 나눠 말한다(F14)', () {
+      expect(
+        missingInputGuide(['이름', '금액'], ['예정일', '계좌']),
+        '이름과 금액을 입력하고 예정일과 계좌를 고르면 미리보기를 보여 드려요.',
+      );
+      expect(
+        missingInputGuide(['금액'], ['예정일']),
+        '금액을 입력하고 예정일을 고르면 미리보기를 보여 드려요.',
+      );
+      expect(missingInputGuide(['이름'], []), '이름을 입력하면 미리보기를 보여 드려요.');
+      expect(missingInputGuide([], ['계좌']), '계좌를 고르면 미리보기를 보여 드려요.');
+      expect(missingInputGuide([], []), isNull);
+    });
+
+    test('결과 불명 본문: 연결 끊김만 연결 확인, 다시 보내도 한 번만 반영(Q-34)', () {
+      expect(
+        unknownResultMessage(connection: true, cancel: false),
+        '연결이 끊겨 결과를 확인하지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요. '
+        '이미 저장됐다면 다시 저장하지 않아요.',
+      );
+      expect(
+        unknownResultMessage(connection: false, cancel: false),
+        '요청 결과를 받지 못했어요. 다시 시도해 주세요. 이미 저장됐다면 다시 저장하지 않아요.',
+      );
+      expect(
+        unknownResultMessage(connection: false, cancel: true),
+        '요청 결과를 받지 못했어요. 다시 시도해 주세요. 이미 취소됐다면 다시 취소하지 않아요.',
+      );
+      expect(
+        unknownResultMessage(connection: true, cancel: true),
+        endsWith('이미 취소됐다면 다시 취소하지 않아요.'),
+      );
     });
   });
 }

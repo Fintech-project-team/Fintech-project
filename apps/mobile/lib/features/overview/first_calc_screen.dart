@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:payse_calculation/payse_calculation.dart' as calc;
 
+import '../../data/financial_snapshot.dart';
 import '../../shared/design/amount_format.dart';
 import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
@@ -243,9 +244,12 @@ class _FirstCalcFlowState extends State<FirstCalcFlow> {
 
   /// 2026-10-28: 단계 사이에 유지되는 영수증. 계좌 잔액은 늘 보이고, 모아둘 돈은 2/4부터, 예정 지출은 3/4부터 나타난다.
   /// 현재 단계 행만 진하게 하위 내역을 펼치고 4/4에서는 모두 진하게 접은 채 결과를 보인다.
+  /// 2026-12-02: 01-3 ① 계좌 순서를 01-1과 같게(입출금 먼저, 그다음 예금·적금, 각각 응답 순서) 맞췄다(F15).
   Widget _receipt(calc.CurrentAmountResult result, SnapshotNames names) {
     final awaiting = _awaiting(result);
-    final accounts = result.accountLines ?? const <calc.AccountLine>[];
+    final accounts = _inSelectOrder(
+      result.accountLines ?? const <calc.AccountLine>[],
+    );
     final reserves = result.reserveLines ?? const <calc.ReserveLine>[];
     final current = _lines(result, calc.ObligationPlacement.inCurrentPeriod);
     return _Receipt(
@@ -290,6 +294,69 @@ class _FirstCalcFlowState extends State<FirstCalcFlow> {
     );
   }
 
+  /// 계좌 줄 [lines]를 01-1 계좌 고르기와 같은 순서(입출금 → 예금·적금, 각 묶음은 응답 순서)로 반환한다.
+  /// 응답에 없는 계좌 줄은 맨 뒤에 원래 순서로 둔다.
+  ///
+  /// @created 2026-12-02
+  /// @usedBy _FirstCalcScreenState._receipt
+  List<calc.AccountLine> _inSelectOrder(List<calc.AccountLine> lines) {
+    final all = widget.calculation.snapshot.accounts ?? const <Account>[];
+    final ids = [
+      for (final a in all)
+        if (a.productType == 'demand') a.accountId,
+      for (final a in all)
+        if (a.productType != 'demand') a.accountId,
+    ];
+    final order = {for (var k = 0; k < ids.length; k++) ids[k]: k};
+    final indexed = [
+      for (var k = 0; k < lines.length; k++)
+        (order[lines[k].accountId] ?? order.length + k, lines[k]),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    return [for (final e in indexed) e.$2];
+  }
+
+  /// 3/4 단계에서 이번 계산에서 빼지 않은 예정 지출의 건수와 이유 한 줄을 반환한다. 01-2에 보이는(취소되지 않은)
+  /// 예정 지출 중 출금 완료·다음 기간·계산 제외 계좌 분류만 세고, 입금 확인 후 반영 지출은 따로 보이므로 세지 않는다.
+  /// 빠진 것이 없으면 null이다. 항목·금액은 넣지 않는다(F8, 첫 계산은 단촐하게).
+  ///
+  /// @created 2026-12-02
+  /// @usedBy _FirstCalcScreenState._note
+  String? _skippedLine(calc.CurrentAmountResult result) {
+    final active = {
+      for (final o
+          in widget.calculation.snapshot.obligations ?? const <Obligation>[])
+        if (o.status == 'active') o.obligationId,
+    };
+    final counts = <calc.ObligationPlacement, int>{};
+    for (final line
+        in result.obligationLines ?? const <calc.ObligationLine>[]) {
+      final p = line.placement;
+      if (!active.contains(line.obligationId)) continue;
+      if (p == calc.ObligationPlacement.settled ||
+          p == calc.ObligationPlacement.outsidePeriod ||
+          p == calc.ObligationPlacement.excludedAccount) {
+        counts[p!] = (counts[p] ?? 0) + 1;
+      }
+    }
+    if (counts.isEmpty) return null;
+    final payDay = _awaiting(result) ? null : _nextPayDay(result);
+    final later = payDay == null ? '다음 기간에' : '월급일($payDay) 이후에';
+    final reasons = <(String, String)>[
+      if (counts.containsKey(calc.ObligationPlacement.settled))
+        ('이미 나갔거나', '이미 나간'),
+      if (counts.containsKey(calc.ObligationPlacement.outsidePeriod))
+        ('$later 나가거나', '$later 나갈'),
+      if (counts.containsKey(calc.ObligationPlacement.excludedAccount))
+        ('계산에서 뺀 계좌에서 나가거나', '계산에서 뺀 계좌에서 나갈'),
+    ];
+    final total = counts.values.fold(0, (a, b) => a + b);
+    final words = [
+      for (var k = 0; k < reasons.length; k++)
+        k == reasons.length - 1 ? reasons[k].$2 : reasons[k].$1,
+    ];
+    return '${words.join(' ')} 예정 지출 $total건은 이번 계산에서 빼지 않았어요.';
+  }
+
   /// 2026-10-28: 3/4 입금 확인 전 보류 지출 묶음(영수증 밖, − 없음).
   Widget _heldGroup(calc.CurrentAmountResult result, SnapshotNames names) {
     final held = _held(result);
@@ -303,11 +370,15 @@ class _FirstCalcFlowState extends State<FirstCalcFlow> {
     );
   }
 
-  /// 2026-10-28: 단계별 영수증 아래 안내.
+  /// 단계별 영수증 아래 안내. 짧은 안내는 가운데 상태 라벨 모양, 설명 문장은 보조 문장으로 보인다.
+  ///
+  /// @created 2026-10-28
+  /// @usedBy _FirstCalcScreenState.build
+  /// @modified 2026-12-02 - 짧은 안내를 상태 라벨 모양으로 바꾸고 3/4에 빼지 않은 예정 지출 한 줄을 더함(F8)
   Widget _note(calc.CurrentAmountResult result) {
     switch (_step) {
       case 0:
-        return const _Note('금융사에서 받은 잔액 그대로예요.');
+        return const _NoteLabel('금융사에서 받은 잔액 그대로예요');
       case 1:
         final r = result.r ?? 0;
         if (result.rEff == 0 && r > 0) {
@@ -319,15 +390,23 @@ class _FirstCalcFlowState extends State<FirstCalcFlow> {
         }
         return const SizedBox(width: double.infinity);
       case 2:
-        if (_awaiting(result) && _held(result).isNotEmpty) {
-          return const _Note(
-            '지금은 이 지출을 계산에서 빼지 않아요. 월급 입금이 확인되면 남은 지출을 반영해 다시 계산해요.',
-            key: ValueKey('first-calc-held-note'),
-          );
-        }
-        return const _Note("자세한 내용은 홈의 '계산 내역'에서 볼 수 있어요.");
+        final skipped = _skippedLine(result);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (skipped != null)
+              _Note(skipped, key: const ValueKey('first-calc-skipped')),
+            if (_awaiting(result) && _held(result).isNotEmpty)
+              const _Note(
+                '지금은 이 지출을 계산에서 빼지 않아요. 월급 입금이 확인되면 남은 지출을 반영해 다시 계산해요.',
+                key: ValueKey('first-calc-held-note'),
+              )
+            else
+              const _NoteLabel("자세한 내용은 홈의 '계산 내역'에서 볼 수 있어요"),
+          ],
+        );
       default:
-        return const _Note("홈의 '계산 내역'에서 언제든 다시 볼 수 있어요.");
+        return const _NoteLabel("홈의 '계산 내역'에서 언제든 다시 볼 수 있어요");
     }
   }
 }
@@ -814,6 +893,7 @@ class _Receipt extends StatelessWidget {
   /// @created 2026-10-27
   /// @usedBy _Receipt._row, _HeldGroup.build
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
+  /// @modified 2026-12-02 - 의미 라벨에는 줄바꿈 방지 문자 없는 원문을 넘김(F11)
   static Widget _itemRow(_Item item) {
     return MergeSemantics(
       child: Row(
@@ -834,6 +914,9 @@ class _Receipt extends StatelessWidget {
                         ),
                     ],
                   ),
+                  semanticsLabel: item.inline == null
+                      ? item.name
+                      : '${item.name} ${item.inline}',
                   style: DetailTypography.body,
                 ),
                 if (item.secondary != null)
@@ -1056,6 +1139,32 @@ class _Note extends StatelessWidget {
           color: PayseColors.textSecondary,
         ),
       ),
+    );
+  }
+}
+
+/// 2026-12-02: 영수증 아래 짧은 안내. 가운데 상태 라벨 모양(surfaceMuted 바탕·반경 8·13/500, 마침표 없음)이다.
+class _NoteLabel extends StatelessWidget {
+  /// 2026-12-02: 안내 글자 [text]로 만든다.
+  const _NoteLabel(this.text);
+
+  final String text;
+
+  /// 가운데 정렬한 상태 라벨을 반환한다.
+  ///
+  /// @created 2026-12-02
+  /// @usedBy _FirstCalcScreenState._note
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      key: const ValueKey('first-calc-note-label'),
+      padding: const EdgeInsets.fromLTRB(
+        PayseSpace.screenHorizontal,
+        PayseSpace.x5,
+        PayseSpace.screenHorizontal,
+        0,
+      ),
+      child: Center(child: IntrinsicWidth(child: _StatusLabel(text))),
     );
   }
 }

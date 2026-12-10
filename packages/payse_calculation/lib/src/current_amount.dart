@@ -124,6 +124,7 @@ class CurrentAmountResult {
     required this.deductionKrw,
     required Map<ObligationPlacement, ObligationTotal>? placementTotals,
     required this.settledTotal,
+    required this.paidOffTotal,
     required this.cycleProgress,
   }) : insufficient = List.unmodifiable(insufficient),
        obligationLines = obligationLines == null
@@ -165,6 +166,10 @@ class CurrentAmountResult {
 
   /// 2026-10-26: 포함 계좌 의무의 유효 정산액(이미 나간 돈) 합계와 정산액이 있는 의무 건수. B에 이미 반영된 출금이다.
   final ObligationTotal? settledTotal;
+
+  /// 2026-12-03: 전액 정산된(정산 완료 위치) 포함 계좌 의무의 정산액 합계와 건수. 일부 정산 의무는 넣지 않으며
+  /// [settledTotal]의 일부다. 02-2 참고 내역 '출금 완료' 묶음 금액에 쓴다.
+  final ObligationTotal? paidOffTotal;
 
   /// 2026-10-26: 정상 월급 주기의 진행률(0~1, 홈 달 표시용). 입금 대기·정보 부족이면 null이다([cycleProgress]).
   final double? cycleProgress;
@@ -260,11 +265,14 @@ CurrentAmountResult calculateCurrentAmount(CurrentAmountInput input) {
 
   Map<ObligationPlacement, ObligationTotal>? placementTotals;
   ObligationTotal? settledTotal;
+  ObligationTotal? paidOffTotal;
   if (lines != null) {
     final counts = <ObligationPlacement, int>{};
     final sums = <ObligationPlacement, int>{};
     var settledCount = 0;
     var settledSum = 0;
+    var paidOffCount = 0;
+    var paidOffSum = 0;
     // lines는 states와 같은 순서로 만든다.
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
@@ -282,6 +290,10 @@ CurrentAmountResult calculateCurrentAmount(CurrentAmountInput input) {
           ledger.isIncluded(states![i].obligation.withdrawalAccountId)) {
         settledCount++;
         settledSum = addKrw(settledSum, line.settledKrw, 'settled');
+        if (placement == ObligationPlacement.settled) {
+          paidOffCount++;
+          paidOffSum = addKrw(paidOffSum, line.settledKrw, 'paidOff');
+        }
       }
     }
     placementTotals = {
@@ -289,6 +301,7 @@ CurrentAmountResult calculateCurrentAmount(CurrentAmountInput input) {
         p: ObligationTotal(count: counts[p]!, totalKrw: sums[p]!),
     };
     settledTotal = ObligationTotal(count: settledCount, totalKrw: settledSum);
+    paidOffTotal = ObligationTotal(count: paidOffCount, totalKrw: paidOffSum);
   }
 
   final reserveLines = r == null
@@ -311,6 +324,7 @@ CurrentAmountResult calculateCurrentAmount(CurrentAmountInput input) {
     deductionKrw: u == null ? null : addKrw(e!, rEff!, 'E+(R-O)'),
     placementTotals: placementTotals,
     settledTotal: settledTotal,
+    paidOffTotal: paidOffTotal,
     cycleProgress: cycle == null ? null : cycleProgress(cycle, today),
   );
 }
