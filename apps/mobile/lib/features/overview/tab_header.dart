@@ -47,10 +47,11 @@ class TabScope extends StatelessWidget {
   }
 }
 
-/// 2026-11-02: 탭 목적 안내(#163 후속, 처음 이용자 피드백). 안쪽 탭 바로 아래에 붙는 전체 폭 차콜 섹션(바깥 여백·모서리 없음,
+/// 2026-11-02: 탭 목적 안내(#163 후속, 처음 이용자 피드백). 안쪽 탭 바로 아래에 붙는 전체 폭 섹션(바깥 여백·모서리 없음,
 /// 안쪽 좌우 여백은 본문과 같은 화면 여백, 본문과 함께 스크롤, 높이 고정 없음)에
-/// 같은 줄의 20dp 흰 선 아이콘(읽기 제외)과 흰 제목(18/700), 바로 아래 밝은 회색 설명(13, 줄임 없이 줄바꿈)을 둔다. 아래의
-/// 실제 정보·조작(흰 바탕)과 구분하는 안내 영역이라 누르기·화살표가 없다. 설명이 없으면 제목만 보인다(이번 기간 내역의 월급 주기 미상).
+/// 같은 줄의 20dp 선 아이콘(읽기 제외)과 제목(18/700), 바로 아래 설명(13, 줄임 없이 줄바꿈)을 둔다. 아래의
+/// 실제 정보·조작과 구분하는 안내 영역이라 누르기·화살표가 없다. 설명이 없으면 제목만 보인다(이번 기간 내역의 월급 주기 미상).
+/// 2026-12-03 F4: 차콜 면이 버튼과 같은 무게라 연한 면(surfaceMuted)과 왼쪽 4dp 차콜 세로선으로 낮췄다. 글자는 차콜·textSecondary다.
 class TabPurpose extends StatelessWidget {
   /// 2026-11-02: 아이콘 [icon], 제목 [title], 설명 [description]으로 만든다.
   const TabPurpose({
@@ -64,32 +65,39 @@ class TabPurpose extends StatelessWidget {
   final String title;
   final String? description;
 
-  /// 2026-11-02: 차콜 면 위 설명 글자색(흰색 84%, 코치마크 안내 면 본문과 같음).
-  static const Color descriptionColor = Color(0xD6FFFFFF);
+  /// 2026-12-03: 왼쪽 세로선 두께(F4).
+  static const double accentWidth = 4;
 
   /// 안내 영역을 반환한다.
   ///
   /// @created 2026-11-02
   /// @usedBy Flutter 위젯 트리
-  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-03 - 차콜 면을 연한 면과 왼쪽 차콜 세로선으로 바꿈(F4)
   @override
   Widget build(BuildContext context) {
     final text = description;
     return Container(
       key: const ValueKey('tab-purpose-surface'),
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: PayseSpace.screenHorizontal,
-        vertical: PayseSpace.x3,
+      padding: const EdgeInsets.fromLTRB(
+        PayseSpace.screenHorizontal - accentWidth,
+        PayseSpace.x3,
+        PayseSpace.screenHorizontal,
+        PayseSpace.x3,
       ),
-      color: PayseColors.charcoal,
+      decoration: const BoxDecoration(
+        color: PayseColors.surfaceMuted,
+        border: Border(
+          left: BorderSide(color: PayseColors.charcoal, width: accentWidth),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               ExcludeSemantics(
-                child: Icon(icon, size: 20, color: PayseColors.onCharcoal),
+                child: Icon(icon, size: 20, color: PayseColors.textPrimary),
               ),
               const SizedBox(width: PayseSpace.x2),
               Expanded(
@@ -102,7 +110,7 @@ class TabPurpose extends StatelessWidget {
                       fontSize: 18,
                       height: 26 / 18,
                       fontWeight: FontWeight.w700,
-                      color: PayseColors.onCharcoal,
+                      color: PayseColors.textPrimary,
                     ),
                   ),
                 ),
@@ -116,7 +124,7 @@ class TabPurpose extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 13,
                 height: 19 / 13,
-                color: descriptionColor,
+                color: PayseColors.textSecondary,
               ),
             ),
         ],
@@ -127,6 +135,7 @@ class TabPurpose extends StatelessWidget {
 
 /// 2026-11-01: 상단 조작 영역의 이동 줄(전체 폭 한 터치 영역, 최소 48dp). 왼쪽 [label](14/600) … 오른쪽 보조 [trailing]
 /// (13 textSecondary, 누를 수 없는 정보)·'›'. 좁거나 글자가 크면 보조 정보를 다음 줄로 내린다.
+/// 2026-12-03: 저장 연결이 없으면 누를 수 없도록 [onTap]을 비울 수 있게 했다(계산할 계좌 바꾸기, F3·F7).
 class TabLinkRow extends StatelessWidget {
   /// 2026-11-01: 문구 [label], 보조 정보 [trailing], 누르기 [onTap]으로 만든다.
   const TabLinkRow({
@@ -138,18 +147,20 @@ class TabLinkRow extends StatelessWidget {
 
   final String label;
   final String? trailing;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// 줄을 반환한다.
   ///
   /// @created 2026-11-01
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-03 - 누르기가 없으면 비활성으로 읽힘
   @override
   Widget build(BuildContext context) {
     final info = trailing;
     return Semantics(
       button: true,
+      enabled: onTap != null,
       label: info == null ? label : '$label, $info',
       excludeSemantics: true,
       child: InkWell(

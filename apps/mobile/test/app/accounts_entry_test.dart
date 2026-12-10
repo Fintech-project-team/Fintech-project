@@ -99,7 +99,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('inner-tab-accounts')));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('account-rename-$_hanaDemand')),
+        find.byKey(const ValueKey('account-open-$_hanaDemand')),
         120,
         scrollable: find.descendant(
           of: find.byKey(const ValueKey('accounts-list')),
@@ -110,13 +110,15 @@ void main() {
         find.byKey(const ValueKey('account-row-$_hanaDemand')),
       );
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('account-rename-$_hanaDemand')),
-      );
+      await tester.tap(find.byKey(const ValueKey('account-open-$_hanaDemand')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('instrument-rename')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(EditableText), '생활비');
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('rename-save')));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
       await tester.pumpAndSettle();
       expect(
         find.descendant(
@@ -145,6 +147,11 @@ void main() {
       await tester.pump();
       await tester.tap(findDrawnText('이 계좌로 계산하기'));
       await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('selection-saved')),
+        findsOneWidget,
+        reason: '저장 성공 알림(Q-18)',
+      );
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('accounts-meta')),
         -120,

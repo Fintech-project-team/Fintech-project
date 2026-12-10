@@ -164,6 +164,7 @@ class _HomeReady extends StatelessWidget {
   /// @modified 2026-11-01 - 금액 아래 '계산 내역 보기' 글자는 '이번 기간 내역 보기'와 헷갈려 빼고, 진입은 금액 오른쪽 '›'로 알린다.
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   /// @modified 2026-12-01 - 지난 회차 입금 근거가 없을 때 안내 띠가 펼쳐져 있으면 같은 사유를 금액 아래에 반복하지 않음(띠를 접으면 다시 보임)
+  /// @modified 2026-12-03 - 입금 확인 전에 금액 라벨 옆 '입금 확인 전 기준', 막대 끝 빗금, 막대 아래 '입금 확인 후 N원(M건)이 더 빠져요'를 두고, 월급 정보 없음 띠를 보임(F1·Q-30)
   @override
   Widget build(BuildContext context) {
     final result = calculation.result;
@@ -190,7 +191,8 @@ class _HomeReady extends StatelessWidget {
     final folded =
         salaryNotice != null && (control?.isFolded(salaryNotice) ?? false);
     final reasonInBand =
-        salaryNotice?.kind == SalaryNoticeKind.absent && !folded;
+        (salaryNotice?.kind == SalaryNoticeKind.absent && !folded) ||
+        salaryNotice?.kind == SalaryNoticeKind.missing;
     final waiting =
         result.placementTotals?[calc.ObligationPlacement.awaitingSalary];
 
@@ -210,10 +212,6 @@ class _HomeReady extends StatelessWidget {
           key: const ValueKey('home-awaiting-notice'),
           kind: StatusNoticeKind.warning,
           title: '월급 입금 확인 전이에요',
-          message: waiting == null
-              ? null
-              : '예정 지출 ${formatKrw(waiting.totalKrw)}은 현재 금액에 포함하지 않았어요. '
-                    '입금이 확인되면 다음 기간의 지출과 함께 다시 계산해요.',
         ),
       );
     }
@@ -257,6 +255,9 @@ class _HomeReady extends StatelessWidget {
                         child: AmountHero(
                           label: HomeScreen.amountLabel,
                           labelChip: showBar ? PayseColors.available : null,
+                          labelBadge: awaiting && u != null
+                              ? '입금 확인 전 기준'
+                              : null,
                           amountTrailing: KeyedSubtree(
                             key: coachTargets?.detail,
                             child: const Icon(
@@ -306,22 +307,44 @@ class _HomeReady extends StatelessWidget {
                   if (showBar)
                     _target(
                       absent ? null : coachTargets?.amountBottom,
-                      CompositionBar(result: result, showLegend: false),
+                      CompositionBar(
+                        result: result,
+                        showLegend: false,
+                        pendingKrw: awaiting ? waiting?.totalKrw : null,
+                      ),
                     ),
-                  if (salaryNotice?.kind == SalaryNoticeKind.awaiting &&
-                      waiting != null)
+                  if (awaiting && u != null && waiting != null)
                     _padded(
                       Padding(
-                        padding: const EdgeInsets.only(top: PayseSpace.x3),
-                        child: KoText(
-                          '입금 확인 후 반영할 지출 ${formatKrw(waiting.totalKrw)}'
-                          '(${waiting.count}건)은 아직 빼지 않았어요.',
-                          key: const ValueKey('home-awaiting-caption'),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            height: 20 / 14,
-                            color: PayseColors.textPrimary,
-                          ),
+                        padding: const EdgeInsets.only(top: PayseSpace.x2),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (barState == CompositionBarState.positive)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 6, right: 6),
+                                child: ExcludeSemantics(
+                                  child: SizedBox(
+                                    key: ValueKey('home-awaiting-hatch-chip'),
+                                    width: 8,
+                                    height: 8,
+                                    child: HatchFill(gap: 2),
+                                  ),
+                                ),
+                              ),
+                            Expanded(
+                              child: KoText(
+                                '입금 확인 후 ${formatKrw(waiting.totalKrw)}'
+                                '(${waiting.count}건)이 더 빠져요',
+                                key: const ValueKey('home-awaiting-caption'),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  height: 20 / 14,
+                                  color: PayseColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -457,6 +480,7 @@ class _PeriodLink extends StatelessWidget {
   /// @created 2026-10-31
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-03 - 오른쪽 이동 표시를 줄 이동과 같은 ›로 바꿈(F3)
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -481,7 +505,7 @@ class _PeriodLink extends StatelessWidget {
               ),
               ExcludeSemantics(
                 child: Icon(
-                  Icons.arrow_forward,
+                  Icons.chevron_right,
                   size: 22,
                   color: PayseColors.textPrimary,
                 ),
@@ -587,6 +611,7 @@ class _HomeLedger extends StatelessWidget {
   final ValueChanged<CalcSection> onOpenDetail;
 
   /// 2026-10-26: 위 구분선과 세 행을 반환한다. 값을 모르면 '계산 불가'이고 화살표를 두지 않는다.
+  /// 2026-12-03: 입금 확인 전 예정 지출 줄은 상태 라벨 대신 보조 줄 '입금 확인 후 N원(M건) 반영'이다(F1).
   @override
   Widget build(BuildContext context) {
     final b = result.b;
@@ -598,6 +623,8 @@ class _HomeLedger extends StatelessWidget {
             .placementTotals?[calc.ObligationPlacement.inCurrentPeriod]
             ?.count ??
         0;
+    final waiting =
+        result.placementTotals?[calc.ObligationPlacement.awaitingSalary];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -631,8 +658,13 @@ class _HomeLedger extends StatelessWidget {
           key: const ValueKey('home-row-scheduled'),
           name: '예정 지출',
           chip: chips ? PayseColors.scheduled : null,
-          label: awaiting ? '입금 확인 대기' : null,
-          subtitle: e == null || awaiting ? null : '월급일 전 $scheduledCount건',
+          subtitle: switch ((awaiting, waiting)) {
+            (true, final w?) =>
+              '입금 확인 후 ${formatKrw(w.totalKrw)}(${w.count}건) 반영',
+            (true, null) => null,
+            _ when e == null => null,
+            _ => '월급일 전 $scheduledCount건',
+          },
           amount: _minus(e),
           onTap: e == null ? null : () => onOpenDetail(CalcSection.scheduled),
         ),
@@ -651,14 +683,13 @@ class _HomeLedger extends StatelessWidget {
 /// 2026-10-26: 홈 전용 장부 한 행. 이름(+칩·상태 라벨, 보조 줄) … 금액(원 끝선) · 24dp 화살표 칸.
 /// 왼쪽 마이너스 선이 없고 금액이 잘리지 않으며(행 폭의 60%를 넘으면 비율 축소), 누를 수 있으면 최소 48dp다.
 class _HomeLedgerRow extends StatelessWidget {
-  /// 2026-10-26: 이름 [name], 굵게 [strong], 칩 [chip], 상태 라벨 [label], 보조 줄 [subtitle],
+  /// 2026-10-26: 이름 [name], 굵게 [strong], 칩 [chip], 보조 줄 [subtitle],
   /// 금액 [amount](null이면 '계산 불가'), 누름 [onTap](null이면 화살표 없음)으로 만든다.
   const _HomeLedgerRow({
     super.key,
     required this.name,
     this.strong = false,
     this.chip,
-    this.label,
     this.subtitle,
     required this.amount,
     this.onTap,
@@ -669,7 +700,6 @@ class _HomeLedgerRow extends StatelessWidget {
   final String name;
   final bool strong;
   final Color? chip;
-  final String? label;
   final String? subtitle;
   final String? amount;
   final VoidCallback? onTap;
@@ -692,6 +722,7 @@ class _HomeLedgerRow extends StatelessWidget {
   /// @created 2026-10-26
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
+  /// @modified 2026-12-03 - 이름 의미 라벨에는 줄바꿈 방지 문자 없는 원문을 넘기고, 쓰지 않게 된 상태 라벨 자리를 뺌(F1·F11)
   @override
   Widget build(BuildContext context) {
     final value = amount;
@@ -720,16 +751,9 @@ class _HomeLedgerRow extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if (label != null)
-                        WidgetSpan(
-                          alignment: PlaceholderAlignment.middle,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: StatusLabel(text: label!),
-                          ),
-                        ),
                     ],
                   ),
+                  semanticsLabel: name,
                   style: PayseTypography.ledgerName.copyWith(
                     fontWeight: strong ? FontWeight.w600 : FontWeight.w500,
                   ),

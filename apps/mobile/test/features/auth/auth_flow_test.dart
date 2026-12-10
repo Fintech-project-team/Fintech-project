@@ -7,6 +7,9 @@ import 'package:payse/app/payse_app.dart';
 import 'package:payse/data/auth/auth_repository.dart';
 import 'package:payse/data/auth/credential_stores.dart';
 import 'package:payse/data/auth/fake_auth_repository.dart';
+import 'package:payse/features/auth/auth_view_models.dart'
+    show codeUnavailableMessage, logoutFailedMessage, restartFailedMessage;
+import 'package:payse/shared/design/pin_pad.dart' show ErrorShake;
 import 'package:payse/shared/design/primary_button.dart';
 
 import '../../app/app_test_utils.dart';
@@ -35,6 +38,7 @@ class _SpyAuthRepository implements AuthRepository, SessionResolver {
   int endCalls = 0;
   Completer<void>? createGate;
   Completer<void>? endGate;
+  AuthOutcome<void>? endFailure;
 
   /// 2026-10-21: 발급 요청 수를 세고 [inner]에 넘긴다.
   @override
@@ -62,10 +66,16 @@ class _SpyAuthRepository implements AuthRepository, SessionResolver {
   String? userIdForToken(String accessToken) =>
       inner.userIdForToken(accessToken);
 
-  /// 2026-10-21: 종료 요청 수를 세고 [inner]에 넘긴다.
+  /// 종료 요청 수를 세고 [inner]에 넘긴다. [endFailure]가 있으면 넘기지 않고 그 실패를 반환한다.
+  ///
+  /// @created 2026-10-21
+  /// @usedBy 10-4 처음부터 다시 하기 테스트
+  /// @modified 2026-12-02 - 종료 실패를 흉내 내는 [endFailure](Q-37)
   @override
   Future<AuthOutcome<void>> endSession(String accessToken) {
     endCalls++;
+    final failure = endFailure;
+    if (failure != null) return Future.value(failure);
     final gate = endGate;
     if (gate == null) return inner.endSession(accessToken);
     return gate.future.then((_) => inner.endSession(accessToken));
@@ -208,6 +218,45 @@ void main() {
     expect(find.text('휴대폰 번호를 확인해 주세요.'), findsOneWidget);
     expect(h.spy.createCalls, 0, reason: '형식 오류는 서버로 보내지 않음');
   });
+
+  testWidgets(
+    '10-3: a wrong code shakes the field and keeps the input (Q-36)',
+    (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await tester.tap(find.text('시작하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('terms-all')));
+      await tester.pump();
+      await tester.tap(find.text('다음'));
+      await tester.pumpAndSettle();
+      await fillIdentity(tester, _account.name, '010 9999 0000');
+
+      final shake = find.descendant(
+        of: find.byType(ErrorShake),
+        matching: find.byType(Transform),
+      );
+      double offset() =>
+          tester.widget<Transform>(shake.first).transform.getTranslation().x;
+
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('code-field')),
+          matching: find.byType(TextField),
+        ),
+        '111111',
+      );
+      await tester.pump();
+      await tester.tap(find.text('확인'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('인증번호가 맞지 않아요.'), findsOneWidget);
+      expect(offset(), isNot(0), reason: '틀리면 입력칸이 흔들림');
+      await tester.pumpAndSettle();
+      expect(offset(), 0);
+      expect(find.text('111111'), findsOneWidget, reason: '흔들어도 입력은 지우지 않음');
+    },
+  );
 
   testWidgets('signup: wrong code keeps input, right code leads to PIN setup', (
     tester,
@@ -395,6 +444,30 @@ void main() {
       reason: '종료 후 같은 계정 재발급 가능',
     );
   });
+
+  testWidgets(
+    '10-4 back: if ending the session fails, stay at 10-4 and say so (Q-37)',
+    (tester) async {
+      final h = _Harness();
+      await h.reachPinSetup(tester);
+      h.spy.endFailure = const AuthNetworkFailure<void>('offline');
+
+      await tester.tap(find.byTooltip('뒤로'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('restart-identity-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(h.spy.endCalls, 1);
+      expect(find.text(restartFailedMessage), findsOneWidget);
+      expect(
+        find.text(codeUnavailableMessage),
+        findsNothing,
+        reason: '다른 화면 공통 문구가 아닌 10-4 전용 문구',
+      );
+      expect(find.byKey(const ValueKey('pin-setup-pad')), findsOneWidget);
+      expect(await h.sessions.read(), isNotNull, reason: '기기 세션을 지우지 않음');
+    },
+  );
 
   testWidgets(
     '09-13: recovery with a server-ended session goes to a new login at 10-2',
@@ -585,7 +658,8 @@ void main() {
       await fillIdentity(tester, _account.name, '01099990000');
       await submitCode(tester, '000001');
 
-      expect(find.text('연결하지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+      expect(find.text('인증을 마치지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+      expect(find.text(logoutFailedMessage), findsNothing);
       expect(
         find.byKey(const ValueKey('code-field')),
         findsOneWidget,
@@ -596,7 +670,7 @@ void main() {
   );
 
   testWidgets(
-    'PIN failure count survives an app restart; 5 failures stay at 09-12',
+    'PIN failure count survives an app restart without showing the old error; 5 failures stay at 09-12',
     (tester) async {
       final (sessions, pins, auth) = await signedInStores();
 
@@ -616,16 +690,22 @@ void main() {
       }
 
       await launch();
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 3; i++) {
         await enterPin(tester, '246802');
       }
-      expect(pinMessage('비밀번호가 맞지 않아요. (4/5)'), findsOneWidget);
+      expect(pinMessage('비밀번호가 맞지 않아요. (3/5)'), findsOneWidget);
 
       await launch();
       expect(
+        pinMessage('비밀번호가 맞지 않아요. (3/5)'),
+        findsNothing,
+        reason: '처음 뜬 화면에서는 이전 실패 문구를 보이지 않음(Q-29)',
+      );
+      await enterPin(tester, '246802');
+      expect(
         pinMessage('비밀번호가 맞지 않아요. (4/5)'),
         findsOneWidget,
-        reason: '재시작해도 4회 유지',
+        reason: '재시작해도 횟수는 이어서 셈',
       );
       await enterPin(tester, '246802');
       expect(find.byKey(const ValueKey('pin-keypad')), findsNothing);

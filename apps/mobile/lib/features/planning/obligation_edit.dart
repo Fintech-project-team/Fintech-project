@@ -163,14 +163,66 @@ final class PreviewReady extends PlanPreview {
 }
 
 /// 2026-11-03: 계산할 수 없다. [nowKrw]는 지금 금액(계산되면), [reason]은 정보 부족 안내(입력 오류 때는 null)다. 0원으로 바꾸지
-/// 않는다.
+/// 않는다. [guide]는 필수 칸이 비어 아직 계산하지 않을 때 무엇을 넣으면 되는지 알리는 안내다(이때 '계산 불가'를 보이지 않음).
+///
+/// @created 2026-11-03
+/// @usedBy previewPlan, previewDraft, previewReserveDraft, EditPreview
+/// @modified 2026-12-02 - 비어 있는 필수 칸 안내 [guide] 추가(F14)
 final class PreviewUnavailable extends PlanPreview {
-  /// 2026-11-03: 지금 금액 [nowKrw]와 이유 [reason]으로 만든다.
-  const PreviewUnavailable({this.nowKrw, this.reason});
+  /// 2026-11-03: 지금 금액 [nowKrw]와 이유 [reason], 입력 안내 [guide]로 만든다.
+  const PreviewUnavailable({this.nowKrw, this.reason, this.guide});
 
   final int? nowKrw;
   final String? reason;
+  final String? guide;
 }
+
+/// 비어 있는 필수 칸으로 미리보기 입력 안내 문장을 만든다. [typed]는 입력할 칸, [picked]는 고를 칸 이름이다(순서대로).
+/// 둘 다 비면 null이다. 예: '금액을 입력하고 예정일을 고르면 미리보기를 보여 드려요.'
+///
+/// @created 2026-12-02
+/// @usedBy previewDraft, previewReserveDraft
+String? missingInputGuide(List<String> typed, List<String> picked) {
+  final parts = [
+    if (typed.isNotEmpty) '${_object(_and(typed))} 입력하고',
+    if (picked.isNotEmpty) '${_object(_and(picked))} 고르면',
+  ];
+  if (parts.isEmpty) return null;
+  final head = parts.length == 2
+      ? parts.join(' ')
+      : parts.single.endsWith('입력하고')
+      ? parts.single.replaceFirst(RegExp(r'입력하고$'), '입력하면')
+      : parts.single;
+  return '$head 미리보기를 보여 드려요.';
+}
+
+/// 마지막 글자에 받침이 있는지 반환한다. 한글로 끝나지 않으면 false다.
+///
+/// @created 2026-12-02
+/// @usedBy _and, _object
+bool _batchim(String word) {
+  if (word.isEmpty) return false;
+  final last = word.codeUnitAt(word.length - 1);
+  return last >= 0xAC00 && last <= 0xD7A3 && (last - 0xAC00) % 28 != 0;
+}
+
+/// 칸 이름을 '과·와'로 잇는다(마지막 둘만 잇고 앞은 쉼표).
+///
+/// @created 2026-12-02
+/// @usedBy missingInputGuide
+String _and(List<String> words) {
+  if (words.length == 1) return words.single;
+  final head = words.sublist(0, words.length - 1);
+  final last = head.removeLast();
+  final joined = '$last${_batchim(last) ? '과' : '와'} ${words.last}';
+  return head.isEmpty ? joined : '${head.join(', ')}, $joined';
+}
+
+/// 목적격 조사(을·를)를 붙인다.
+///
+/// @created 2026-12-02
+/// @usedBy missingInputGuide
+String _object(String word) => '$word${_batchim(word) ? '을' : '를'}';
 
 /// 2026-11-03: [calculation]의 쓸 수 있는 돈. 계산되지 않았으면 null이다.
 int? _amountOf(HomeCalculation calculation) =>
@@ -210,7 +262,12 @@ PlanPreview previewPlan(
       : PreviewReady(now, value);
 }
 
-/// 2026-11-03: 입력 [draft]를 추가(대상 [facts]가 null) 또는 수정한 미리보기. 입력이 덜 됐거나 문제가 있으면 이유 없는 계산 불가다.
+/// 2026-11-03: 입력 [draft]를 추가(대상 [facts]가 null) 또는 수정한 미리보기. 입력 문제가 있으면 이유 없는 계산 불가, 필수 칸이
+/// 비어 있으면 그 칸을 알리는 안내([PreviewUnavailable.guide])다.
+///
+/// @created 2026-11-03
+/// @usedBy ObligationEditController.preview
+/// @modified 2026-12-02 - 비어 있는 필수 칸 안내(F14)
 PlanPreview previewDraft(
   FinancialSnapshot snapshot,
   HomeCalculation current,
@@ -218,7 +275,16 @@ PlanPreview previewDraft(
   ObligationFacts? facts,
 ) {
   if (!draftComplete(draft, facts)) {
-    return PreviewUnavailable(nowKrw: _amountOf(current));
+    return PreviewUnavailable(
+      nowKrw: _amountOf(current),
+      guide: missingInputGuide(
+        [
+          if (draft.label.trim().isEmpty) '이름',
+          if (draft.amountKrw == null) '금액',
+        ],
+        [if (draft.dueDate == null) '예정일', if (draft.accountId == null) '계좌'],
+      ),
+    );
   }
   final edited = Obligation(
     obligationId: facts?.obligation.obligationId ?? 'draft',

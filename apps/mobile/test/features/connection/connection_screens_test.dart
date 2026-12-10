@@ -173,6 +173,12 @@ void main() {
       await tester.tap(find.text('계속하기'));
       await tester.pump();
       expect(find.text('연결을 저장하지 못했어요'), findsOneWidget);
+      expect(find.text('고른 내용은 그대로 남아 있어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+      expect(
+        find.textContaining('인터넷'),
+        findsNothing,
+        reason: '#275 원인을 모르는 저장 실패에 인터넷 확인을 붙이지 않음',
+      );
       await tester.tap(find.text('다시 시도'));
       await tester.pump();
       expect(find.text('저장 전에 정보가 바뀌었어요'), findsOneWidget);
@@ -303,6 +309,8 @@ void main() {
         load.complete(const FinancialNetworkFailure('offline'));
         await tester.pump();
         expect(find.text('최신 정보를 불러오지 못했어요'), findsOneWidget);
+        expect(find.text('고른 내용은 그대로 남아 있어요. 다시 불러와 주세요.'), findsOneWidget);
+        expect(find.textContaining('인터넷'), findsNothing, reason: '#275');
         expect(find.text('저장 전에 정보가 바뀌었어요'), findsNothing);
         expect(_enabled(tester, '다시 불러오기'), isTrue);
       },
@@ -383,10 +391,7 @@ void main() {
           snapshot: betaSnapshot({...betaBanks}),
         );
         await _show(tester, AccountSelectScreen(controller: c, onSaved: () {}));
-        expect(
-          find.text('쓸 수 있는 돈 계산에 넣을 계좌를 골라 주세요.\n선택하지 않아도 금융사 연결은 유지돼요.'),
-          findsOneWidget,
-        );
+        expect(find.text('선택하지 않아도 금융사 연결은 유지돼요.'), findsOneWidget);
         expect(find.text('계산에 사용할 계좌를 1개 이상 골라 주세요.'), findsOneWidget);
         expect(_enabled(tester, '이 계좌로 계산하기'), isFalse);
         expect(
@@ -406,6 +411,12 @@ void main() {
         await tester.pump();
         expect(_enabled(tester, '이 계좌로 계산하기'), isTrue);
         expect(find.textContaining('· 1개 선택'), findsOneWidget);
+        final header = tester.widget<Text>(find.textContaining('· 1개 선택'));
+        expect(
+          header.semanticsLabel,
+          '입출금 · 1개 선택',
+          reason: 'F11: 의미 라벨은 줄바꿈 방지 문자 없는 원문',
+        );
         expect(
           find.byKey(const ValueKey('excluded-reserve-hint')),
           findsNothing,
@@ -660,6 +671,117 @@ void main() {
       expect(find.byKey(const ValueKey('review-value-check')), findsOneWidget);
       await tester.tap(find.text('쓸 수 있는 돈 계산하기'));
       expect(calculated, 1);
+    });
+
+    testWidgets('plans show the calculation placement per row (Q-03)', (
+      tester,
+    ) async {
+      final snapshot = FinancialSnapshot.fromJson(alphaWithReceipt());
+      final result =
+          (computeHomeCalculation(snapshot) as HomeCalculationReady).result;
+      await showReview(tester, snapshot);
+      expect(find.text('다음 월급일(10/25) 전에 나갈 지출만 이번 계산에서 빼요.'), findsOneWidget);
+      final expected = {
+        calc.ObligationPlacement.inCurrentPeriod: '이번 계산 포함',
+        calc.ObligationPlacement.settled: '출금 완료',
+        calc.ObligationPlacement.outsidePeriod: '다음 기간',
+      };
+      final seen = <String>{};
+      for (final line in result.obligationLines!) {
+        final label = expected[line.placement];
+        if (label == null) continue;
+        final row = find.byKey(
+          ValueKey('review-obligation-${line.obligationId}'),
+        );
+        final chip = find.descendant(of: row, matching: find.text(label));
+        expect(chip, findsOneWidget);
+        final name = find
+            .descendant(of: row, matching: find.byType(RichText))
+            .first;
+        expect(
+          tester.getCenter(chip).dy,
+          moreOrLessEquals(tester.getCenter(name).dy, epsilon: 4),
+          reason: '라벨은 항목명 옆',
+        );
+        expect(
+          tester.getTopLeft(chip).dx,
+          greaterThan(tester.getTopRight(name).dx),
+        );
+        seen.add(label);
+      }
+      expect(seen, expected.values.toSet(), reason: '알파는 세 분류가 모두 있다');
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('review-obligation-period-note')),
+          matching: find.textContaining('−'),
+        ),
+        findsNothing,
+      );
+    });
+
+    test('placement labels follow the calculation result only', () {
+      final result = (computeHomeCalculation(
+        FinancialSnapshot.fromJson(alphaWithReceipt()),
+      ) as HomeCalculationReady).result;
+      expect(obligationPlacementLabel(null, 'x'), isNull);
+      expect(obligationPlacementLabel(result, 'not-there'), isNull);
+      expect(
+        obligationPeriodNote(result),
+        '다음 월급일(10/25) 전에 나갈 지출만 이번 계산에서 빼요.',
+      );
+    });
+
+    testWidgets('without receipt evidence plans say not decided yet', (
+      tester,
+    ) async {
+      final snapshot = full();
+      final result =
+          (computeHomeCalculation(snapshot) as HomeCalculationReady).result;
+      await showReview(tester, snapshot, height: 4000);
+      final undecided = [
+        for (final l in result.obligationLines ?? const <calc.ObligationLine>[])
+          if (l.placement == null) l,
+      ];
+      expect(undecided, isNotEmpty);
+      for (final l in undecided) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey('review-obligation-${l.obligationId}')),
+            matching: find.text('포함 여부 확인 전'),
+          ),
+          findsOneWidget,
+        );
+      }
+    });
+
+    testWidgets('the top bar shows a line only after scrolling (F9)', (
+      tester,
+    ) async {
+      await showReview(
+        tester,
+        FinancialSnapshot.fromJson(alphaWithReceipt()),
+        height: 640,
+      );
+      Color line() =>
+          ((tester
+                              .widget<Container>(
+                                find.byKey(
+                                  const ValueKey('connection-top-bar'),
+                                ),
+                              )
+                              .decoration!
+                          as BoxDecoration)
+                      .border!
+                  as Border)
+              .bottom
+              .color;
+      expect(line(), Colors.transparent);
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(line(), PayseColors.dividerRow);
+      await tester.drag(find.byType(ListView), const Offset(0, 400));
+      await tester.pumpAndSettle();
+      expect(line(), Colors.transparent);
     });
 
     testWidgets('a missing past receipt disables the button with a reason', (

@@ -411,12 +411,13 @@ class _CodeScreenState extends State<CodeScreen> {
   /// @created 2026-10-21
   /// @usedBy _CodeScreenState._page
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+  /// @modified 2026-12-03 - 서비스 불가·연결 실패는 인증 전용 문구로(#275)
   String? _errorText() => switch (_vm.status) {
     CodeStatus.rejected => '인증번호가 맞지 않아요.',
     CodeStatus.invalidInput => '입력한 정보를 다시 확인해 주세요.',
     CodeStatus.rateLimited =>
       '여러 번 틀려서 잠시 멈췄어요. ${_wait(_vm.retryRemaining)} 후 다시 시도해 주세요.',
-    CodeStatus.unavailable => connectionFailedMessage,
+    CodeStatus.unavailable => codeUnavailableMessage,
     CodeStatus.resultUnknown =>
       '로그인 결과를 확인하지 못했어요. 이미 로그인됐을 수 있어요.'
           '${kReleaseMode ? '' : '\n(테스트 환경) 다시 시도해도 안 되면 담당자에게 로그인 종료를 요청해 주세요.'}',
@@ -449,6 +450,7 @@ class _CodeScreenState extends State<CodeScreen> {
   /// @created 2026-10-21
   /// @usedBy _CodeScreenState.build
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+  /// @modified 2026-12-02 - 인증번호가 맞지 않으면 입력칸을 흔들고 진동(입력은 유지, Q-36)
   Widget _page() {
     final submitting = _vm.status == CodeStatus.submitting;
     return AuthPage(
@@ -457,17 +459,20 @@ class _CodeScreenState extends State<CodeScreen> {
         children: [
           const _Heading('인증번호 6자리를\n입력해 주세요'),
           const SizedBox(height: PayseSpace.section),
-          CodeTimerField(
-            key: const ValueKey('code-field'),
-            label: '인증번호',
-            controller: _vm.code,
-            remaining: _vm.remaining,
-            onResend: _vm.resend,
-            resendLabel: '다시 받기',
-            resendHint: '인증번호가 오지 않았나요?',
-            errorText: _errorText(),
-            onChanged: (_) => _vm.onEdited(),
-            autofocus: true,
+          ErrorShake(
+            error: _vm.status == CodeStatus.rejected ? _errorText() : null,
+            child: CodeTimerField(
+              key: const ValueKey('code-field'),
+              label: '인증번호',
+              controller: _vm.code,
+              remaining: _vm.remaining,
+              onResend: _vm.resend,
+              resendLabel: '다시 받기',
+              resendHint: '인증번호가 오지 않았나요?',
+              errorText: _errorText(),
+              onChanged: (_) => _vm.onEdited(),
+              autofocus: true,
+            ),
           ),
         ],
       ),
@@ -612,6 +617,7 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
   /// @created 2026-10-21
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+  /// @modified 2026-12-02 - 이 화면에서 틀리기 전에는 이전 실패 문구를 보이지 않음(Q-29)
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -625,7 +631,7 @@ class _PinLoginScreenState extends State<PinLoginScreen> {
             message = '비밀번호를 5번 틀렸어요.';
           } else if (_vm.storageError) {
             message = storageReadFailedMessage;
-          } else if (_vm.failures > 0) {
+          } else if (_vm.failedHere && _vm.failures > 0) {
             message =
                 '비밀번호가 맞지 않아요. (${_vm.failures}/${PinLoginViewModel.maxFailures})';
           } else {

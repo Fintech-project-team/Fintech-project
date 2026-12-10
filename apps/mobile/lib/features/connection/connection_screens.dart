@@ -385,6 +385,7 @@ class SelectAllHeader extends StatelessWidget {
   /// @created 2026-10-27
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
+  /// @modified 2026-12-02 - 의미 라벨에는 줄바꿈 방지 문자 없는 원문을 넘김(F11)
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -405,6 +406,7 @@ class SelectAllHeader extends StatelessWidget {
                       ),
                   ],
                 ),
+                semanticsLabel: picked > 0 ? '$title · $picked$unit 선택' : title,
                 style: PayseTypography.sectionTitle,
               ),
             ),
@@ -922,6 +924,7 @@ class _LoadRow extends StatelessWidget {
 /// @usedBy InstitutionLoadingScreen.build, AccountSelectScreen.build
 /// @modified 2026-10-23 - 버전 충돌 뒤 다시 읽기에 실패했으면 [controller]의 상태로 그 사실을 알린다.
 /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+/// @modified 2026-12-03 - 다시 시도 가능 실패·다시 읽기 실패에서 인터넷 단정을 빼고 월급 정보·계좌 이름과 같은 틀로 맞춤(#275)
 Widget _saveFailureNotice(
   ConnectionSaveFailure failure,
   String what,
@@ -930,14 +933,14 @@ Widget _saveFailureNotice(
   ConnectionSaveFailure.retryable => StatusNotice(
     kind: StatusNoticeKind.saveFailed,
     title: '$what을 저장하지 못했어요',
-    message: '인터넷 연결을 확인한 뒤 다시 시도해 주세요. 고른 내용은 그대로 남아 있어요.',
+    message: '고른 내용은 그대로 남아 있어요. 잠시 후 다시 시도해 주세요.',
   ),
   ConnectionSaveFailure.outdated
       when controller.reloadStatus == ReloadStatus.failed =>
     const StatusNotice(
       kind: StatusNoticeKind.versionConflict,
       title: '최신 정보를 불러오지 못했어요',
-      message: '인터넷 연결을 확인한 뒤 다시 불러와 주세요. 고른 내용은 그대로 남아 있어요.',
+      message: '고른 내용은 그대로 남아 있어요. 다시 불러와 주세요.',
     ),
   ConnectionSaveFailure.outdated => const StatusNotice(
     kind: StatusNoticeKind.versionConflict,
@@ -1073,6 +1076,7 @@ class AccountSelectScreen extends StatelessWidget {
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+  /// @modified 2026-12-02 - 제목과 겹치는 부제 첫 줄을 뺌(F13)
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -1132,8 +1136,7 @@ class AccountSelectScreen extends StatelessWidget {
               children: [
                 const ConnectionHeading(
                   '쓸 수 있는 돈을 계산할\n계좌를 골라 주세요',
-                  subtitle:
-                      '쓸 수 있는 돈 계산에 넣을 계좌를 골라 주세요.\n선택하지 않아도 금융사 연결은 유지돼요.',
+                  subtitle: '선택하지 않아도 금융사 연결은 유지돼요.',
                 ),
                 if (save is SaveFailed) ...[
                   const SizedBox(height: PayseSpace.x4),
@@ -1228,6 +1231,47 @@ class AccountSelectScreen extends StatelessWidget {
       },
     );
   }
+}
+
+/// 01-2 예정 지출 [obligationId] 줄에 붙일 계산 포함 여부 라벨을 반환한다. 계산 결과 [result]의 분류를 그대로
+/// 읽으며 화면에서 다시 계산하지 않는다. 결과가 없거나 그 지출이 결과에 없으면 null이다.
+///
+/// @created 2026-12-02
+/// @usedBy ConnectionReviewScreen.build
+String? obligationPlacementLabel(
+  calc.CurrentAmountResult? result,
+  String obligationId,
+) {
+  final lines = result?.obligationLines;
+  if (lines == null) return null;
+  for (final line in lines) {
+    if (line.obligationId != obligationId) continue;
+    return switch (line.placement) {
+      null => '포함 여부 확인 전',
+      calc.ObligationPlacement.inCurrentPeriod => '이번 계산 포함',
+      calc.ObligationPlacement.settled => '출금 완료',
+      calc.ObligationPlacement.outsidePeriod => '다음 기간',
+      calc.ObligationPlacement.awaitingSalary => '입금 확인 후 반영',
+      calc.ObligationPlacement.excludedAccount => '계산 제외',
+      calc.ObligationPlacement.cancelled => null,
+    };
+  }
+  return null;
+}
+
+/// 01-2 예정 지출 묶음 머리 아래 기간 기준 안내를 반환한다. 다음 월급일을 알면 'M/D'를 넣고, 모르거나 입금 확인 전
+/// 기준이면 날짜 없이 쓴다.
+///
+/// @created 2026-12-02
+/// @usedBy ConnectionReviewScreen.build
+String obligationPeriodNote(calc.CurrentAmountResult result) {
+  final cycle = result.salaryCycle;
+  final end = cycle?.state == calc.SalaryCycleState.awaitingDeposit
+      ? null
+      : cycle?.periodEnd;
+  return end == null
+      ? '다음 월급일 전에 나갈 지출만 이번 계산에서 빼요.'
+      : '다음 월급일(${end.month}/${end.day}) 전에 나갈 지출만 이번 계산에서 빼요.';
 }
 
 /// 2026-10-27: 01-2에서 받지 못한(재조회로 받을 수 있는) 정보 묶음. 연결 제한 표식이 있는 묶음은 넣지 않는다.
@@ -1326,6 +1370,7 @@ class ConnectionReviewScreen extends StatelessWidget {
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 월급 계좌 미연결 띠 아이콘을 상태 안내(차콜)로 바꿈
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-02 - 예정 지출 묶음에 기간 기준 안내와 줄마다 계산 포함 여부 라벨을 더함(Q-03)
   @override
   Widget build(BuildContext context) {
     final basis = snapshot.asOf.substring(0, 10);
@@ -1459,6 +1504,20 @@ class ConnectionReviewScreen extends StatelessWidget {
             ],
           ),
           const _ReviewSection('예정 지출', FinanceIconKind.scheduled),
+          if (result != null && activeObligations(snapshot).isNotEmpty)
+            Padding(
+              key: const ValueKey('review-obligation-period-note'),
+              padding: const EdgeInsets.fromLTRB(
+                PayseSpace.screenHorizontal,
+                PayseSpace.x2,
+                PayseSpace.screenHorizontal,
+                0,
+              ),
+              child: KoText(
+                obligationPeriodNote(result),
+                style: PayseTypography.caption,
+              ),
+            ),
           ..._group(
             kind: '예정 지출',
             restricted: snapshot.obligationsRestricted,
@@ -1471,6 +1530,7 @@ class ConnectionReviewScreen extends StatelessWidget {
                   name: o.label,
                   detail:
                       '${formatBusinessDate(o.dueDate, basis)} · ${_account(o.withdrawalAccountId)}',
+                  status: obligationPlacementLabel(result, o.obligationId),
                   value: _ReviewValue.amount(formatKrw(o.amountKrw)),
                 ),
             ],
@@ -1774,12 +1834,16 @@ class _ReviewRow extends StatelessWidget {
     this.detail,
     this.value,
     this.note,
+    this.status,
     this.muted = false,
     this.unlinked = false,
   });
 
   final String name;
   final String? detail;
+
+  /// 2026-12-02: 이름 옆에 두는 중립 상태 라벨 글자(예: '이번 계산 포함'). null이면 두지 않는다.
+  final String? status;
   final _ReviewValue? value;
   final String? note;
   final bool muted;
@@ -1792,9 +1856,11 @@ class _ReviewRow extends StatelessWidget {
   /// @created 2026-10-22
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-02 - 이름 옆에 [status] 상태 라벨을 둠(Q-03)
   @override
   Widget build(BuildContext context) {
     final v = value;
+    final label = status;
     return MergeSemantics(
       child: Container(
         margin: const EdgeInsets.symmetric(
@@ -1815,12 +1881,20 @@ class _ReviewRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        KoText(
-                          name,
-                          style: PayseTypography.ledgerName.copyWith(
-                            color: muted ? PayseColors.textSecondary : null,
-                            fontWeight: muted ? FontWeight.w400 : null,
-                          ),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: PayseSpace.x1,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            KoText(
+                              name,
+                              style: PayseTypography.ledgerName.copyWith(
+                                color: muted ? PayseColors.textSecondary : null,
+                                fontWeight: muted ? FontWeight.w400 : null,
+                              ),
+                            ),
+                            if (label != null) _StatusLabel(label),
+                          ],
                         ),
                         if (detail != null) ...[
                           const SizedBox(height: PayseSpace.x1),

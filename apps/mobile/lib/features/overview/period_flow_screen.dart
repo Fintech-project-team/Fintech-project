@@ -108,6 +108,7 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
   /// @created 2026-10-31
   /// @usedBy _PeriodFlowScreenState.build
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-03 - 계산할 계좌 바꾸기를 테두리 버튼에서 이동 줄로(F3·F7)
   void _showScope(FlowScope scope, FlowPeriod period) {
     final links = widget.links;
     showPayseSheet<void>(
@@ -117,27 +118,13 @@ class _PeriodFlowScreenState extends State<PeriodFlowScreen> {
           title: '계좌·카드별 보기',
           footer: links.writer == null
               ? null
-              : SizedBox(
-                  height: 52,
-                  child: OutlinedButton(
-                    key: const ValueKey('flow-change-selection'),
-                    onPressed: () {
-                      Navigator.of(sheet).pop();
-                      changeSelection(context, links);
-                    },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: PayseColors.textPrimary,
-                      side: const BorderSide(color: PayseColors.borderStrong),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(PayseRadius.sm),
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    child: const KoText('계산할 계좌 바꾸기'),
-                  ),
+              : TabLinkRow(
+                  key: const ValueKey('flow-change-selection'),
+                  label: '계산할 계좌 바꾸기',
+                  onTap: () {
+                    Navigator.of(sheet).pop();
+                    changeSelection(context, links);
+                  },
                 ),
           children: [
             GroupCaption('계좌 ${scope.accounts.length}개'),
