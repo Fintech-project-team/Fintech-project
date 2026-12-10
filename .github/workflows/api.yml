@@ -9,6 +9,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/api.yml'
+      - '.github/scripts/*gradle_ci.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,8 +28,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            apps/api/gradle/wrapper/gradle-wrapper.properties
+            apps/api/settings.gradle
+            apps/api/build.gradle
+            apps/api/gradle.lockfile
+            apps/ai/build.gradle
+            apps/ai/gradle.lockfile
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - uses: gradle/actions/wrapper-validation@v4
-      - run: node scripts/harness/run-api.mjs check
+      - run: python -B .github/scripts/gradle_ci.py

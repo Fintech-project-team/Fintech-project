@@ -48,6 +48,7 @@ public final class ApiFieldConstants {
      * @usedBy AnalysisReadiness, GammaDeployment
      */
     public static final class Readiness {
+        public static final String RESPONSE_VERSION = "responseVersion";
         public static final String FORMAT = "format";
         public static final String AGENT = "agent";
         public static final String MODE = "mode";

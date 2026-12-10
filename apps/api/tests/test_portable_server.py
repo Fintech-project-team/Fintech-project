@@ -47,6 +47,32 @@ class PortableTests(unittest.TestCase):
             with (self.config / name).open('w', encoding='utf-8') as stream:
                 javaproperties.dump(values, stream, timestamp=False)
 
+    def test_gamma_qwen_preflight_uses_storage_and_source_checks_without_model_billing(self):
+        bearer = self.root / 'bearer.key'
+        bearer.write_text('a' * 64)
+        llm = self.root / 'llm.properties'
+        llm.write_text(javaproperties.dumps(dict(enabled='true', provider='qwen', model=ai_setup.QWEN_MODEL,
+            reasoningEffort='none', localPort='18081', localBearerFile=str(bearer)), timestamp=False))
+        key = self.root / 'master.key'
+        key.write_bytes(os.urandom(32))
+        self.properties['spring.profiles.active'] += ',analysis,gamma-local'
+        self.properties.update({ai_setup.PREFIX + field: value for field, value in {
+            'enabled': 'true', 'llm-file': str(llm), 'state-directory': str(self.root), 'key-file': str(key),
+            'source-version': 'fixture:gamma-fresh:holdout:100'}.items()})
+        with (patch.object(server, 'java_major', return_value=21),
+              patch.object(server.runtime, 'memory', return_value={'physicalFreeGiB': 8, 'commitFreeGiB': 8}),
+              patch.object(server, 'database_check') as check):
+            server.preflight(self.settings, self.properties, self.schema)
+            query = server.schema_query(check.call_args.args[2])
+            for required in ('analysis_attempts', 'analysis_results', 'analysis_source_guard'):
+                self.assertIn(required, query)
+            self.assertNotIn('analysis_cost_', query)
+            previous = dict(self.schema)
+            del previous['localAnalysisPrerequisites']
+            with self.assertRaises(ValueError):
+                server.preflight(self.settings, self.properties, previous)
+            check.assert_called_once()
+
     def test_configuration_rejects_unsafe_or_unsupported_values(self):
         self.assertEqual(server.validate_settings(self.settings, self.properties, self.schema), (18080, 1024, 4))
         changes = ({'spring.profiles.active': ','.join(server.PROFILES) + ',analysis'},
@@ -214,6 +240,90 @@ class AiSetupTests(unittest.TestCase):
         response = self.opener.open.return_value.__enter__.return_value
         response.status = 200
         response.read.return_value = b'{"id":"gpt-6-luna"}'
+
+    def local_qwen(self, **overrides):
+        bearer = self.root / 'model.key'
+        bearer.write_text('a' * 64, encoding='ascii')
+        values = dict(enabled='true', provider='qwen', model=ai_setup.QWEN_MODEL, reasoningEffort='none',
+                      localPort='18081', localBearerFile=str(bearer))
+        values.update(overrides)
+        self.llm.write_text(javaproperties.dumps(values, timestamp=False))
+
+    def test_qwen_probes_only_its_loopback_model_and_health_and_rechecks_on_start(self):
+        self.local_qwen()
+        response = self.opener.open.return_value.__enter__.return_value
+        models = json.dumps({'data': [{'id': ai_setup.QWEN_MODEL}]}).encode()
+        response.read.side_effect = [models, b'{"status":"ok"}', models, b'{"status":"loading"}']
+        self.assertEqual(ai_setup.probe(self.properties, opener=self.opener)['status'], 'MODEL_ACCESSIBLE')
+        self.assertEqual(ai_setup.probe(self.properties, opener=self.opener)['status'], 'UNAVAILABLE')
+        self.assertEqual([call.args[0].full_url for call in self.opener.open.call_args_list], [
+            'http://127.0.0.1:18081/v1/models', 'http://127.0.0.1:18081/health',
+            'http://127.0.0.1:18081/v1/models', 'http://127.0.0.1:18081/health',
+        ])
+
+    def test_qwen_preflight_refuses_wrong_model_port_and_cloud_credentials(self):
+        for invalid in ({'model': 'gpt-6-luna'}, {'localPort': '65536'}, {'localPort': '0'},
+                        {'localPort': '80/path'}, {'apiKey': 'sample'}, {'localBearerFile': 'relative.key'}):
+            with self.subTest(invalid=invalid):
+                self.local_qwen(**invalid)
+                with self.assertRaises(ValueError):
+                    ai_setup.probe(self.properties, opener=self.opener)
+        self.opener.open.assert_not_called()
+        self.local_qwen()
+        (self.root / 'model.key').write_text('a' * 64 + ' ' * 65)
+        with self.assertRaises(ValueError):
+            ai_setup.probe(self.properties, opener=self.opener)
+        self.local_qwen()
+        self.assertEqual(ai_setup.probe(self.properties, opener=self.opener)['status'], 'UNAVAILABLE')
+        self.assertFalse(ai_setup.status(self.properties)['runtimeReady'])
+
+    def test_new_local_install_uses_the_existing_engine_without_a_price_project(self):
+        self.local_qwen()
+        original = self.llm.read_bytes()
+        target = self.root / 'new-server'
+        target.mkdir()
+        settings = {'spring.profiles.active': ','.join(server.PROFILES)}
+        responses = ['', str(self.llm), 'fixture:gamma-fresh:holdout:100']
+        with patch('builtins.input', side_effect=responses), patch.object(ai_setup.runtime, 'private_directory',
+                side_effect=lambda path: path.mkdir()):
+            ai_setup.configure(target, settings)
+        self.assertEqual(ai_setup.validate(settings)['llm']['provider'], 'qwen')
+        self.assertEqual(Path(settings[ai_setup.PREFIX + 'key-file']).stat().st_size, 32)
+        self.assertEqual(self.llm.read_bytes(), original)
+        for field in ('project', 'pricing'):
+            self.assertNotIn(ai_setup.PREFIX + field, settings)
+
+    def test_invalid_source_during_setup_leaves_the_key_and_state_uncreated(self):
+        self.local_qwen()
+        target = self.root / 'new-server'
+        target.mkdir()
+        settings = {'spring.profiles.active': ','.join(server.PROFILES)}
+        with patch('builtins.input', side_effect=['qwen', str(self.llm), 'out-of-scope']):
+            with self.assertRaises(ValueError):
+                ai_setup.configure(target, settings)
+        self.assertEqual(list(target.iterdir()), [])
+
+    def test_qwen_preparation_matches_java_reader_version_and_changes_with_port(self):
+        self.local_qwen()
+        version = 'separate-' + 'b' * 64
+        profile = {'model': ai_setup.QWEN_MODEL, 'responseVersion': version}
+        material = '\n'.join([ai_setup.QWEN_MODEL, 'none', 'default', 'a' * 64, 'qwen', '18081', version])
+        llm_hash = hashlib.sha256(material.encode()).hexdigest()
+        master = 'gamma-local-v1:' + hashlib.sha256(bytes(range(32))).hexdigest()
+        identity = json.dumps(profile, separators=(',', ':')) + llm_hash + master + 'qwen-local-v1fixture:gamma-fresh:holdout:100'
+        saved = {'profile': profile, 'preparedAt': '2026-12-05T00:00:00Z', 'preparation': 'READY',
+                 'fingerprint': hashlib.sha256(identity.encode()).hexdigest(), 'processId': 77}
+        (self.root / 'ai-profile.json').write_text(json.dumps(profile))
+        (self.root / 'ai-status.json').write_text(json.dumps(saved))
+        self.assertTrue(ai_setup.status(self.properties, process_id=77)['runtimeReady'])
+        for field in ('project', 'pricing'):
+            self.properties.pop(ai_setup.PREFIX + field)
+        self.assertTrue(ai_setup.status(self.properties, process_id=77)['runtimeReady'])
+        (self.root / 'ai-profile.json').write_text(json.dumps(dict(profile, responseVersion=None)))
+        self.assertFalse(ai_setup.status(self.properties, process_id=77)['runtimeReady'])
+        (self.root / 'ai-profile.json').write_text(json.dumps(profile))
+        self.local_qwen(localPort='18082')
+        self.assertFalse(ai_setup.status(self.properties, process_id=77)['runtimeReady'])
 
     def test_cached_access_is_not_generation_or_runtime_readiness(self):
         first = ai_setup.probe(self.properties, opener=self.opener)

@@ -70,6 +70,7 @@ public final class ApiConfigConstants {
         public static final String PRICING = "pricingVersion";
         public static final String COUNT_PREFIX = "analysis-count:";
         public static final String RESPONSE_VERSION = "PAYSE-analysis-storage-1";
+        public static final String LOCAL_QWEN_POLICY = "qwen-local-v1";
 
         /**
          * 정적 상수 구간의 인스턴스 생성을 막는다.

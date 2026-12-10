@@ -1,0 +1,6 @@
+enabled=false
+provider=qwen
+model=qwen3.5-9b-q4km-03b74727
+reasoningEffort=none
+localPort=
+localBearerFile=

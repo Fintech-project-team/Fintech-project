@@ -1,0 +1,33 @@
+{
+  "id": "PAYSE-GAMMA-PHONE-QWEN-20261205",
+  "role": "data",
+  "baseCommit": "e0d346df56267f5c72cd1f77ed2dacfd39ff6f5a",
+  "branch": "fix/api/gamma-phone-qwen",
+  "allowedPaths": [
+    "apps/api/src/main/java/com/payse/api/analysis/service/AnalysisReadiness.java",
+    "apps/api/src/main/java/com/payse/api/analysis/service/GammaDeployment.java",
+    "apps/api/src/main/java/com/payse/api/constants/ApiFieldConstants.java",
+    "apps/api/src/test/java/com/payse/api/analysis/service/QwenRuntimeTest.java",
+    "apps/api/src/test/java/com/payse/api/analysis/service/GammaLiveTest.java",
+    "apps/api/tools/ai_setup.py",
+    "apps/api/tools/portable_server.py",
+    "apps/api/tests/test_portable_server.py",
+    "apps/ai/docs/qwen-server.md"
+  ],
+  "acceptance": [
+    "실제 감마 배포 프로필에서 고정 Qwen 모델·0원 정책·기존 로컬 암호 키를 함께 검증하고, 정상 모델·응답 버전으로 분석 결과를 저장·조회한다.",
+    "로컬 모델의 인증·준비 검사는 루프백에서만 동작한다. 운영자 상태가 잘못된 모델·가격·인증·다른 엔드포인트를 준비 완료로 표시하지 않는다.",
+    "기존 OpenAI 구성과 다른 계정 접근 제한, 데이터·키·원격 연결을 보존한다. 테스트폰 인증서 및 실기기 검증을 서버 측 검증과 구분한다."
+  ],
+  "readBefore": [
+    "AGENTS.md",
+    "apps/api/AGENTS.md",
+    "apps/ai/AGENTS.md",
+    "apps/ai/docs/qwen-server.md",
+    "apps/api/docs/gamma-live-verification.md",
+    "apps/api/docs/llm-execution.md",
+    "apps/api/deploy/continuous-delivery.md",
+    "docs/payse-execution-contract.md",
+    "docs/harness/COMMIT_PR_POLICY.md"
+  ]
+}

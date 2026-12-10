@@ -75,6 +75,8 @@ public final class AiMessageConstants {
      * @usedBy LlmSettings
      */
     public static final class Llm {
+        public static final String INVALID_QWEN = "INVALID_QWEN_CONFIGURATION";
+        public static final String INVALID_LOCAL_MODELS = "INVALID_LOCAL_MODELS_ENDPOINT";
         public static final String DISABLED_PROVIDER = "LLM provider is disabled";
         public static final String HTTP_PARAMETER = "http";
         public static final String MISSING_LIMITS = "LLM limits are required";

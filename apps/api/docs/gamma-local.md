@@ -46,10 +46,13 @@ python -B apps/api/testing/analysis/gamma_local.py --live --pg-bin <PostgreSQL-b
 payse.gamma-local.enabled=
 payse.gamma-local.key-file=
 payse.gamma-local.llm-file=
+# OpenAI 모델로 시험할 때만 지정한다.
 payse.gamma-local.project=
 payse.gamma-local.pricing=
 payse.gamma-local.source-version=
 ```
+
+배포 JAR의 감마 전용 프로필에서 Qwen을 선택하면 `llm-file`은 설치된 로컬 엔진 설정을 가리킨다. 이 구성에는 OpenAI 키, 비용 프로젝트 또는 단가표가 필요 없다. 분석 시도와 암호화 결과는 기존 DB에 기록한다. 설치 시 지정한 상태 디렉터리와 상위 키를 재시작에도 사용한다.
 
 시험 종료 시 `GammaLocal*`, `GammaLiveTest`, `ApiTestConstants.GammaLocal`, `testing/analysis/gamma_local.py`, `test_gamma_local.py`, Gradle의 두 감마 실행 작업과 제외·혼입 검사, 이 문서 및 실행 문서의 링크를 제거한다. 일반 서버 JAR의 코드 경로나 공개 API에 감마 분기를 추가하지 않았다. 공통 프롬프트 압축·활성 의미 보완, 무료 키 비용을 표현하는 일반 가격 검증과 Google KMS의 양수 검사에는 감마 의존성이 없다.
 
