@@ -25,7 +25,7 @@ public class AnalysisRuntime {
     private final AnalysisService service;
     private final EnvelopeCipher cipher;
     private final ObjectNode versions;
-    private final Execution execution;
+    private final ModelExecution execution;
     private final AnalysisReadiness readiness;
 
     /**
@@ -60,7 +60,7 @@ public class AnalysisRuntime {
     }
 
     /**
-     * 운영 구성은 비용 장부와 고정된 공급자 팩토리를 함께 받는다.
+     * 운영 구성은 선택한 공급자의 분석 실행 방식을 주입받는다.
      * @created 2026-11-03
      * @usedBy AnalysisConfiguration, AnalysisRuntime의 테스트 생성자
      * @modified 2026-11-04 - 선택적 준비 관측 생성자로 위임
@@ -69,7 +69,7 @@ public class AnalysisRuntime {
         AnalysisService service,
         EnvelopeCipher cipher,
         ObjectNode versions,
-        Execution execution
+        ModelExecution execution
     ) {
         this(service, cipher, versions, execution, null);
     }
@@ -80,7 +80,7 @@ public class AnalysisRuntime {
      * @usedBy GammaDeployment, AnalysisRuntime 생성자
      */
     AnalysisRuntime(AnalysisService service, EnvelopeCipher cipher, ObjectNode versions,
-        Execution execution, AnalysisReadiness readiness) {
+        ModelExecution execution, AnalysisReadiness readiness) {
         this.readiness = readiness;
         this.service = Objects.requireNonNull(service);
         this.cipher = Objects.requireNonNull(cipher);
@@ -139,52 +139,28 @@ public class AnalysisRuntime {
     }
 
     /**
-     * 시도와 같은 접수 트랜잭션에 모델 최대 비용·계수 비용을 함께 예약한다.
+     * 시도 접수 시 선택한 공급자가 요구하는 자원을 같은 트랜잭션에서 확보한다.
      * @created 2026-11-03
      * @usedBy AnalysisJobs.submit
      */
     public void reserve(UUID attempt) {
         requireReady();
-        if (execution == null) {
-            return;
+        if (execution != null) {
+            execution.reserve(attempt);
         }
-        execution.costs().reserve(
-            execution.project(),
-            attempt,
-            execution.version(),
-            ApiCodeConstants.Execution.MODEL,
-            execution.pricing().maximum()
-        );
-        execution.costs().reserve(
-            execution.project(),
-            CostedModel.countingId(attempt),
-            execution.version(),
-            ApiCodeConstants.Execution.COUNTING,
-            execution.pricing().countingMicros()
-        );
     }
 
     /**
-     * 공급자 호출 전에 예약의 전송권을 확정하고 관측 비용을 저장보다 먼저 정산한다.
+     * 전송이 허가된 시도의 분석과 검증을 수행하고 사용하지 않은 예약을 해제한다.
      * @created 2026-11-03
      * @usedBy AnalysisJobs.execute
      * @modified 2026-11-04 - 비공개 준비 상태에 실제 결과 검증 시각 기록
      */
     public AnalysisResult analyze(UUID attempt, ObjectNode input, ObjectNode facts) {
         requireReady();
-        if (execution == null) {
-            return service.analyzeForStorage(input, facts);
-        }
-        ModelFactory models = (instructions, schema) -> new CostedModel(
-            execution.models().create(instructions, schema),
-            execution.costs(),
-            execution.pricing(),
-            execution.project(),
-            attempt
-        );
         try {
-            AnalysisResult result = new AnalysisService(models, execution.pricing().inputLimit())
-                .analyzeForStorage(input, facts);
+            AnalysisService active = execution == null ? service : execution.forAttempt(attempt);
+            AnalysisResult result = active.analyzeForStorage(input, facts);
             if (readiness != null) {
                 String event = result.failure() == null
                     ? ApiCodeConstants.Readiness.ANALYSIS_VALIDATED
@@ -205,11 +181,7 @@ public class AnalysisRuntime {
     public void cancel(UUID attempt) {
         if (execution != null) {
             try {
-                execution.costs().releaseUnstarted(execution.project(), attempt);
-                execution.costs().releaseUnstarted(
-                    execution.project(),
-                    CostedModel.countingId(attempt)
-                );
+                execution.cancel(attempt);
             } catch (RuntimeException failure) {
                 // 정산/전송 사실은 지우지 않는다. 미반납 예약은 운영 대조 대상으로 남긴다.
                 org.slf4j.LoggerFactory.getLogger(AnalysisRuntime.class)
@@ -239,6 +211,34 @@ public class AnalysisRuntime {
     }
 
     /**
+     * 분석 시도별 서비스와 필요한 비용 처리를 공급자에 맞게 선택한다.
+     * @created 2026-12-05
+     * @usedBy AnalysisRuntime, LocalInference, Execution
+     */
+    sealed interface ModelExecution permits LocalInference, Execution {
+        /**
+         * 입력 제출 트랜잭션 안에서 호출에 필요한 자원을 확보한다.
+         * @created 2026-12-05
+         * @usedBy AnalysisRuntime.reserve
+         */
+        void reserve(UUID attempt);
+
+        /**
+         * 소유권 확인과 전송 상태 기록을 마친 시도의 분석 서비스를 반환한다.
+         * @created 2026-12-05
+         * @usedBy AnalysisRuntime.analyze
+         */
+        AnalysisService forAttempt(UUID attempt);
+
+        /**
+         * 시작하지 않은 호출에 잡아 둔 자원을 해제한다.
+         * @created 2026-12-05
+         * @usedBy AnalysisRuntime.cancel
+         */
+        void cancel(UUID attempt);
+    }
+
+    /**
      * 사용자 상태 없이 운영 공급자와 승인 비용 정책을 묶는다.
      * @created 2026-11-03
      * @usedBy AnalysisConfiguration, AnalysisRuntime
@@ -249,6 +249,41 @@ public class AnalysisRuntime {
         AnalysisPricing pricing,
         String project,
         String version
-    ) {
+    ) implements ModelExecution {
+        /**
+         * 과금되는 생성·계수의 최대 비용을 시도와 함께 예약한다.
+         * @created 2026-12-05
+         * @usedBy AnalysisRuntime.reserve
+         */
+        @Override
+        public void reserve(UUID attempt) {
+            costs.reserve(project, attempt, version, ApiCodeConstants.Execution.MODEL, pricing.maximum());
+            costs.reserve(project, CostedModel.countingId(attempt), version,
+                ApiCodeConstants.Execution.COUNTING, pricing.countingMicros());
+        }
+
+        /**
+         * 유료 공급자의 전송권과 계수·생성 정산을 현재 시도에 연결한다.
+         * @created 2026-12-05
+         * @usedBy AnalysisRuntime.analyze
+         */
+        @Override
+        public AnalysisService forAttempt(UUID attempt) {
+            ModelFactory budgeted = (instructions, schema) -> new CostedModel(
+                models.create(instructions, schema), costs, pricing, project, attempt
+            );
+            return new AnalysisService(budgeted, pricing.inputLimit());
+        }
+
+        /**
+         * 생성 및 계수의 미전송 예약만 돌려준다.
+         * @created 2026-12-05
+         * @usedBy AnalysisRuntime.cancel
+         */
+        @Override
+        public void cancel(UUID attempt) {
+            costs.releaseUnstarted(project, attempt);
+            costs.releaseUnstarted(project, CostedModel.countingId(attempt));
+        }
     }
 }

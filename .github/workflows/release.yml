@@ -5,11 +5,13 @@ on:
       - 'apps/api/**'
       - 'apps/ai/**'
       - '.github/workflows/release.yml'
+      - '.github/scripts/*gradle_ci.py'
   push:
     paths:
       - 'apps/api/**'
       - 'apps/ai/**'
       - '.github/workflows/release.yml'
+      - '.github/scripts/*gradle_ci.py'
   workflow_dispatch:
 
 permissions:
@@ -38,6 +40,40 @@ jobs:
       - run: python -B -m unittest discover -s apps/api/tests -p test_release_server.py
       - run: python -B -m unittest discover -s apps/api/tests -p test_portable_server.py
       - run: python -B -m unittest discover -s apps/api/tests -p test_server_runtime.py
+      - run: python -B -m unittest discover -s apps/ai/testing -p test_qwen_control.py
+      - name: Install and update Windows Qwen shortcuts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'Qwen 한글 설치'
+          $desktop = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'Qwen 바탕 화면')
+          $model = New-Item -ItemType File -Path (Join-Path $env:RUNNER_TEMP 'fixture.gguf')
+          $python = (Get-Command python.exe).Source
+          $params = @{ Root = $root; DesktopDirectory = $desktop.FullName; Python = $python; Server = $python; Model = $model.FullName; Device = 'none' }
+          & ./apps/ai/tools/Install-QwenControls.ps1 @params
+          $key = Join-Path $root 'bearer.key'
+          $original = (Get-FileHash -LiteralPath $key).Hash
+          & ./apps/ai/tools/Install-QwenControls.ps1 @params
+          if ($original -ne (Get-FileHash -LiteralPath $key).Hash) { throw 'Unexpected key rotation' }
+          $launcher = Join-Path $root 'qwen.cmd'
+          $actions = @{'PAYSE AI 시작'='start-window'; 'PAYSE AI 종료'='stop-window'; 'PAYSE AI 상태'='monitor'}
+          foreach ($name in $actions.Keys) {
+            $file = Join-Path $desktop.FullName ($name + '.lnk')
+            if (-not [IO.File]::Exists($file)) { throw 'Unicode shortcut missing' }
+            $link = [Payse.QwenShortcut]::Read($file)
+            if ([Environment]::ExpandEnvironmentVariables($link[0]) -ne $launcher -or $link[1] -ne $actions[$name]) { throw 'Shortcut mismatch' }
+          }
+          $state = & $launcher status --json | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $state.phase -ne 'stopped' -or $null -ne $state.pid) { throw 'Unexpected fresh engine state' }
+          $conflict = Join-Path $desktop.FullName 'PAYSE AI 종료.lnk'
+          [Payse.QwenShortcut]::Write($conflict, $python, '--version', 'Independent program')
+          $refused = $false
+          try { & ./apps/ai/tools/Install-QwenControls.ps1 @params }
+          catch {
+            if ($_.Exception.Message -notlike 'Another shortcut already uses *') { throw }
+            $refused = $true
+          }
+          if (-not $refused -or ([Payse.QwenShortcut]::Read($conflict))[1] -ne '--version') { throw 'Foreign shortcut overwritten' }
       - name: Existing Windows installation transaction checks
         if: runner.os == 'Windows'
         shell: pwsh
@@ -62,13 +98,23 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            apps/api/gradle/wrapper/gradle-wrapper.properties
+            apps/api/settings.gradle
+            apps/api/build.gradle
+            apps/api/gradle.lockfile
+            apps/ai/build.gradle
+            apps/ai/gradle.lockfile
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - uses: gradle/actions/wrapper-validation@v4
       - run: python -m pip install -r apps/api/deploy/requirements.txt
+      - name: Check dependency retry boundaries
+        run: python -B -m unittest discover -s .github/scripts -p test_gradle_ci.py
       - name: Existing API and AI checks
-        run: node scripts/harness/run-api.mjs check
+        run: python -B .github/scripts/gradle_ci.py
       - name: PostgreSQL 15 tooling from the PostgreSQL repository
         run: |
           sudo apt-get update

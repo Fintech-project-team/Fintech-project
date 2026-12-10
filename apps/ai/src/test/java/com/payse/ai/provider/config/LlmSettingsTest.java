@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.payse.ai.AiTestConstants.Llm;
 import com.payse.ai.AiTestConstants.Schema;
 import com.payse.ai.provider.openai.OpenAiGateway;
+import com.payse.ai.provider.qwen.QwenGateway;
 import com.payse.ai.transport.ProviderHttp;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +25,45 @@ class LlmSettingsTest {
 
     @TempDir
     Path directory;
+
+    /**
+     * 자체 모델 구성에서 로컬 자격과 고정 모델만 선택하고 요청마다 독립된 판독기를 만든다.
+     * @created 2026-12-04
+     * @usedBy JUnit
+     */
+    @Test
+    void selectsOnlyPinnedQwenWithSeparateCredentials() throws Exception {
+        Path key = directory.resolve("inference-token");
+        Files.writeString(key, "a".repeat(64));
+        String config = Files.readString(Path.of("config", "qwen.properties.example"))
+            .replace("enabled=false", "enabled=true")
+            .replace("localPort=", "localPort=18081")
+            .replace("localBearerFile=", "localBearerFile=" + key.toString().replace('\\', '/'));
+        var settings = LlmSettings.read(write(config));
+        assertTrue(settings.localQwen());
+        assertTrue(settings.responseVersion("original").matches("separate-[0-9a-f]{64}"));
+        assertEquals("original", LlmSettings.read(write(valid())).responseVersion("original"));
+        try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build()) {
+            var http = new ProviderHttp(client, Duration.ofSeconds(1), 1024);
+            var factory = settings.factory(http, 12000, 4000);
+            var schema = JsonMapper.builder().build().createObjectNode();
+            var first = factory.create("", schema);
+            assertInstanceOf(QwenGateway.class, first);
+            assertNotSame(first, factory.create("", schema));
+            assertThrows(IllegalArgumentException.class, () -> settings.factory(http, 12001, 4000));
+            assertThrows(IllegalArgumentException.class, () -> settings.factory(http, 12000, 4001));
+        }
+        for (String bad : java.util.List.of(
+            config + "apiKey=external-test-key\n", config + "apiKeyEnvFile=credentials\n",
+            config.replace("18081", "65536"), config.replace("qwen3.5-9b-q4km-03b74727", "other"),
+            config.replace("reasoningEffort=none", "reasoningEffort=low")
+        )) {
+            assertThrows(IllegalArgumentException.class, () -> LlmSettings.read(write(bad)));
+        }
+        Files.writeString(key, "invalid");
+        assertThrows(IllegalArgumentException.class, () -> LlmSettings.read(write(config)));
+    }
+
 
     /**
      * 공유 예시는 연결정보가 비어 있고 비활성 상태이며 팩토리 생성을 막는다.

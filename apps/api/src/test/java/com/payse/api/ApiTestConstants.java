@@ -42,6 +42,14 @@ public final class ApiTestConstants {
      * @usedBy GammaLocalConfig, GammaLocalKeys, GammaLiveTest
      */
     public static final class GammaLocal {
+        public static final String QWEN_TRIAL = "PAYSE_GAMMA_QWEN_TRIAL";
+        public static final String QWEN_PORT = "PAYSE_GAMMA_QWEN_PORT";
+        public static final String QWEN_BEARER = "PAYSE_GAMMA_QWEN_BEARER";
+        public static final String QWEN_TIMEOUT = "PAYSE_GAMMA_QWEN_TIMEOUT";
+        public static final String QWEN_SLOTS = "PAYSE_GAMMA_QWEN_SLOTS";
+        public static final String QWEN_PROFILE = "PAYSE_GAMMA_QWEN_PROFILE";
+        public static final String QWEN_MODEL = "qwen3.5-9b-q4km-03b74727";
+        public static final String QWEN_POLICY = "gamma-qwen-trial-v1";
         public static final String ENV_PARALLEL = "PAYSE_GAMMA_PARALLEL";
         public static final String ENV_FAST = "PAYSE_GAMMA_FAST";
         public static final String ENV_COMPACT = "PAYSE_GAMMA_COMPACT";

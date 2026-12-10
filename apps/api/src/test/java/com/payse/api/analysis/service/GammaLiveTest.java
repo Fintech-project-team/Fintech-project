@@ -4,11 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.payse.ai.analysis.mapper.InputMapper;
+import com.payse.ai.analysis.validation.AnalysisContract;
 import com.payse.api.ApiTestConstants.AnalysisConfig;
 import com.payse.api.ApiTestConstants.AnalysisFields;
 import com.payse.api.ApiTestConstants.AnalysisHttp;
 import com.payse.api.ApiTestConstants.AnalysisPaths;
 import com.payse.api.ApiTestConstants.GammaLocal;
+import com.payse.api.ApiTestConstants.FinanceFields;
+import com.payse.api.ApiTestConstants.FinancePaths;
 import com.payse.api.PayseApiApplication;
 import com.payse.api.auth.crypto.AuthCrypto;
 import com.payse.api.auth.mapper.AuthRepository;
@@ -62,6 +66,7 @@ class GammaLiveTest {
      * @usedBy 명시 승인된 JUnit 실행
      * @modified 2026-11-03 - 동결된 연간 사례의 결과를 정답 없이 수집하고 실패를 보존
      * @modified 2026-11-04 - 감마 전용 제한 동시 실행·전체 경과시간·실패 보존
+     * @modified 2026-11-30 - 로컬 모델의 계좌 가져오기와 새 세션의 저장 해석 동일성 확인
      */
     @Test
     void verifiesLiveAnalysisAndEncryptedRecovery() throws Exception {
@@ -86,6 +91,11 @@ class GammaLiveTest {
             summary.set(AnalysisFields.VERSIONS, context.getBean(AnalysisRuntime.class).versions());
             UUID gamma = GammaLocalConfig.owner();
             token = login(gamma);
+            long importStarted = System.nanoTime();
+            if (localQwen()) {
+                var frozen = AnalysisJson.JSON.readTree(Path.of(setting("SOURCE_FILE")).toFile());
+                new GammaTrialImport(this, token).run(frozen, summary.putObject("accountImport"));
+            }
             var source = source(token);
             assertEquals(1825, source.path(AnalysisFields.TRANSACTIONS).size());
             assertEquals(9, source.path(AnalysisFields.ACCOUNTS).size());
@@ -129,6 +139,7 @@ class GammaLiveTest {
             var outcomes = summary.putArray(GammaLocal.CASES);
             List<ObjectNode> requests = new ArrayList<>();
             List<String> resultIds = new ArrayList<>();
+            Map<String, String> savedDigests = new HashMap<>();
             int parallel = GammaLocalConfig.parallelism();
             summary.put(GammaLocal.PARALLELISM, parallel);
             long pipelineStarted = System.nanoTime();
@@ -155,6 +166,10 @@ class GammaLiveTest {
                     if (result.resultId() != null) {
                         requests.add(result.input());
                         resultIds.add(result.resultId());
+                        if (localQwen()) {
+                            savedDigests.put(result.resultId(),
+                                result.outcome().get("savedItemsDigest").asString());
+                        }
                         consecutiveFailures = 0;
                     } else {
                         consecutiveFailures++;
@@ -170,8 +185,12 @@ class GammaLiveTest {
                 GammaLocal.PIPELINE_MILLIS,
                 (System.nanoTime() - pipelineStarted) / 1_000_000
             );
+            if (localQwen()) {
+                summary.put("importThroughLastQueryMs",
+                    (System.nanoTime() - importStarted) / 1_000_000);
+            }
             summary.put(GammaLocal.MAX_ACTIVE, maximumActive);
-            long modelCalls = admin.queryForObject(
+            long modelCalls = localDeployment() ? calls() : admin.queryForObject(
                 "SELECT count(*) FROM payse.analysis_cost_calls WHERE category='model' "
                     + "AND dispatched_at IS NOT NULL",
                 Long.class
@@ -182,17 +201,33 @@ class GammaLiveTest {
             } else {
                 assertEquals(3L, modelCalls);
             }
+            if (localDeployment()) {
+                assertEquals(0L, admin.queryForObject("SELECT count(*) FROM payse.analysis_cost_calls", Long.class));
+            }
             long kmsCalls = admin.queryForObject(
                 "SELECT count(*) FROM payse.analysis_cost_calls WHERE category='kms'",
                 Long.class
             );
             assertEquals(0L, kmsCalls);
             long beforeRestart = calls();
+            long recoveryStarted = System.nanoTime();
+            if (localQwen()) {
+                send(AnalysisHttp.DELETE, FinancePaths.CURRENT_SESSION_PATH, null, token, 204);
+                send(AnalysisHttp.GET, FinancePaths.SNAPSHOT_PATH, null, token, 401);
+            }
             context.close();
             context = null;
             launch();
+            if (localQwen()) {
+                token = login(gamma);
+            }
             for (int index = 0; index < requests.size(); index++) {
-                ObjectNode restored = query(requests.get(index), resultIds.get(index));
+                ObjectNode input = requests.get(index);
+                if (localQwen()) {
+                    ((ObjectNode) input.get(AnalysisFields.CONTEXT))
+                        .put(AnalysisFields.LOCAL_SESSION_EPOCH, 2);
+                }
+                ObjectNode restored = query(input, resultIds.get(index));
                 assertEquals(
                     GammaLocal.AVAILABLE,
                     restored.path(AnalysisFields.RESULT_AVAILABILITY).asString()
@@ -201,12 +236,22 @@ class GammaLiveTest {
                     resultIds.get(index),
                     restored.path(AnalysisFields.RESULT_ID).asString()
                 );
+                if (localQwen()) {
+                    assertEquals(savedDigests.get(resultIds.get(index)), itemsDigest(restored));
+                }
             }
             assertEquals(beforeRestart, calls());
             assertEquals(before, fingerprint());
             summary.put(GammaLocal.RESTART_RECOVERY, true);
             summary.put(GammaLocal.SOURCES_PRESERVED, true);
             summary.put(GammaLocal.KMS_CALLS, 0);
+            if (localQwen()) {
+                summary.put("newSessionRecoveredResults", resultIds.size());
+                summary.put("additionalRecoveryCalls", calls() - beforeRestart);
+                long recovered = System.nanoTime();
+                summary.put("restartAndRecoveryMs", (recovered - recoveryStarted) / 1_000_000);
+                summary.put("importThroughRecoveryMs", (recovered - importStarted) / 1_000_000);
+            }
             boolean successful = outcomes.size() == cases.size();
             for (JsonNode outcome : outcomes) {
                 successful = successful
@@ -239,6 +284,7 @@ class GammaLiveTest {
      * @created 2026-11-04
      * @usedBy verifiesLiveAnalysisAndEncryptedRecovery
      * @modified 2026-11-04 - 사전 동결한 EX-B 갱신 입력의 실행 종류를 보존
+     * @modified 2026-11-30 - 계좌 선택 후 모델 입력이 과거 비교 사례와 같은지 확인
      */
     private CompletedCase executeCase(JsonNode testCase, JsonNode source, boolean evaluation) {
         ObjectNode input = ((ObjectNode) testCase.path(AnalysisFields.INPUT)).deepCopy();
@@ -254,6 +300,27 @@ class GammaLiveTest {
         }
         String name = testCase.path(AnalysisFields.NAME).asString();
         ObjectNode outcome = AnalysisJson.JSON.createObjectNode().put(AnalysisFields.NAME, name);
+        if (localQwen()) {
+            var selected = inputContext.putArray(AnalysisFields.SELECTED_ACCOUNT_IDS);
+            source.path(FinanceFields.ACCOUNTS).valueStream()
+                .filter(account -> account.path(FinanceFields.INCLUDED).asBoolean())
+                .forEach(account -> selected.add(account.get(FinanceFields.ACCOUNT_ID)));
+            assertEquals(6, selected.size());
+            var archive = ((ObjectNode) testCase.get(AnalysisFields.INPUT)).deepCopy();
+            ((ObjectNode) archive.get(AnalysisFields.CONTEXT))
+                .set(AnalysisFields.AS_OF, inputContext.get(AnalysisFields.AS_OF));
+            var facts = new AnalysisEvidence().modelFacts(
+                GammaLocalConfig.owner(),
+                (ObjectNode) source,
+                input
+            );
+            var contract = new AnalysisContract();
+            var oldInput = new InputMapper(archive, contract, facts);
+            var current = new InputMapper(input, contract, facts);
+            assertTrue(oldInput.groupedInput().equals(current.groupedInput()));
+            assertTrue(oldInput.storageSchema().equals(current.storageSchema()));
+            outcome.put("sameModelVisibleInput", true);
+        }
         long started = System.nanoTime();
         String resultId = null;
         try {
@@ -293,6 +360,9 @@ class GammaLiveTest {
             );
             assertEquals(result, retrieved.path(AnalysisFields.RESULT_ID).asString());
             outcome.put(GammaLocal.STORED_AND_RETRIEVED, true);
+            if (localQwen()) {
+                outcome.put("savedItemsDigest", itemsDigest(retrieved));
+            }
             outcome.set(GammaLocal.MEANING_CODES, meaningCodes(retrieved));
             resultId = result;
         } catch (Exception | AssertionError failure) {
@@ -337,17 +407,21 @@ class GammaLiveTest {
         var localProperties = Map.of(
             GammaLocal.KEY_FILE_PROPERTY,
             GammaLocal.ENV_KEY_FILE,
-            GammaLocal.LLM_FILE_PROPERTY,
-            GammaLocal.ENV_LLM_FILE,
-            GammaLocal.PROJECT_PROPERTY,
-            GammaLocal.ENV_PROJECT,
-            GammaLocal.PRICING_PROPERTY,
-            GammaLocal.ENV_PRICING,
             GammaLocal.SOURCE_PROPERTY,
             GammaLocal.ENV_SOURCE_VERSION
         );
         for (var entry : localProperties.entrySet()) {
             properties.put(GammaLocal.PREFIX + entry.getKey(), setting(entry.getValue()));
+        }
+        if (!localDeployment()) {
+            properties.put(GammaLocal.PREFIX + GammaLocal.PROJECT_PROPERTY, setting(GammaLocal.ENV_PROJECT));
+            properties.put(GammaLocal.PREFIX + GammaLocal.PRICING_PROPERTY, setting(GammaLocal.ENV_PRICING));
+        }
+        if (!localQwen() || deploymentProfile()) {
+            properties.put(
+                GammaLocal.PREFIX + GammaLocal.LLM_FILE_PROPERTY,
+                setting(GammaLocal.ENV_LLM_FILE)
+            );
         }
     }
 
@@ -358,7 +432,7 @@ class GammaLiveTest {
      * @modified 2026-11-04 - 실제 배포 프로필과 제한된 독립 재검토 구성 선택
      */
     private void launch() {
-        boolean deployment = "approved".equals(System.getenv("PAYSE_GAMMA_DEPLOYMENT"));
+        boolean deployment = deploymentProfile();
         SpringApplication application = deployment
             ? new SpringApplication(PayseApiApplication.class)
             : new SpringApplication(PayseApiApplication.class, GammaLocalConfig.class);
@@ -530,8 +604,9 @@ class GammaLiveTest {
      * @usedBy login, submit, await, query
      * @modified 2026-11-04 - 병렬 요청에서 공유 보고서 쓰기 제거
      * @modified 2026-11-04 - 명시 비교 실행의 상태 조회만 대기 헤더 추가
+     * @modified 2026-11-30 - 금융 페이지 요청 공유와 로그아웃의 빈 응답 확인
      */
-    private ObjectNode send(String method, String path, JsonNode body, String bearer, int expected)
+    ObjectNode send(String method, String path, JsonNode body, String bearer, int expected)
         throws Exception {
         var request = HttpRequest.newBuilder(URI.create(base + path))
             .timeout(Duration.ofSeconds(15))
@@ -549,15 +624,63 @@ class GammaLiveTest {
         request.method(method, publisher);
         var response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(expected, response.statusCode(), GammaLocal.HTTP_MISMATCH);
+        if (expected == 204) {
+            assertTrue(response.body().isEmpty());
+            return null;
+        }
         return (ObjectNode) AnalysisJson.JSON.readTree(response.body());
     }
 
     /**
-     * 모델 본문 없이 전송을 시작한 비용 행 수만 센다.
+     * 배포 프로필 검사는 운영 설정 파일과 Spring 구성을 함께 사용한다.
+     * @created 2026-12-05
+     * @usedBy configure, launch
+     */
+    private static boolean deploymentProfile() {
+        return GammaLocal.APPROVED.equals(System.getenv("PAYSE_GAMMA_DEPLOYMENT"));
+    }
+
+    /**
+     * 배포 Qwen의 전송은 비용 행 대신 실제 분석 시도에서 추적한다.
+     * @created 2026-12-05
+     * @usedBy configure, calls, verifiesLiveAnalysisAndEncryptedRecovery
+     */
+    private static boolean localDeployment() {
+        return localQwen() && deploymentProfile();
+    }
+
+    /**
+     * 명시한 감마 로컬 모델 실행에만 계좌 연결과 새 세션 복구를 수행한다.
+     * @created 2026-11-30
+     * @usedBy verifiesLiveAnalysisAndEncryptedRecovery, executeCase, configure
+     */
+    private static boolean localQwen() {
+        return GammaLocal.APPROVED.equals(System.getenv(GammaLocal.QWEN_TRIAL));
+    }
+
+    /**
+     * 최초와 재시작 후의 해석·저장 메타데이터를 본문 노출 없이 대조한다.
+     * @created 2026-11-30
+     * @usedBy executeCase, verifiesLiveAnalysisAndEncryptedRecovery
+     */
+    private static String itemsDigest(ObjectNode result) throws Exception {
+        var items = result.path(AnalysisFields.RESULT).get(AnalysisFields.ITEMS);
+        byte[] body = AnalysisJson.JSON.writeValueAsBytes(items);
+        return java.util.HexFormat.of().formatHex(
+            java.security.MessageDigest.getInstance(GammaLocal.HASH_ALGORITHM).digest(body)
+        );
+    }
+
+    /**
+     * 배포 Qwen은 전송한 분석 시도, 비용을 검증하는 구성은 전송한 비용 행을 센다.
      * @created 2026-11-03
      * @usedBy verifiesLiveAnalysisAndEncryptedRecovery
      */
     private long calls() {
+        if (localDeployment()) {
+            return admin.queryForObject(
+                "SELECT count(*) FROM payse.analysis_attempts WHERE dispatch_state <> 'notSent'", Long.class);
+        }
         return admin.queryForObject(
             "SELECT count(*) FROM payse.analysis_cost_calls WHERE dispatched_at IS NOT NULL",
             Long.class

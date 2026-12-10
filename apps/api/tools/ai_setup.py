@@ -15,7 +15,10 @@ import server_runtime as runtime
 
 
 PREFIX = 'payse.gamma-local.'
-FIELDS = ('enabled', 'llm-file', 'key-file', 'state-directory', 'project', 'pricing', 'source-version')
+OPENAI_MODEL = 'gpt-6-luna'
+QWEN_MODEL = 'qwen3.5-9b-q4km-03b74727'
+LOCAL_POLICY_VERSION = 'qwen-local-v1'
+FIELDS = ('enabled', 'llm-file', 'key-file', 'state-directory', 'source-version')
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -41,6 +44,17 @@ def regular(path, outside=True):
 
 def credential(values):
     """2026-11-04: 명시적으로 선택한 자격만 메모리에서 읽는다. 반환값을 출력하지 않는다."""
+    if values.get('provider') == 'qwen':
+        path = Path(values['localBearerFile'])
+        if not path.is_absolute():
+            raise ValueError('Local Qwen requires an absolute bearer file')
+        key_file = regular(path)
+        if key_file.stat().st_size > 128:
+            raise ValueError('Invalid local Qwen credential')
+        key = key_file.read_text(encoding='ascii').strip()
+        if not re.fullmatch(r'[a-f0-9]{64}', key):
+            raise ValueError('Invalid local Qwen credential')
+        return key
     key = values.get('apiKey', '')
     if values.get('apiKeyEnvFile'):
         if key:
@@ -63,26 +77,72 @@ def validate(properties):
         raise ValueError('Gamma AI configuration incomplete')
     if properties[PREFIX + 'enabled'] != 'true' or properties.get('PAYSE_ANALYSIS_SETTINGS_FILE'):
         raise ValueError('Gamma and Google KMS configurations cannot be combined')
-    for field in ('project', 'pricing'):
-        if not re.fullmatch(r'[A-Za-z0-9_.-]{1,120}', properties[PREFIX + field]):
-            raise ValueError('Invalid AI cost policy identifier')
     source = properties[PREFIX + 'source-version']
-    if not re.fullmatch(r'fixture:gamma-(?:(?:year|challenge):1:[0-9-]+:[0-9]+|fresh:(?:development|holdout):[0-9]+)', source):
-        raise ValueError('An explicit synthetic gamma source version is required')
     key = regular(properties[PREFIX + 'key-file'])
     if key.stat().st_size != 32:
         raise ValueError('Existing local master key must have 32 bytes; it will not be replaced')
     state = runtime.outside_git(properties[PREFIX + 'state-directory'])
     if not state.is_dir():
         raise ValueError('Prepare the private AI state directory first')
-    llm = release.properties(regular(properties[PREFIX + 'llm-file']))
-    required = {'enabled', 'provider', 'model', 'apiKey', 'reasoningEffort'}
-    if (set(llm) - {'apiKeyEnvFile'} != required
-            or llm.get('enabled') != 'true' or llm.get('provider') != 'openai'
-            or llm.get('model') != 'gpt-6-luna' or llm.get('reasoningEffort') != 'none'):
+    llm = read_model(properties[PREFIX + 'llm-file'])
+    validate_identifiers(source, llm['provider'], properties.get(PREFIX + 'project', ''),
+                         properties.get(PREFIX + 'pricing', ''))
+    return {'enabled': True, 'state': state, 'llm': llm}
+
+
+def validate_identifiers(source, provider, project, pricing):
+    """Check source scope and external cost identifiers before creating any private setup files."""
+    if not re.fullmatch(r'fixture:gamma-(?:(?:year|challenge):1:[0-9-]+:[0-9]+|fresh:(?:development|holdout):[0-9]+)', source):
+        raise ValueError('An explicit synthetic gamma source version is required')
+    if provider == 'openai' and not all(re.fullmatch(r'[A-Za-z0-9_.-]{1,120}', value)
+                                        for value in (project, pricing)):
+        raise ValueError('Invalid AI cost policy identifier')
+
+
+def read_model(path, expected_provider=None):
+    """Validate just the selected provider and its private credentials before writing setup files."""
+    llm = release.properties(regular(path))
+    if expected_provider is not None and llm.get('provider') != expected_provider:
+        raise ValueError('The settings do not match the selected provider')
+    common = {'enabled', 'provider', 'model', 'reasoningEffort'}
+    if llm.get('enabled') != 'true' or llm.get('reasoningEffort') != 'none':
+        raise ValueError('AI settings differ from the validated gamma profile')
+    if llm.get('provider') == 'qwen':
+        if (set(llm) != common | {'localPort', 'localBearerFile'} or llm['model'] != QWEN_MODEL
+                or not re.fullmatch(r'[1-9][0-9]{0,4}', llm['localPort']) or int(llm['localPort']) > 65535):
+            raise ValueError('Invalid local Qwen settings')
+    elif (llm.get('provider') != 'openai' or llm.get('model') != OPENAI_MODEL
+            or set(llm) - {'apiKeyEnvFile'} != common | {'apiKey'}):
         raise ValueError('AI settings differ from the validated gamma profile')
     credential(llm)
-    return {'enabled': True, 'state': state, 'llm': llm}
+    return llm
+
+
+def connection_fingerprint(llm, key):
+    """Bind access checks to the selected model, credential and (for Qwen) local endpoint."""
+    identity = llm['model'] + '\n' + key
+    if llm['provider'] == 'qwen':
+        identity += '\nqwen\n' + llm['localPort']
+    return hashlib.sha256(identity.encode()).hexdigest()
+
+
+def probe_model(llm, key, opener):
+    """Inspect model metadata and local readiness without generating or following redirects."""
+    def document(url):
+        request = Request(url, headers={'Authorization': 'Bearer ' + key})
+        with opener.open(request, timeout=8) as response:
+            raw = response.read(32769)
+            if response.status != 200 or len(raw) > 32768:
+                return {}
+            value = json.loads(raw)
+            return value if isinstance(value, dict) else {}
+
+    if llm['provider'] == 'qwen':
+        base = 'http://127.0.0.1:' + llm['localPort']
+        models = document(base + '/v1/models').get('data')
+        return (isinstance(models, list) and len(models) == 1 and isinstance(models[0], dict)
+                and models[0].get('id') == QWEN_MODEL and document(base + '/health').get('status') == 'ok')
+    return document('https://api.openai.com/v1/models/' + llm['model']).get('id') == OPENAI_MODEL
 
 
 def probe(properties, force=False, opener=None):
@@ -92,22 +152,18 @@ def probe(properties, force=False, opener=None):
         return {'status': 'DISABLED'}
     llm = config['llm']
     key = credential(llm)
-    fingerprint = hashlib.sha256((llm['model'] + '\n' + key).encode()).hexdigest()
+    fingerprint = connection_fingerprint(llm, key)
     target = config['state'] / 'ai-connection.json'
     with runtime.lock(config['state']):
         previous = read(target)
-        if (not force and previous.get('credentialFingerprint') == fingerprint
+        if (llm['provider'] != 'qwen' and not force and previous.get('credentialFingerprint') == fingerprint
                 and previous.get('status') == 'MODEL_ACCESSIBLE' and previous.get('checkedAt')):
             return dict(previous, reused=True)
         opener = opener or build_opener(ProxyHandler({}), NoRedirect(), HTTPSHandler())
         status = 'UNAVAILABLE'
         try:
-            request = Request('https://api.openai.com/v1/models/' + llm['model'],
-                              headers={'Authorization': 'Bearer ' + key})
-            with opener.open(request, timeout=8) as response:
-                body = json.loads(response.read(32769))
-                if response.status == 200 and body.get('id') == llm['model']:
-                    status = 'MODEL_ACCESSIBLE'
+            if probe_model(llm, key, opener):
+                status = 'MODEL_ACCESSIBLE'
         except HTTPError as error:
             status = 'AUTHORIZATION_FAILED' if error.code in (401, 403) else 'UNAVAILABLE'
         except (OSError, URLError, ValueError):
@@ -142,14 +198,25 @@ def status(properties, process_id=None):
     installed = read(config['state'] / 'ai-profile.json')
     connection = read(config['state'] / 'ai-connection.json')
     llm = config['llm']
-    llm_fingerprint = hashlib.sha256((llm['model'] + '\n' + llm['reasoningEffort'] + '\ndefault\n'
-                                      + credential(llm)).encode()).hexdigest()
+    key = credential(llm)
+    material = llm['model'] + '\n' + llm['reasoningEffort'] + '\ndefault\n' + key
+    matching_profile = installed.get('model') == llm['model']
+    if llm['provider'] == 'qwen':
+        response = installed.get('responseVersion')
+        if not isinstance(response, str):
+            response = ''
+        matching_profile = matching_profile and bool(re.fullmatch(r'separate-[a-f0-9]{64}', response))
+        material += '\nqwen\n' + llm['localPort'] + '\n' + response
+    llm_fingerprint = hashlib.sha256(material.encode()).hexdigest()
     key_fingerprint = 'gamma-local-v1:' + hashlib.sha256(regular(properties[PREFIX + 'key-file']).read_bytes()).hexdigest()
-    configuration = llm_fingerprint + key_fingerprint + properties[PREFIX + 'project'] + ':' + properties[PREFIX + 'pricing'] + properties[PREFIX + 'source-version']
+    policy = LOCAL_POLICY_VERSION
+    if llm['provider'] == 'openai':
+        policy = properties[PREFIX + 'project'] + ':' + properties[PREFIX + 'pricing']
+    configuration = llm_fingerprint + key_fingerprint + policy + properties[PREFIX + 'source-version']
     expected = hashlib.sha256((json.dumps(installed, separators=(',', ':'), ensure_ascii=False) + configuration).encode()).hexdigest()
-    intact = bool(installed and installed == saved.get('profile') and saved.get('preparedAt')
+    intact = bool(matching_profile and installed == saved.get('profile') and saved.get('preparedAt')
                   and saved.get('fingerprint') == expected)
-    fingerprint = hashlib.sha256((config['llm']['model'] + '\n' + credential(config['llm'])).encode()).hexdigest()
+    fingerprint = connection_fingerprint(llm, key)
     current = connection.get('credentialFingerprint') == fingerprint
     return {'enabled': True, 'preparation': saved.get('preparation', 'PENDING') if intact else 'PENDING',
             'runtimeReady': bool(intact and process_id and process_id == saved.get('processId')),
@@ -168,19 +235,32 @@ def status(properties, process_id=None):
 
 def configure(directory, properties):
     """2026-11-04: 명시 동의를 받은 새 설치에만 별도 키/프로필 설정을 만들며 기존 키를 교체하지 않는다."""
-    env_file = input('사용할 API 키 파일의 절대 경로 (.env, 키 값은 입력하지 마세요): ').strip()
-    llm = {'enabled': 'true', 'provider': 'openai', 'model': 'gpt-6-luna',
-           'reasoningEffort': 'none', 'apiKey': '', 'apiKeyEnvFile': str(regular(env_file, outside=False))}
-    credential(llm)
-    values = {'enabled': 'true', 'llm-file': str(directory / 'llm.properties'),
-              'key-file': str(directory / 'gamma-master.key'),
-              'state-directory': str(directory / 'ai-state'),
-              'project': input('DB에 준비된 분석 비용 프로젝트 ID: ').strip(),
-              'pricing': input('DB에 준비된 가격 정책 버전: ').strip(),
-              'source-version': input('현재 감마 합성 데이터 sourceVersion: ').strip()}
+    provider = input('감마 모델 공급자 [qwen] / openai: ').strip().lower() or 'qwen'
+    values = {'enabled': 'true', 'key-file': str(directory / 'gamma-master.key'),
+              'state-directory': str(directory / 'ai-state')}
+    files = {}
+    if provider == 'qwen':
+        llm_file = regular(input('설치된 Qwen llm.properties의 절대 경로: ').strip())
+        read_model(llm_file, expected_provider='qwen')
+        values['llm-file'] = str(llm_file)
+    elif provider == 'openai':
+        env_file = regular(input('사용할 API 키 파일의 절대 경로 (.env): ').strip(), outside=False)
+        llm = {'enabled': 'true', 'provider': 'openai', 'model': OPENAI_MODEL,
+               'reasoningEffort': 'none', 'apiKey': '', 'apiKeyEnvFile': str(env_file)}
+        credential(llm)
+        values['llm-file'] = str(directory / 'llm.properties')
+        values['project'] = input('DB에 준비된 분석 비용 프로젝트 ID: ').strip()
+        values['pricing'] = input('DB에 준비된 가격 정책 버전: ').strip()
+        files['llm.properties'] = javaproperties.dumps(llm, timestamp=False).encode()
+    else:
+        raise ValueError('Unknown gamma model provider')
+    values['source-version'] = input('현재 감마 합성 데이터 sourceVersion: ').strip()
+    validate_identifiers(values['source-version'], provider, values.get('project', ''), values.get('pricing', ''))
+    files['gamma-master.key'] = os.urandom(32)
+    if any((directory / name).exists() for name in files):
+        raise FileExistsError('Existing AI configuration or master key must be preserved')
     runtime.private_directory(directory / 'ai-state')
-    for name, content in (('gamma-master.key', os.urandom(32)),
-                          ('llm.properties', javaproperties.dumps(llm, timestamp=False).encode())):
+    for name, content in files.items():
         descriptor = os.open(directory / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, 'wb') as stream:
             stream.write(content)

@@ -2,6 +2,7 @@
 
 오프라인 도구다. 정답은 평가에만 사용하고 공개 교육 프롬프트로 자동 추출하지 않는다.
 """
+
 import argparse
 from collections import Counter, defaultdict
 import copy
@@ -24,8 +25,8 @@ def read(path):
 
 def write(path, value):
     """2026-11-04: 비밀·원문이 없는 집계 또는 명시된 로컬 평가 자료를 기록한다. 사용: CLI."""
-    Path(path).write_text(json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + '\n',
-                          encoding='utf-8')
+    formatted = json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2)
+    Path(path).write_text(formatted + '\n', encoding='utf-8')
 
 
 def catalog(dataset, summary):
@@ -37,44 +38,75 @@ def catalog(dataset, summary):
     source = read(dataset / 'source.json')
     by_id = {row['transactionId']: row for row in source['transactions']}
     expected = read(dataset / 'expected.private.json')
-    truth = {(case, row['itemKey']): row for case, group in expected.items() for row in group['items']}
+    labels_by_item = {
+        (case_name, item['itemKey']): item
+        for case_name, group in expected.items()
+        for item in group['items']
+    }
     groups = defaultdict(list)
     for row in scored['items']:
         groups[(row['category'], row['condition'], row['difficulty'])].append(row)
     result = []
     for (category, condition, difficulty), rows in sorted(groups.items()):
         first = rows[0]
-        label = truth[first['caseId'], first['itemKey']]
+        label = labels_by_item[first['caseId'], first['itemKey']]
         target = label['targetTransactionId'] or label['requiredEvidenceTransactionIds'][0]
         example = by_id[target]
-        result.append({'category': category, 'condition': condition, 'difficulty': difficulty,
-            'items': len(rows), 'meaning': first['expectedMeaning'], 'basicType': first['expectedBasic'],
-            'meaningReason': first['expectedMeaningReason'], 'review': first['expectedReview'],
-            'example': {key: example[key] for key in ('recordKind', 'direction', 'status', 'description')},
+        result.append({
+            'category': category,
+            'condition': condition,
+            'difficulty': difficulty,
+            'items': len(rows),
+            'meaning': first['expectedMeaning'],
+            'basicType': first['expectedBasic'],
+            'meaningReason': first['expectedMeaningReason'],
+            'review': first['expectedReview'],
+            'example': {
+                field: example[field] for field in ('recordKind', 'direction', 'status', 'description')
+            },
             'baselineErrors': dict(Counter(error for row in rows for error in row['errors'])),
             'baselineMeaningCorrect': sum(row['meaningMatches'] for row in rows),
-            'baselineBothCorrect': sum(row['valueMatches'] for row in rows)})
-    return {'version': 'PAYSE-PROMPT-CASES-1', 'sourceHashes': scored['manifest']['sha256'],
-        'independentHoldout': False, 'runtimePromptInput': False,
-        'items': len(scored['items']), 'families': len(result),
+            'baselineBothCorrect': sum(row['valueMatches'] for row in rows),
+        })
+    return {
+        'version': 'PAYSE-PROMPT-CASES-1',
+        'sourceHashes': scored['manifest']['sha256'],
+        'independentHoldout': False,
+        'runtimePromptInput': False,
+        'items': len(scored['items']),
+        'families': len(result),
         'byCategory': dict(Counter(row['category'] for row in scored['items'])),
         'byReview': dict(Counter(row['expectedReview'] for row in scored['items'])),
-        'cases': result}
+        'cases': result,
+    }
 
 
 def select_cases(cases, expected, count):
     """2026-11-04: 기존 오답을 보지 않고 사전 유형의 범위를 넓히는 고정 표본을 선택한다."""
     if not isinstance(count, int) or not 1 <= count <= len(cases):
         raise ValueError('Invalid sample batch count')
-    tags = {case['name']: {(row['condition'], row['difficulty'], row['expectedReview'])
-                          for row in expected[case['name']]['items']} for case in cases}
-    chosen, covered = set(), set()
+    tags_by_case = {}
+    for case in cases:
+        name = case['name']
+        tags_by_case[name] = {
+            (item['condition'], item['difficulty'], item['expectedReview'])
+            for item in expected[name]['items']
+        }
+
+    chosen_names = set()
+    covered_tags = set()
+
+    def selection_rank(case):
+        # 새로운 유형을 가장 많이 포함한 사례가 먼저이며 동률이면 이름순이다.
+        name = case['name']
+        return -len(tags_by_case[name] - covered_tags), name
+
     for _ in range(count):
-        remaining = [case for case in cases if case['name'] not in chosen]
-        best = min(remaining, key=lambda case: (-len(tags[case['name']] - covered), case['name']))
-        chosen.add(best['name'])
-        covered.update(tags[best['name']])
-    return [case for case in cases if case['name'] in chosen]
+        remaining = [case for case in cases if case['name'] not in chosen_names]
+        best_name = min(remaining, key=selection_rank)['name']
+        chosen_names.add(best_name)
+        covered_tags.update(tags_by_case[best_name])
+    return [case for case in cases if case['name'] in chosen_names]
 
 
 def subset(dataset, destination, count):
@@ -94,48 +126,69 @@ def subset(dataset, destination, count):
     write(destination / 'expected.private.json', labels)
     manifest = copy.deepcopy(parent)
     all_labels = [row for group in labels.values() for row in group['items']]
-    manifest.update(frozenAt=datetime.now().astimezone().isoformat(), batches=len(selected),
-        analysisItems=len(all_labels), recurringCandidates=sum(
-            row['category'] == 'recurring_candidates' for row in all_labels),
+    manifest.update(
+        frozenAt=datetime.now().astimezone().isoformat(),
+        batches=len(selected),
+        analysisItems=len(all_labels),
+        recurringCandidates=sum(row['category'] == 'recurring_candidates' for row in all_labels),
         categories=dict(Counter(row['category'] for row in all_labels)),
         difficulties=dict(Counter(row['difficulty'] for row in all_labels)),
         expectedReviews=dict(Counter(row['expectedReview'] for row in all_labels)),
-        parentHashes=parent['sha256'], selection='greedy_condition_difficulty_review_then_case_name',
-        selectedCases=[case['name'] for case in selected], modelCalls=0)
-    manifest['sha256'] = {name: hashlib.sha256((destination / name).read_bytes()).hexdigest()
-                          for name in FILES}
+        parentHashes=parent['sha256'],
+        selection='greedy_condition_difficulty_review_then_case_name',
+        selectedCases=[case['name'] for case in selected],
+        modelCalls=0,
+    )
+    manifest['sha256'] = {
+        name: hashlib.sha256((destination / name).read_bytes()).hexdigest() for name in FILES
+    }
     write(destination / 'manifest.json', manifest)
     return verify_bundle(destination)
 
 
 def timing(cases):
     """2026-11-04: 누락 시간을 0초로 만들지 않고 관측한 HTTP 완료 지연만 요약한다."""
-    values = sorted(row['elapsedMillis'] / 1000 for row in cases if 'elapsedMillis' in row)
-    return {'measured': len(values), 'meanSeconds': statistics.mean(values) if values else None,
-            'medianSeconds': statistics.median(values) if values else None,
-            'maxSeconds': max(values) if values else None}
+    elapsed_seconds = sorted(row['elapsedMillis'] / 1000 for row in cases if 'elapsedMillis' in row)
+    return {
+        'measured': len(elapsed_seconds),
+        'meanSeconds': statistics.mean(elapsed_seconds) if elapsed_seconds else None,
+        'medianSeconds': statistics.median(elapsed_seconds) if elapsed_seconds else None,
+        'maxSeconds': max(elapsed_seconds) if elapsed_seconds else None,
+    }
 
 
 def compare(dataset, baseline, revised):
     """2026-11-04: 동일 항목 분모로 개선·악화·유보·실패를 보존한다. 사용: CLI."""
     names = {case['name'] for case in read(dataset / 'inputs.json')}
-    before = {'cases': [case for case in baseline['cases'] if case['name'] in names]}
+    baseline_sample = {'cases': [case for case in baseline['cases'] if case['name'] in names]}
     if {case['name'] for case in revised.get('cases', [])} - names:
         raise ValueError('Revised run contains items outside the frozen comparison')
-    old = score_run(dataset, before)
-    new = score_run(dataset, revised)
-    old_items = {(row['caseId'], row['itemKey']): row for row in old['items']}
+    baseline_scores = score_run(dataset, baseline_sample)
+    revised_scores = score_run(dataset, revised)
+    baseline_items = {(row['caseId'], row['itemKey']): row for row in baseline_scores['items']}
     transitions = Counter()
-    for row in new['items']:
-        previous = old_items[row['caseId'], row['itemKey']]
-        transitions[('correct' if previous['valueMatches'] else 'wrong') + '_to_' +
-                    ('correct' if row['valueMatches'] else 'wrong')] += 1
+    for row in revised_scores['items']:
+        previous = baseline_items[row['caseId'], row['itemKey']]
+        before = 'correct' if previous['valueMatches'] else 'wrong'
+        after = 'correct' if row['valueMatches'] else 'wrong'
+        transitions[f'{before}_to_{after}'] += 1
+
     fields = ('overall', 'transactions', 'recurringCandidates', 'byCategory', 'byDifficulty', 'perMeaning')
-    return {'version': 'PAYSE-PROMPT-COMPARISON-1', 'independentHoldout': False,
-        'sameTimeAB': False, 'sampleManifest': new['manifest'], 'valueTransitions': dict(transitions),
-        'baseline': {key: old[key] for key in fields}, 'revised': {key: new[key] for key in fields},
-        'baselineLatency': timing(before['cases']), 'revisedLatency': timing(revised.get('cases', [])),
-        'limits': '프롬프트 개발에 사용한 합성 자료의 회귀 비교. 서로 다른 시각의 실행이며 독립 정확도·모델 간 동일 속도 보장이 아님.'}
+    return {
+        'version': 'PAYSE-PROMPT-COMPARISON-1',
+        'independentHoldout': False,
+        'sameTimeAB': False,
+        'sampleManifest': revised_scores['manifest'],
+        'valueTransitions': dict(transitions),
+        'baseline': {field: baseline_scores[field] for field in fields},
+        'revised': {field: revised_scores[field] for field in fields},
+        'baselineLatency': timing(baseline_sample['cases']),
+        'revisedLatency': timing(revised.get('cases', [])),
+        'limits': (
+            '프롬프트 개발에 사용한 합성 자료의 회귀 비교. 서로 다른 시각의 실행이며 '
+            '독립 정확도·모델 간 동일 속도 보장이 아님.'
+        ),
+    }
 
 
 def stability(dataset, summary):
@@ -145,17 +198,28 @@ def stability(dataset, summary):
     observed = {row['name']: row for row in summary.get('cases', [])}
     windows = []
     for index in range(3):
-        start, end = len(names) * index // 3, len(names) * (index + 1) // 3
+        start = len(names) * index // 3
+        end = len(names) * (index + 1) // 3
         selected = set(names[start:end])
         rows = [row for row in quality['items'] if row['caseId'] in selected]
-        durations = [observed[name] for name in selected if name in observed]
-        windows.append({'window': index + 1, 'firstCase': names[start], 'lastCase': names[end - 1],
-            'requestedBatches': len(selected), 'executedBatches': len(durations),
-            'metrics': metrics(rows), 'httpLatency': timing(durations)})
-    return {'version': 'PAYSE-STABILITY-1', 'items': quality['overall']['items'],
-            'prompt': summary.get('versions'), 'windows': windows,
-            'pipelineElapsedMillis': summary.get('pipelineElapsedMillis'),
-            'limits': '요청 순서별 비교. 공급자 캐시를 강제로 비운 실험이나 장기 운영 보장은 아니다.'}
+        observed_cases = [observed[name] for name in selected if name in observed]
+        windows.append({
+            'window': index + 1,
+            'firstCase': names[start],
+            'lastCase': names[end - 1],
+            'requestedBatches': len(selected),
+            'executedBatches': len(observed_cases),
+            'metrics': metrics(rows),
+            'httpLatency': timing(observed_cases),
+        })
+    return {
+        'version': 'PAYSE-STABILITY-1',
+        'items': quality['overall']['items'],
+        'prompt': summary.get('versions'),
+        'windows': windows,
+        'pipelineElapsedMillis': summary.get('pipelineElapsedMillis'),
+        'limits': '요청 순서별 비교. 공급자 캐시를 강제로 비운 실험이나 장기 운영 보장은 아니다.',
+    }
 
 
 def main():
@@ -181,8 +245,8 @@ def main():
         write(args.out, result)
     else:
         parser.error('catalog needs --baseline; compare needs both; stability needs --revised')
-    print(json.dumps({key: result[key] for key in ('version', 'items', 'families', 'batches')
-                      if key in result}, ensure_ascii=False))
+    summary = {key: result[key] for key in ('version', 'items', 'families', 'batches') if key in result}
+    print(json.dumps(summary, ensure_ascii=False))
 
 
 if __name__ == '__main__':

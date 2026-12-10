@@ -51,7 +51,8 @@ public final class AnalysisPricing {
         kmsMicros = number(policy, Execution.KMS_COST);
         long inputs = number(policy, Execution.INPUT_LIMIT);
         long outputs = number(policy, Execution.OUTPUT_LIMIT);
-        if (inputRate == 0 || outputRate == 0 || cachedRate > inputRate
+        boolean invalidRates = inputRate == 0 || outputRate == 0 || cachedRate > inputRate;
+        if (invalidRates
             || inputs < 1 || inputs > 200000 || outputs < 1 || outputs > 32000) {
             throw invalid();
         }
