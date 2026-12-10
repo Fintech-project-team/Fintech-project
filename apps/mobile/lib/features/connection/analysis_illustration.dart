@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../shared/design/payse_tokens.dart';
 
-/// 2026-11-04: 통장 앞면·윗면(진입 로딩 그림과 같은 색, design.md §5 ConnectionIllustration).
-const Color _bookFace = Color(0xFF5B7FB8);
-const Color _bookTopFace = Color(0xFF7C9AC8);
+/// 2026-11-04: 통장 앞면·윗면. 2026-12-02: 파랑에서 차콜·회색 단계로 바꿨다(F12, 노랑은 찾은 줄 강조에만).
+const Color _bookFace = PayseColors.charcoal;
+const Color _bookTopFace = PayseColors.reserve;
 
 /// 2026-11-04: 분석 대기 그림이 나타내는 장면. 기다리는 세 장면은 진행 단계가 아니라 앱 시계로 바꾸는 연출이다.
 enum AnalysisArt {

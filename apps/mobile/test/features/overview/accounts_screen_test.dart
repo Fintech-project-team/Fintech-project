@@ -390,6 +390,7 @@ void main() {
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(find.byType(SalarySettingsScreen), findsOneWidget);
+      expect(find.text('돌아가기'), findsOneWidget, reason: 'Q-25');
       await tester.enterText(
         find.descendant(
           of: find.byKey(const ValueKey('salary-amount')),

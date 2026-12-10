@@ -188,6 +188,11 @@ void main() {
     await _save(tester);
     expect(find.byKey(const ValueKey('edit-band-unknown')), findsOneWidget);
     expect(find.text('추가 결과를 확인하지 못했어요'), findsOneWidget);
+    expect(
+      find.textContaining('이미 저장됐다면 다시 저장하지 않아요.'),
+      findsOneWidget,
+      reason: '다시 보내도 한 번만 저장됨을 알림(Q-34)',
+    );
     expect(_saveLabel(tester), '다시 시도');
     expect(
       find.descendant(
@@ -474,5 +479,71 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('계산 불가'), findsOneWidget);
+  });
+
+  testWidgets('입력 전 미리보기: 계산 불가 대신 비어 있는 칸 안내, 다 넣으면 금액(F14)', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('plan-add')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('이름과 금액을 입력하고 예정일과 계좌를 고르면 미리보기를 보여 드려요.'),
+      findsOneWidget,
+    );
+    expect(find.text('계산 불가'), findsNothing);
+    await tester.enterText(_field('edit-label'), '인터넷');
+    await tester.enterText(_field('edit-amount'), '55000');
+    await tester.pump();
+    expect(find.text('예정일과 계좌를 고르면 미리보기를 보여 드려요.'), findsOneWidget);
+  });
+
+  testWidgets('뒤로 가기는 ‹ 하나, 빈 추가는 바로 나가고 입력이 있으면 확인 창(Q-45·F3)', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('plan-add')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackButton), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('edit-back')),
+        matching: find.byIcon(Icons.chevron_left),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('edit-back')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('edit-leave-dialog')), findsNothing);
+    expect(find.byKey(const ValueKey('plan-add')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('plan-add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(_field('edit-label'), '인터넷');
+    await tester.tap(find.byKey(const ValueKey('edit-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('입력을 취소할까요?'), findsOneWidget);
+    expect(find.text('입력한 내용이 저장되지 않고 사라져요.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('edit-keep-editing')));
+    await tester.pumpAndSettle();
+    expect(find.text('인터넷'), findsOneWidget, reason: '계속 작성은 입력 유지');
+    await tester.tap(find.byKey(const ValueKey('edit-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-leave')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('plan-add')), findsOneWidget);
+  });
+
+  testWidgets('수정 나가기: 저장 값과 다를 때만 변경 취소 확인 창(Q-45)', (tester) async {
+    await _pump(tester);
+    await _openRow(tester, '월세');
+    await tester.tap(find.byKey(const ValueKey('edit-back')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('edit-leave-dialog')), findsNothing);
+    await _openRow(tester, '월세');
+    await tester.enterText(_field('edit-amount'), '310000');
+    await tester.tap(find.byKey(const ValueKey('edit-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('변경을 취소할까요?'), findsOneWidget);
+    expect(find.text('변경 취소'), findsOneWidget);
+    expect(find.text('계속 작성'), findsOneWidget);
   });
 }

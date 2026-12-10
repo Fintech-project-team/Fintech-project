@@ -29,6 +29,9 @@ enum SalaryNoticeKind {
 
   /// 2026-10-29: 입금 근거가 없거나 받지 못한 원인이 월급 계좌 연결 제한으로 확인됐다.
   unlinked,
+
+  /// 2026-12-03: 월급 설정이나 월급일이 없어 계산하지 못했다(salarySettingsMissing·salaryDayMissing, Q-30). 접지 않는다.
+  missing,
 }
 
 /// 2026-10-29: 지금 홈에 보일 월급 입금 확인 안내. [key]가 같으면 같은 회차·같은 상태·같은 월급 설정의 안내다.
@@ -48,12 +51,33 @@ class SalaryNotice {
   final String? payMonth;
 
   /// 2026-10-29: 큰 안내 제목을 반환한다.
-  String get title => kind == SalaryNoticeKind.unlinked
-      ? '월급 계좌의 은행이 연결되지 않았어요'
-      : '월급 입금 확인이 필요해요';
+  /// 2026-12-03: 입금 확인 전은 제목 한 줄 'M월 D일 월급 입금을 확인하지 못했어요'(F1), 월급 정보 없음은 설정 안내다(Q-30).
+  String get title {
+    final date = payDate;
+    return switch (kind) {
+      SalaryNoticeKind.unlinked => '월급 계좌의 은행이 연결되지 않았어요',
+      SalaryNoticeKind.absent => '월급 입금 확인이 필요해요',
+      SalaryNoticeKind.awaiting =>
+        date == null
+            ? '예정된 월급 입금을 확인하지 못했어요'
+            : '${date.month}월 ${date.day}일 월급 입금을 확인하지 못했어요',
+      SalaryNoticeKind.missing => '월급 정보를 설정하면 쓸 수 있는 돈을 계산해요',
+    };
+  }
+
+  /// 2026-12-03: 편집 버튼 글자. 월급 정보 없음은 '월급 정보 설정', 그 밖은 '월급 정보 확인'이다.
+  String get editLabel =>
+      kind == SalaryNoticeKind.missing ? '월급 정보 설정' : '월급 정보 확인';
+
+  /// 2026-12-03: 접을 수 있으면 true다. 월급 정보 없음은 설정 전까지 계산할 수 없어 접지 않는다.
+  bool get foldable => kind != SalaryNoticeKind.missing;
 
   /// 2026-10-29: 큰 안내 설명을 반환한다. 예정일이 없으면 날짜 없는 문장이다.
-  String get body {
+  /// 2026-12-03: 입금 확인 전·월급 정보 없음은 제목 한 줄만 두어 null이다(F1·Q-30).
+  String? get body {
+    if (kind == SalaryNoticeKind.awaiting || kind == SalaryNoticeKind.missing) {
+      return null;
+    }
     if (kind == SalaryNoticeKind.unlinked) {
       return '월급 계좌의 입금 내역을 볼 수 없어 입금 여부를 확인하지 못했어요. 월급 계좌가 바뀌었다면 월급 정보에서 수정해 주세요.';
     }
@@ -66,6 +90,7 @@ class SalaryNotice {
 }
 
 /// 2026-10-29: [snapshot]과 그 계산 결과 [result]로 보일 안내를 반환한다. 안내할 것이 없으면 null이다.
+/// 2026-12-03: 월급 설정·월급일이 없어 계산하지 못했으면 월급 정보 없음 안내다(Q-30).
 SalaryNotice? salaryNoticeOf(
   FinancialSnapshot snapshot,
   calc.CurrentAmountResult result,
@@ -85,6 +110,10 @@ SalaryNotice? salaryNoticeOf(
   } else if (result.u == null &&
       reasons.contains(calc.InsufficientReason.receiptEvidenceAbsent)) {
     kind = SalaryNoticeKind.absent;
+  } else if (result.u == null &&
+      (reasons.contains(calc.InsufficientReason.salarySettingsMissing) ||
+          reasons.contains(calc.InsufficientReason.salaryDayMissing))) {
+    kind = SalaryNoticeKind.missing;
   } else if (cycle?.state == calc.SalaryCycleState.awaitingDeposit &&
       payDate != null &&
       payDate.compareTo(result.context.businessDate) < 0) {
@@ -130,8 +159,10 @@ class SalaryNoticeBand extends StatelessWidget {
   /// @created 2026-10-29
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-03 - 설명이 없으면 제목 한 줄만 두고, 접을 수 없는 안내는 '나중에 확인'을 빼며 편집 글자를 종류별로 씀(F1·Q-30)
   @override
   Widget build(BuildContext context) {
+    final body = notice.body;
     ButtonStyle link(FontWeight weight, Color color) => TextButton.styleFrom(
       minimumSize: const Size(44, PayseSize.touchMin),
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -180,14 +211,15 @@ class SalaryNoticeBand extends StatelessWidget {
                         color: PayseColors.textPrimary,
                       ),
                     ),
-                    KoText(
-                      notice.body,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        height: 19 / 13,
-                        color: PayseColors.textSecondary,
+                    if (body != null)
+                      KoText(
+                        body,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          height: 19 / 13,
+                          color: PayseColors.textSecondary,
+                        ),
                       ),
-                    ),
                     Wrap(
                       spacing: PayseSpace.x3,
                       children: [
@@ -195,17 +227,18 @@ class SalaryNoticeBand extends StatelessWidget {
                           key: const ValueKey('salary-notice-edit'),
                           onPressed: onEdit,
                           style: link(FontWeight.w700, PayseColors.textPrimary),
-                          child: const UnderlinedText('월급 정보 확인'),
+                          child: UnderlinedText(notice.editLabel),
                         ),
-                        TextButton(
-                          key: const ValueKey('salary-notice-later'),
-                          onPressed: onLater,
-                          style: link(
-                            FontWeight.w500,
-                            PayseColors.textSecondary,
+                        if (notice.foldable)
+                          TextButton(
+                            key: const ValueKey('salary-notice-later'),
+                            onPressed: onLater,
+                            style: link(
+                              FontWeight.w500,
+                              PayseColors.textSecondary,
+                            ),
+                            child: const UnderlinedText('나중에 확인'),
                           ),
-                          child: const UnderlinedText('나중에 확인'),
-                        ),
                       ],
                     ),
                   ],
