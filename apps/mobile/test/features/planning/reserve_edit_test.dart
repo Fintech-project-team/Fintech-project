@@ -8,9 +8,11 @@ import 'package:payse/features/overview/overview_links.dart';
 import 'package:payse/features/planning/obligation_edit.dart';
 import 'package:payse/features/planning/obligation_edit_controller.dart';
 import 'package:payse/features/planning/plan_screen.dart';
+import 'package:payse/features/planning/reserve_edit.dart';
 import 'package:payse/features/planning/reserve_edit_controller.dart';
 import 'package:payse/features/planning/reserve_edit_screen.dart'
     show withTopic;
+import 'package:payse/shared/design/amount_format.dart';
 import 'package:payse/shared/design/payse_theme.dart';
 
 import '../../data/connection/plan_write_test_utils.dart';
@@ -205,6 +207,92 @@ void main() {
       expect((c.save as EditRejected).reason, EditRejection.limit);
       expect(c.draft.amountKrw, 900000);
     });
+    test('상한(Q-20): 잔액 기준 한도를 넘으면 최대 금액 경고와 계산 불가 미리보기, 저장은 막지 않는다', () async {
+      final r = await _rig();
+      final snapshot = r.session.snapshot;
+      final balance = snapshot.accounts!
+          .singleWhere((a) => a.accountId == _shinhan)
+          .balanceKrw!;
+      final c = r.controller()
+        ..setLabel('여행')
+        ..setAccount(_shinhan)
+        ..setAmount('${balance + 1}');
+      final warning = c.limitWarning!;
+      expect(warning.maxKrw, lessThanOrEqualTo(balance));
+      expect(
+        warning.message,
+        endsWith('최대 ${formatKrw(warning.maxKrw)}까지 남겨둘 수 있어요.'),
+      );
+      final preview = c.preview! as PreviewUnavailable;
+      expect(preview.reason, reserveLimitPreviewReason);
+      expect(c.canSave, isTrue, reason: '최종 판정은 서버');
+      final upTo = '최대 ${formatKrw(warning.maxKrw)}까지';
+      final reason = warning.message.substring(
+        0,
+        warning.message.indexOf(' $upTo'),
+      );
+      final glued = upTo.replaceAll(' ', '\u00A0').split('').join('\u2060');
+      expect(
+        warning.display,
+        '$reason $glued 남겨둘 수 있어요.',
+        reason: "'최대 n원까지'만 한 덩어리, 나머지 띄어쓰기에서는 줄이 바뀔 수 있다",
+      );
+      c.setAmount('${warning.maxKrw}');
+      expect(c.limitWarning, isNull);
+      expect(c.preview, isA<PreviewReady>());
+    });
+
+    test('상한(Q-20): 금액을 줄이거나 그대로 둔 수정은 경고하지 않는다', () async {
+      final r = await _rig();
+      final c = r.controller(reserveId);
+      final before = c.facts!.reserve.amountKrw;
+      expect(c.limitWarning, isNull);
+      c.setAmount('${before - 1}');
+      expect(c.limitWarning, isNull);
+    });
+
+    test('거절 뒤 미리보기(Q-21): 입력 때문이면 지금 입력으로, 정보가 바뀌었으면 비움', () async {
+      final r = await _rig();
+      r.flaky.scripted.add(
+        const FinancialInvalid(status: 422, code: 'LIMIT_EXCEEDED'),
+      );
+      final c = r.controller(reserveId)..setAmount('70000');
+      expect(await c.submit(), isFalse);
+      expect(c.preview, isNotNull);
+      r.flaky.scripted.add(
+        const FinancialInvalid(status: 409, code: 'RELATION_CONFLICT'),
+      );
+      final d = r.controller(reserveId)..setAmount('70000');
+      expect(await d.submit(), isFalse);
+      expect(d.preview, isNull);
+    });
+
+    test('저장하지 않은 입력(Q-45): 추가는 한 칸이라도, 수정은 저장 값과 다를 때만', () async {
+      final r = await _rig();
+      final add = r.controller();
+      expect(add.hasUnsavedInput, isFalse);
+      add.setLabel('여행');
+      expect(add.hasUnsavedInput, isTrue);
+      final edit = r.controller(reserveId);
+      final before = edit.facts!.reserve.amountKrw;
+      expect(edit.hasUnsavedInput, isFalse);
+      edit.setAmount('${before + 1}');
+      expect(edit.hasUnsavedInput, isTrue);
+      edit.setAmount('$before');
+      expect(edit.hasUnsavedInput, isFalse);
+    });
+
+    test('입력 전 미리보기(F14): 비어 있는 칸을 알린다', () async {
+      final c = (await _rig()).controller();
+      expect(
+        (c.preview! as PreviewUnavailable).guide,
+        '이름과 금액을 입력하고 계좌를 고르면 미리보기를 보여 드려요.',
+      );
+      c
+        ..setLabel('여행')
+        ..setAmount('1000');
+      expect((c.preview! as PreviewUnavailable).guide, '계좌를 고르면 미리보기를 보여 드려요.');
+    });
   });
 
   group('화면', () {
@@ -276,6 +364,55 @@ void main() {
       await _tapAsync(tester, find.byKey(const ValueKey('cancel-confirm')));
       expect(find.text('남겨둘 돈을 취소했어요.'), findsOneWidget);
       expect(find.text('현재 비상금'), findsNothing);
+    });
+
+    testWidgets('상한 경고(Q-20): 금액 칸 아래 빨간 안내와 미리보기 이유, 추가하기는 켜져 있다', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await tester.tap(find.byKey(const ValueKey('plan-reserve-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(_field('reserve-label'), '여행 자금');
+      await tester.enterText(_field('reserve-amount'), '900000000');
+      await tester.tap(find.byKey(const ValueKey('reserve-account')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('edit-account-$_shinhan')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('sheet-apply')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is RichText &&
+              w.text
+                  .toPlainText()
+                  .replaceAll('\u2060', '')
+                  .replaceAll('\u00A0', ' ')
+                  .endsWith('까지 남겨둘 수 있어요.'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(reserveLimitPreviewReason), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const ValueKey('edit-save')))
+            .onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets('나가기(Q-45): 입력이 있으면 입력 취소 확인 창, 뒤로 가기는 ‹', (tester) async {
+      await _pump(tester);
+      await tester.tap(find.byKey(const ValueKey('plan-reserve-add')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BackButton), findsNothing);
+      await tester.enterText(_field('reserve-label'), '여행 자금');
+      await tester.tap(find.byKey(const ValueKey('edit-back')));
+      await tester.pumpAndSettle();
+      expect(find.text('입력을 취소할까요?'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('edit-leave')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('plan-reserve-add')), findsOneWidget);
     });
 
     testWidgets('320dp·글자 1.3배: 하단 두 버튼을 쌓고 넘치지 않는다', (tester) async {
