@@ -1,0 +1,52 @@
+{
+  "id": "PAYSE-CALC-ANNUAL-59-20261210",
+  "role": "integration",
+  "baseCommit": "9a896fe99b69509c40696cc043bcef33d01293c0",
+  "branch": "feat/integration/annual-spending-59",
+  "allowedPaths": [
+    "docs/tasks/PAYSE-CALC-ANNUAL-59-20261210.json",
+    "packages/payse_calculation/lib/payse_calculation.dart",
+    "packages/payse_calculation/lib/src/annual_spending.dart",
+    "packages/payse_calculation/lib/src/annual_spending_input.dart",
+    "packages/payse_calculation/test/annual_spending_test.dart",
+    "packages/payse_calculation/test/recurring_test.dart",
+    "packages/payse_calculation/test/recurring_schedule_test.dart",
+    "packages/payse_calculation/docs/README.md",
+    "packages/payse_calculation/docs/annual-spending.md",
+    "packages/payse_calculation/docs/recurring.md",
+    "docs/calculation-rules.md"
+  ],
+  "acceptance": [
+    "목적: 이슈 #59. 순수 Dart 계산 모듈(packages/payse_calculation)에 v0.7 연간·월별 순소비 집계를 새로 만들고, 이미 구현된 반복 후보 탐지(detectRecurring)·반복 회차 생성(expandRecurring)은 docs/calculation-rules.md '연간 소비와 반복 후보'와 대조해 빠진 사례 테스트만 보강한다. #60 화면(02-4 요약·02-7 월별 소비·09-30)이 이 결과를 가공 없이 그대로 쓸 수 있어야 한다",
+    "확정 정책은 다시 정하지 않는다(docs/open-decisions.md): 기간 (asOf에서 달력 1년 전, asOf], 없는 2월 29일은 그달 말일, 대상은 동의·연결한 전체 계좌·카드(홈 선택 계좌와 독립), 구매·이용일 우선·판단 불가 시에만 근거 있는 출금일 대체(dateBasis=withdrawalFallback과 거래 참조), 둘 다 미상이면 누락 표시, 환불은 환불 반영일에 음수(이중 차감 금지, 순소비 음수 허용), 카드 구매와 대금 출금 중복 금지, 금액·날짜만 같은 거래 병합 금지, 반복 후보 최근 달력 3개월·서로 다른 달 3회·±5일·중앙값 ±10%·예정액은 마지막 확인 금액",
+    "입력: 같은 스냅샷의 CalculationContext(asOf·ruleVersion·inputRevision), 연결 계좌·카드 ID 전체, 거래(recordKind·direction·status·amountKRW·purchaseDate·withdrawalDate·refundDate·cancellationDate·originalTransactionId·payseTransactionType), transactionRelations(card_account_pair·internal_transfer), 기간 밖 원거래의 확보 상태, 수단별 coverage를 받는다. 기기 시각·네트워크·DB를 읽지 않고 같은 입력이면 같은 결과다. 금액은 정수 원, 상한 9,000,000,000,000원. asOf보다 늦은 원천 날짜와 같은 사용자 밖 수단·중복 ID는 입력 오류다",
+    "결과(docs/data-model.md 9절 ConsumptionResult 계약): 분석 기간(시작 제외·종료 포함 업무일), 대상 수단, 연간 순소비, 완전성, asOf가 월 중간이면 13개가 되는 달력 월 전체의 월별 순소비와 부분 월 표시. 월별 항목은 집계한 대표 거래 ID·부호 있는 반영액·적용일·dateBasis·근거 거래 ID(중복으로 함께 센 상대 거래 포함)를 갖는다. 확인 필요 항목은 사유와 거래 ID를, 누락은 수단별·월별 범위를 돌려준다. 결과는 메모리 객체이며 DB에 저장하지 않는다",
+    "확정 D1(2026-12-10 혜연): 처리 순서는 ① internal_transfer 관계가 있는 거래는 분류와 상관없이 양쪽 모두 소비·수입에서 뺀다 ② card_account_pair 관계의 계좌 출금은 카드 구매 한 건으로 합친다 ③ card_payment 분류 계좌 출금은 뺀다 ④ 남은 계좌 출금 중 payseTransactionType=null인 것만 '분류 확인 필요' 건수·금액으로 따로 돌려주고 순소비에 넣지 않는다. 카드 구매는 분류가 null이어도 소비로 센다. 관계 근거가 없으면 금액·날짜로 짝짓지 않는다. 보완(2026-12-10 검수): 카드 구매를 확보하지 못한 card_account_pair의 계좌 출금은 세지 않고 확인 필요·partial이다. 결과는 월별·연간 unclassifiedCount·unclassifiedKrw를 제공한다. 계좌 기록 status는 posted·unknown만 입력으로 받는다",
+    "확정 D2(2026-12-10 혜연): 계좌에서 바로 나간 출금(account_entry out)은 출금일을 그 거래의 사용일로 보아 dateBasis=purchase로 센다. withdrawalFallback은 이용일이 필요한 카드 구매가 이용일 없이 관계로 연결된 계좌 출금일로만 확인될 때만 쓴다. 이 결정은 docs/calculation-rules.md에 한 줄로 적고 develop PR에서 A 확인을 요청한다",
+    "확정 D3(2026-12-10 혜연, 코덱스 보완 반영): card_cancellation이 originalTransactionId로 원구매를 가리키면 원구매를 소비에서 빼고 음수로 넣지 않는다. card_refund는 refundDate 기간에 한 번 음수로 넣는다. 기간 밖 원구매도 확보·확인되면 정상 근거다. 원거래를 확보하지 못했으면 해당 결과를 불완전으로 표시하고, 원거래를 특정할 수 없는 취소는 확인 필요로 둔다. 카드 구매는 approved·posted를 넣고 unknown은 확인 필요, cancelled는 넣지 않는다. 보완(2026-12-10 검수): 상태 미확인이 아닌 승인 취소(원천의 확정 취소는 status=cancelled)만 원구매에서 빼고 부분 취소는 남은 금액을 원구매 날짜에 세며 근거 ID에 취소 거래를 넣는다. 상태 미확인 취소는 빼지 않고 취소일 달 확인 필요이며 원구매 항목 unconfirmedIds로 원구매 달도 partial이다. 원거래 미특정·미확보 취소는 상태와 상관없이 확인 필요·partial이다. 확정 환불은 분류와 상관없이 반영하고, 원거래 미특정·미확보 환불은 반영하되 확인 필요(countedInNet=true)와 partial로 표시한다",
+    "확정 D4(2026-12-10 혜연): 월별로 모든 대상 수단의 자료가 없으면 금액 null(0원 아님), 일부 수단만 확보하면 확보분 합계와 partial, 완전 조회 후 소비가 없으면 0원. 연간 전체가 미확보이면 null. 기간 경계로 일부 날짜만 분석하는 달도 그 기간을 모두 조회했으면 완전한 결과이고 부분 월 표시만 붙인다. 보완(2026-12-10 검수): 모든 수단이 부분 조회여도 그 달 날짜의 원천 거래를 확보했으면 순소비가 0원이 되더라도 그 합계와 partial이다",
+    "확정 D5(2026-12-10 혜연): expandRecurring은 한 달 단위를 유지하고 코드를 바꾸지 않는다. 2월 명목 회차의 확정일이 3월로 이동해도 2월·3월 회차 키가 각각 한 번씩 남는 테스트를 더한다",
+    "반복 후보 대조: recurring.dart·recurring_schedule.dart는 수정하지 않고 recurring_test.dart·recurring_schedule_test.dart에 빠진 사례만 추가한다(asOf 범위가 네 달에 걸칠 때 최신 3회 근거, 월말 근처 날짜 등). 기준과 다른 동작이 나오면 고치지 않고 재현 테스트 없이 원인을 보고한다",
+    "중복 테스트 짝: 1월 31일 구매·2월 1일 출금인 card_account_pair는 1월에 한 번 세고, 같은 날짜·금액이어도 관계가 없는 두 구매는 두 번 센다",
+    "TC-C05 잔여 검증(#59 이관 댓글, 2026-12-10 혜연 A안): 두 포함 계좌 600,000/400,000원 사이 internal_transfer 100,000원의 양쪽 거래가 연간·월별 순소비와 근거에서 빠지는지 단위 테스트로 확인한다. 수입 집계는 이번 결과에 없으므로 TC-C05는 '소비 부분 충족, 수입은 수입 집계 구현 때 검증'으로 기록한다",
+    "문서: packages/payse_calculation/docs/annual-spending.md(입력·결과·처리 순서·날짜 근거·누락 규칙), docs/README.md 목록, 필요 시 recurring.md를 갱신한다. docs/calculation-rules.md에는 D1·D2·D4 구현 선택만 '연간 소비와 반복 후보'에 추가하고 기존 확정 문장은 바꾸지 않는다. 공통 문서 변경은 develop PR에서 A 확인을 요청한다",
+    "검증: 단위 테스트로 부분 월과 13개 달력 월, 2월 29일 보정, 출금일 대체 표시와 참조, 날짜 미상 누락, 환불 반영일 음수·순소비 음수, 승인 취소(원거래 확보·미확보·미특정), 카드 구매·대금 출금 중복 없음, card_account_pair 짝, 내부 이체 제외(TC-C05), 미분류 처리 순서(D1), 월별 null·partial·0원(D4), 같은 입력 같은 결과, 입력 오류 거절을 확인한다. 공식 검증은 npm run verify -- --task docs/tasks/PAYSE-CALC-ANNUAL-59-20261210.json(mobile:check 포함)",
+    "범위 밖: apps/mobile의 Snapshot→집계 입력 변환과 화면(#60), 서버·API·DB·더미 자료(A 영역, 더미의 벡터 보강이 필요하면 A에게 요청), 분류 수정 화면(#33), LLM 해석, 수입 집계, 소비 카테고리·업종 추정, 하루 평균·권장 생활비. 커밋·PR·merge는 혜연 요청 전 실행하지 않는다"
+  ],
+  "readBefore": [
+    "docs/ownership.md",
+    "docs/harness/GATE_MATRIX.md",
+    "docs/harness/CODE_SPEC.md",
+    "docs/harness/AGENT_REVIEW.md",
+    "docs/harness/FLUTTER_TRANSITION.md",
+    "docs/EXTENSION_POINTS.md",
+    "docs/calculation-rules.md",
+    "docs/data-model.md",
+    "docs/data-contracts.md",
+    "docs/open-decisions.md",
+    "docs/decisions/2026-10-19-annual-v07-settlement-v09.md",
+    "packages/payse_calculation/docs/README.md",
+    "packages/payse_calculation/docs/recurring.md",
+    "packages/payse_calculation/AGENTS.md"
+  ]
+}

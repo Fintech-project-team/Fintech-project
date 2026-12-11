@@ -81,6 +81,33 @@ void main() {
       isEmpty,
     );
   });
+  test('최근 기간이 네 달에 걸치면 최신 세 달만 근거로 쓴다', () {
+    final detected = detectRecurring(
+      recurringInput([
+        entry('aug', '2026-08-28', amount: 500000),
+        entry('sep', '2026-09-28'),
+        entry('oct', '2026-10-28'),
+        entry('nov', '2026-11-24', amount: 105000),
+      ], asOf: '2026-11-25T12:00:00+09:00'),
+    );
+
+    expect(detected.startExclusive.toString(), '2026-08-25');
+    final candidate = detected.candidates.single;
+    expect(candidate.evidenceIds, ['sep', 'oct', 'nov']);
+    expect(candidate.suggestedAmountKrw, 105000);
+  });
+  test('말일 지출이 다음 달 초로 밀리면 같은 달 두 회차로 보고 후보로 올리지 않는다', () {
+    final detected = detectRecurring(
+      recurringInput([
+        entry('aug', '2026-08-31'),
+        entry('sep-late', '2026-10-01'),
+        entry('oct', '2026-10-31'),
+      ], asOf: '2026-11-04T12:00:00+09:00'),
+    );
+
+    expect(detected.candidates, isEmpty);
+    expect(detected.issues.single.kind, RecurringIssueKind.multipleOccurrences);
+  });
   test('같은 달 세 번 구매와 달별 여러 회차를 월간 반복으로 올리지 않는다', () {
     for (final dates in [
       ['2026-10-01', '2026-10-15', '2026-10-30'],
