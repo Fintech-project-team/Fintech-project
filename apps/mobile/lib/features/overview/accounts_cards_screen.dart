@@ -86,6 +86,7 @@ class _AccountsCardsScreenState extends State<AccountsCardsScreen> {
   /// @created 2026-10-30
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-11 - 전체 거래에 '최근 1년 소비' 한 줄을 켬(#60)
   @override
   Widget build(BuildContext context) {
     final w = widget.writer;
@@ -159,6 +160,7 @@ class _AccountsCardsScreenState extends State<AccountsCardsScreen> {
                     onRefresh: links.onRefresh,
                     onPickInstrument: _pickInstrument,
                     onPeriodChanged: (p) => _allPeriod = p,
+                    annualSummary: true,
                   ),
                   MediaQuery.removePadding(
                     context: context,
