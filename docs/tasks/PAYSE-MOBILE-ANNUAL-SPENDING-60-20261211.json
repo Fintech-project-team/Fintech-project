@@ -1,0 +1,44 @@
+{
+  "id": "PAYSE-MOBILE-ANNUAL-SPENDING-60-20261211",
+  "role": "integration",
+  "baseCommit": "9a7feb9097450f81ac186e9468d9ef5ba0be1d25",
+  "branch": "feat/mobile/annual-spending-screens-60",
+  "allowedPaths": [
+    "docs/tasks/PAYSE-MOBILE-ANNUAL-SPENDING-60-20261211.json",
+    "apps/mobile/lib/data/annual_spending_adapter.dart",
+    "apps/mobile/test/data/annual_spending_adapter_test.dart",
+    "apps/mobile/lib/features/overview/",
+    "apps/mobile/test/features/overview/",
+    "apps/mobile/lib/app/app_shell.dart",
+    "apps/mobile/test/app/",
+    "apps/mobile/docs/accounts-transactions.md",
+    "apps/mobile/docs/screen-rules-update.md"
+  ],
+  "acceptance": [
+    "목적: 이슈 #60. #59의 aggregateAnnualSpending 결과를 가공 없이 표시하는 v0.7 화면 세 개를 만든다. 02-4 '전체 거래' 탭 목록 위 '최근 1년 소비' 요약(금액과 일부 내역 라벨, 누르면 02-7. 대상·기간·기준 시각은 02-7 맨 위), 02-7 월별 소비(부분 월·자료 없음·일부 자료·분류 확인 필요, 월을 누르면 그 달로 맞춘 02-4), 09-30 일부 자료 없음 안내(부분 결과를 전체라고 부르지 않음)",
+    "확정 기준(다시 정하지 않음): 02-7은 전체 계좌·카드 고정이고 필터가 없다. 02-7에서 월을 누르면 기간이 그 달로 맞춰진 02-4(screen-rules-update 02-4·02-7). 02-4 목록 금액을 소비 합계로 연결하지 않는다(accounts-transactions C6). 소비 카테고리·AI 문장·하루 평균은 넣지 않는다(이슈 #60, 2026-10-19 결정)",
+    "데이터 변환(apps/mobile/lib/data/annual_spending_adapter.dart): 같은 TransactionFeed가 끝까지 모은 거래(all)와 Snapshot의 relatedTransactions·transactionRelations·coverage·accounts·cards로 AnnualSpendingInput을 만든다. 거래 필드(recordKind·direction·status·amountKRW·purchaseDate·withdrawalDate·refundDate·cancellationDate·bookingDate·originalTransactionId·payseTransactionType)를 이름 그대로 옮기고 값을 추정·보충하지 않는다. coverage는 complete=요청 구간 전체 완전, partial=missingRanges를 뺀 나머지 완전 구간, failed·unconnected=완전 구간 없음으로 옮긴다. 페이지 수집이 끝나지 않았거나 실패하면 집계하지 않는다. 금액은 계산 패키지 결과만 쓰고 화면에서 더하거나 빼지 않는다",
+    "결과 사용: 월별 금액 null은 '자료 없음'(0원 아님), '일부 내역' 라벨·안내 띠는 completeness partial 중 받지 못한 조회 구간(gaps)·원거래 미확보(unresolvedOriginal·unlinkedRefund·unlinkedCancellation·unresolvedPair)·날짜·상태 미확인(unknownDate·unknownStatus, 미확인 취소 표시 항목)이 있을 때만 붙이고 분류 확인 필요(unclassified)만 있으면 붙이지 않는다(2026-12-11 혜연). 음수 설명의 '확인된 내역에서는' 문구는 라벨과 별개로 completeness partial을 따른다, partialMonth는 양 끝 달의 날짜 범위, unclassifiedCount·unclassifiedKrw는 순소비에 넣지 않은 분류 확인 필요, withdrawalFallbackEntries는 화면에 별도로 표시하지 않는다. countedInNet=true 확인 항목은 금액을 다시 빼지 않는다",
+    "확정 화면 결정(2026-12-11 혜연, 추천안 승인): ① 요약은 '전체 거래' 탭 목적 띠(기존 TabPurpose 그대로) 바로 아래 한 줄 행(최소 높이 48px) '최근 1년 소비 · [일부 내역] 금액 ›'이며 누르면 02-7로 간다. 날짜 범위는 넣지 않는다(2026-12-11 혜연, 축소안 1). 필터를 바꿔도 그대로이며 이번 기간 내역·계좌·카드별 조회에는 두지 않는다 ② 02-7 금액 아래에 대상('연결한 계좌 N개·카드 M개')·기간·기준 시각을 한 줄씩 두고, 설명은 '이용한 달의 소비에 포함하고, 환불받은 금액은 돌려받은 달의 소비에서 빼요.' / '내 계좌 간 이체와 카드대금 납부는 제외해요.'로 쓴다. 02-7은 최근 달이 위인 13개 달 장부(달 이름 왼쪽·금액 오른쪽 끝선), 양 끝 달은 'N일부터'·'N일까지', 금액 null은 '확인 불가', 받지 못한 구간·원거래 미확보·날짜·상태 미확인이 있는 달은 '일부 내역' 상태 라벨(분류 확인 필요만 있으면 없음), 막대그래프 없음 ③ 09-30은 기존 새로고침 실패 띠 규격의 안내 띠를 02-7 맨 위에 두고 원인별로 문구를 나눈다(받지 못한 구간: '일부 거래 내역만 확인할 수 있어요' + 빠진 계좌·카드와 기간, 원거래 미확보: '일부 거래의 원래 결제 내역을 확인할 수 없어요', 날짜·상태 미확인: '일부 거래의 처리 상태나 날짜를 확인할 수 없어요'). 분류 확인 필요만 있으면 띠가 없다. 02-4 요약에는 금액 옆 '일부 내역' 라벨만 붙인다 ④ 02-7 아래 안내 영역에는 '분류 확인 필요 N건 · 금액'만 둔다(분류 없는 계좌 출금만, 설명 '아직 분류되지 않은 출금이에요. 소비 합계에는 포함하지 않았어요.', 누르면 해당 거래의 거래처·날짜·계좌·금액을 펼침, 펼친 거래를 누르면 기존 02-5 거래 상세로 이동(분류 수정은 #33에서 02-5에 붙음), 거래별 이유 문구·수정 버튼 없음, 거래명으로 다시 분류하지 않음). 이용일이 없어 출금일로 센 카드 결제는 이미 그 달 소비에 포함되므로 별도 행을 두지 않는다(2026-12-11 혜연) ⑤ 02-7 달을 누르면 전체 거래 탭의 기간만 그 달로 바꾸고 거래 수단·거래 종류는 전체로 돌린다. 구현 전 HTML 시안을 혜연이 승인하고, 시안 규격은 승인된 홈 시안(payse-work/design-explore/home-c-final.html)·docs/design.md·기존 02-4 구현을 그대로 쓴다(카드형 상자 없음). 문구는 docs/ux-writing.md를 따른다",
+    "음수 금액 설명(2026-12-11 혜연, 계산 패키지 변경 없음): 월별 netKrw<0이면 금액 아래 한 줄을 둔다. complete '이 달에는 쓴 돈보다 돌려받은 돈이 많아요.', partial '이 달에 확인된 내역에서는 쓴 돈보다 돌려받은 돈이 많아요.' 연간 합계가 음수면 같은 방식으로 '이 기간에는…'/'이 기간에 확인된 내역에서는…'을 쓴다. 양수·0원·확인 불가에는 설명을 두지 않고 '환불 N원 포함' 같은 금액 분해는 넣지 않는다. v0.7 제외(후속): 기간 옆 금액 배치(2안), 거래 목록 회색 처리(3안), 환불 합계 필드",
+    "검증: 변환 단위 테스트(coverage 세 상태, 관계·원거래 전달, 수집 미완료 시 미집계), 위젯 테스트(요약 금액·누름→02-7, 02-7 대상·기간·기준 시각, 일부 자료 표시, 자료 없음 달, 부분 월, 분류 확인 필요 건수·금액과 펼침 시 거래 목록·거래 누름→02-5 거래 상세, 월 누름→02-4 기간 반영, 02-7 필터 없음, 음수 월 complete·partial 설명 문구, 라벨·띠 네 사례(미분류만·실제 누락과 미분류·원거래만 미확보·미분류만 있고 음수), 음수 연간 설명, 양수·0원·확인 불가 달에 설명 없음). 공식 검증은 npm run verify -- --task docs/tasks/PAYSE-MOBILE-ANNUAL-SPENDING-60-20261211.json(mobile:check 포함). 이슈 완료 기준인 실기기 확인은 혜연과 함께 별도로 하고 하네스 PASS로 대신하지 않는다",
+    "범위 밖: 계산 패키지(packages/payse_calculation) 수정, 서버·API·더미, 분류 수정 화면(#33), 수입 집계, 이번 기간 내역·계좌·카드별 조회 화면의 요약. 커밋·PR·merge는 혜연 요청 전 실행하지 않는다. 후속(#60 밖): A 확인 - demo-life·beta-life 증권·청약 출금 미분류가 의도인지, gamma-life(계좌 출금 216건 미분류)를 일반 시연에도 쓸지. 실제 원천 연동 시 이용일 없는 카드 결제(unknownDate, 소비 제외)를 연간 일부 내역 안내에 알릴지 검토"
+  ],
+  "readBefore": [
+    "docs/ownership.md",
+    "docs/harness/GATE_MATRIX.md",
+    "docs/harness/CODE_SPEC.md",
+    "docs/EXTENSION_POINTS.md",
+    "docs/app-architecture.md",
+    "docs/v0.6-screen-rules.md",
+    "apps/mobile/docs/screen-rules-update.md",
+    "apps/mobile/docs/accounts-transactions.md",
+    "docs/calculation-rules.md",
+    "docs/data-model.md",
+    "packages/payse_calculation/docs/annual-spending.md",
+    "docs/design.md",
+    "docs/ux-writing.md",
+    "docs/harness/FLUTTER_TRANSITION.md",
+    "docs/harness/AGENT_REVIEW.md"
+  ]
+}

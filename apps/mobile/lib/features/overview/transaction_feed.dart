@@ -36,6 +36,9 @@ class TransactionFeed extends ChangeNotifier {
   List<SourceTransaction> all = const [];
   List<Coverage> coverage = const [];
 
+  /// 2026-12-11: 다음 페이지까지 모두 받은 결과면 true다. 조회 저장소가 없어 첫 페이지만 둔 경우는 false다.
+  bool complete = false;
+
   /// 2026-10-31: 목록이 기준으로 삼는 Snapshot. 완료 결과가 있으면 그 Snapshot이다.
   FinancialSnapshot get snapshot => _base ?? _snapshot;
 
@@ -65,9 +68,11 @@ class TransactionFeed extends ChangeNotifier {
     if (_base == null) load = TxLoad.loading;
     _notify();
     final TransactionHistoryResult result;
+    var whole = true;
     if (_matchingHistory case final ready?) {
       result = ready;
     } else if (repo == null || first.nextTransactionCursor == null) {
+      whole = first.nextTransactionCursor == null;
       result = TransactionHistoryReady(
         snapshot: first,
         transactions: first.transactions ?? const [],
@@ -87,6 +92,7 @@ class TransactionFeed extends ChangeNotifier {
         all = transactions;
         this.coverage = coverage;
         load = TxLoad.ready;
+        complete = whole;
         stale = false;
       case TransactionHistorySessionInvalid():
         onSessionInvalid?.call();
