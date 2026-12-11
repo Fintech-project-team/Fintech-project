@@ -77,6 +77,38 @@ void main() {
     );
   });
 
+  test('다음 달로 밀린 확정 일정도 명목 월 회차 키를 한 번씩만 만든다', () {
+    final revisions = [
+      revision(
+        overrides: [
+          RecurringScheduleOverride(
+            occurrenceMonth: '2027-02',
+            plannedDate: '2027-03-02',
+            evidenceRef: 'holiday-moved',
+          ),
+        ],
+      ),
+    ];
+    final occurrences = [
+      for (final month in [PayMonth(2027, 2), PayMonth(2027, 3)])
+        ...expandRecurring(
+          context: ctx,
+          month: month,
+          plans: [plan],
+          revisions: revisions,
+        ).cashObligations!,
+    ];
+
+    expect(occurrences.map((row) => row.obligationId), [
+      'plan-1:2027-02',
+      'plan-1:2027-03',
+    ]);
+    expect(occurrences.map((row) => row.dueDate.toString()), [
+      '2027-03-02',
+      '2027-03-31',
+    ]);
+  });
+
   test('시작 월과 현재 권위 버전을 선택하되 저장된 정산 회차는 고정 유지', () {
     final revisions = [
       revision(isCurrent: false),
