@@ -286,18 +286,119 @@ bool reserveDraftComplete(ReserveDraft draft) {
       p.amount == null;
 }
 
-/// 2026-11-03: 입력 [draft]로 남겨둘 돈을 추가([facts]가 null) 또는 수정한 미리보기. 입력이 덜 됐거나 문제가 있으면 이유 없는
-/// 계산 불가다.
+/// 남겨둘 돈 상한 경고. [message]는 원문, [display]는 금액 칸 아래에 그릴 문장이다. [display]는 '최대 n원까지'를
+/// 한 덩어리로 묶어 '원/까지'처럼 끊기지 않고, 한 줄에 다 들어가지 않으면 '최대'부터 다음 줄로 넘어간다.
+/// 뒤 문장 전체를 묶으면 큰 글자(2배)에서 한 줄보다 길어져 '있/어요'처럼 강제로 끊겨 묶는 범위를 줄였다.
+///
+/// @created 2026-12-02
+/// @usedBy reserveLimitWarning, ReserveEditController.limitWarning, _ReserveEditScreenState.build
+typedef ReserveLimitWarning = ({String message, String display, int maxKrw});
+
+/// [sentence]의 띄어쓰기를 줄바꿈 없는 공백(U+00A0)으로 바꾸고 글자 사이에 줄바꿈 금지 문자(U+2060)를 넣어 한 덩어리로 묶는다.
+/// 화면 표시에만 쓴다.
+///
+/// @created 2026-12-02
+/// @usedBy reserveLimitWarning
+String _unbroken(String sentence) => sentence.runes
+    .map((r) => r == 0x20 ? '\u00A0' : String.fromCharCode(r))
+    .join('\u2060');
+
+/// 상한을 넘어 미리보기를 계산하지 않았을 때의 이유 문장.
+///
+/// @created 2026-12-02
+/// @usedBy previewReserveDraft
+const String reserveLimitPreviewReason = '앱에 표시된 잔액 기준 한도를 넘어 미리보기를 계산하지 않았어요.';
+
+/// 입력 [draft]가 지금 [snapshot] 잔액 기준으로 서버 상한(PlanWrites.reserveLimits: 같은 계좌의 남겨둘 돈 합계 ≤ 그 계좌 잔액,
+/// 계산에 포함한 계좌의 남겨둘 돈 합계 ≤ 그 계좌들 잔액 합계)을 넘으면 경고를 반환한다. 서버처럼 새로 만들거나 계좌를 바꾸거나
+/// 금액을 늘릴 때만 검사하고, 잔액을 모르는 계좌는 검사하지 않는다. 저장을 막지 않으며 최종 판정은 서버가 한다(Q-20, 2026-12-02
+/// 혜연 결정 B). 둘 다 넘으면 더 작은 최대 금액의 문장 하나만 반환한다.
+///
+/// @created 2026-12-02
+/// @usedBy ReserveEditController.limitWarning, previewReserveDraft
+ReserveLimitWarning? reserveLimitWarning(
+  FinancialSnapshot snapshot,
+  ReserveDraft draft,
+  ReserveFacts? facts,
+) {
+  final amount = draft.amountKrw;
+  final accountId = draft.accountId;
+  if (amount == null || accountId == null) return null;
+  final before = facts?.reserve;
+  final increased =
+      before == null ||
+      before.accountId != accountId ||
+      amount > before.amountKrw;
+  if (!increased) return null;
+  final others = [
+    for (final r in snapshot.reserves ?? const <Reserve>[])
+      if (r.cancelledAt == null && r.reserveId != before?.reserveId) r,
+  ];
+  ({String message, int maxKrw})? warning;
+  final balance = accountById(snapshot, accountId)?.balanceKrw;
+  if (balance != null) {
+    final held = others
+        .where((r) => r.accountId == accountId)
+        .fold(0, (sum, r) => sum + r.amountKrw);
+    final cap = max(0, max(0, balance) - held);
+    if (amount > cap) {
+      warning = (
+        message: held > 0 ? '이 계좌의 다른 남겨둘 돈과 합하면 잔액보다 많아요.' : '이 계좌 잔액보다 많아요.',
+        maxKrw: cap,
+      );
+    }
+  }
+  final included = [
+    for (final a in snapshot.accounts ?? const <Account>[])
+      if (a.included) a,
+  ];
+  if (included.isNotEmpty && included.every((a) => a.balanceKrw != null)) {
+    final ids = {for (final a in included) a.accountId};
+    final total = included.fold(0, (sum, a) => sum + a.balanceKrw!);
+    final held = others
+        .where((r) => ids.contains(r.accountId))
+        .fold(0, (sum, r) => sum + r.amountKrw);
+    final cap = max(0, max(0, total) - held);
+    if (amount > cap && (warning == null || cap < warning.maxKrw)) {
+      warning = (message: '계산에 포함한 계좌의 잔액 합계보다 많아요.', maxKrw: cap);
+    }
+  }
+  if (warning == null) return null;
+  final upTo = '최대 ${formatKrw(warning.maxKrw)}까지';
+  return (
+    message: '${warning.message} $upTo 남겨둘 수 있어요.',
+    display: '${warning.message} ${_unbroken(upTo)} 남겨둘 수 있어요.',
+    maxKrw: warning.maxKrw,
+  );
+}
+
+/// 2026-11-03: 입력 [draft]로 남겨둘 돈을 추가([facts]가 null) 또는 수정한 미리보기. 입력 문제가 있으면 이유 없는 계산 불가,
+/// 필수 칸이 비어 있으면 그 칸을 알리는 안내, 잔액 기준 상한을 넘으면 그 이유의 계산 불가다.
+///
+/// @created 2026-11-03
+/// @usedBy ReserveEditController.preview
+/// @modified 2026-12-02 - 비어 있는 필수 칸 안내(F14)와 상한 경고(Q-20)
 PlanPreview previewReserveDraft(
   FinancialSnapshot snapshot,
   HomeCalculation current,
   ReserveDraft draft,
   ReserveFacts? facts,
 ) {
+  final now = current is HomeCalculationReady ? current.result.u : null;
   if (!reserveDraftComplete(draft)) {
     return PreviewUnavailable(
-      nowKrw: current is HomeCalculationReady ? current.result.u : null,
+      nowKrw: now,
+      guide: missingInputGuide(
+        [
+          if (draft.label.trim().isEmpty) '이름',
+          if (draft.amountKrw == null) '금액',
+        ],
+        [if (draft.accountId == null) '계좌'],
+      ),
     );
+  }
+  if (reserveLimitWarning(snapshot, draft, facts) != null) {
+    return PreviewUnavailable(nowKrw: now, reason: reserveLimitPreviewReason);
   }
   final edited = Reserve(
     reserveId: facts?.reserve.reserveId ?? 'draft',

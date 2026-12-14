@@ -4,6 +4,7 @@ import 'package:payse_calculation/payse_calculation.dart' as calc;
 
 import '../../data/financial_snapshot.dart';
 import '../../shared/design/amount_format.dart';
+import '../../shared/design/confirm_dialog.dart';
 import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_text_field.dart';
 import '../../shared/design/payse_tokens.dart';
@@ -144,8 +145,18 @@ class _ObligationEditScreenState extends State<ObligationEditScreen> {
   }
 
   /// 2026-11-03: 나가기. 결과를 모르는 요청이 있으면 최신 정보를 다시 받아 목록에 반영한다.
-  void _leave() {
+  ///
+  /// @created 2026-11-03
+  /// @usedBy _ObligationEditScreenState.build
+  /// @modified 2026-12-02 - 저장하지 않은 입력이 있으면 확인 창을 띄움(Q-45)
+  Future<void> _leave() async {
     if (_c.busy) return;
+    if (!_c.locked &&
+        _c.hasUnsavedInput &&
+        !await confirmLeaveEdit(context, adding: widget.obligationId == null)) {
+      return;
+    }
+    if (!mounted) return;
     if (_c.locked) refreshLatest(widget.writer);
     Navigator.of(context).pop();
   }
@@ -183,6 +194,7 @@ class _ObligationEditScreenState extends State<ObligationEditScreen> {
   /// @created 2026-11-03
   /// @usedBy _ObligationEditScreenState.build
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+  /// @modified 2026-12-02 - 결과 불명 본문을 원인별로 나누고 중복 저장되지 않음을 알림(Q-34)
   Widget? _band() {
     final save = _c.save;
     final what = switch (save) {
@@ -190,13 +202,14 @@ class _ObligationEditScreenState extends State<ObligationEditScreen> {
       _ => _verb,
     };
     return switch (save) {
-      EditUnknown(:final connection) => StatusNotice(
+      EditUnknown(:final connection, :final op) => StatusNotice(
         key: const ValueKey('edit-band-unknown'),
         kind: StatusNoticeKind.warning,
         title: '$what 결과를 확인하지 못했어요',
-        message:
-            '${connection ? '연결이 끊겨 결과를 확인하지 못했어요.' : '요청 결과를 받지 못했어요.'} '
-            '입력한 내용은 유지돼요. 연결 상태를 확인한 뒤 다시 시도해 주세요.',
+        message: unknownResultMessage(
+          connection: connection,
+          cancel: op == EditOp.cancel,
+        ),
       ),
       EditStale() => StatusNotice(
         key: const ValueKey('edit-band-stale'),
@@ -260,6 +273,7 @@ class _ObligationEditScreenState extends State<ObligationEditScreen> {
   /// @modified 2026-12-01 - 낮은 화면(키보드·큰 글자)에서 미리보기를 본문 끝으로 옮김
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+  /// @modified 2026-12-02 - 뒤로 가기를 ‹로(F3)
   @override
   Widget build(BuildContext context) {
     final compact = EditBottom.compactOf(context);
@@ -304,7 +318,12 @@ class _ObligationEditScreenState extends State<ObligationEditScreen> {
           foregroundColor: PayseColors.textPrimary,
           centerTitle: false,
           titleSpacing: 0,
-          leading: BackButton(onPressed: _leave),
+          leading: IconButton(
+            key: const ValueKey('edit-back'),
+            tooltip: '뒤로',
+            icon: const Icon(Icons.chevron_left, size: 28),
+            onPressed: _leave,
+          ),
           title: KoText(
             '예정 지출 $_verb',
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
@@ -622,11 +641,13 @@ class EditPreview extends StatelessWidget {
   /// @created 2026-12-01
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-02 - 필수 칸이 비었을 때 '계산 불가' 대신 입력 안내(F14), '보여 드려요' 띄어쓰기
   @override
   Widget build(BuildContext context) {
     final p = preview;
     final note = switch (p) {
       _ when unchanged => '바꾼 내용이 없어요.',
+      PreviewUnavailable(:final guide?) => guide,
       PreviewUnavailable(:final reason?) => reason,
       PreviewReady() => laterNote,
       _ => null,
@@ -637,7 +658,7 @@ class EditPreview extends StatelessWidget {
       children: [
         if (p == null)
           const KoText(
-            '최신 정보를 불러오면 쓸 수 있는 돈을 다시 계산해 보여드려요.',
+            '최신 정보를 불러오면 쓸 수 있는 돈을 다시 계산해 보여 드려요.',
             key: ValueKey('edit-preview-pending'),
             style: TextStyle(
               fontSize: 14,
@@ -660,6 +681,7 @@ class EditPreview extends StatelessWidget {
             strong: true,
             amount: p is PreviewReady && !unchanged ? p.afterKrw : null,
             same: unchanged && p is PreviewReady ? p.nowKrw : null,
+            blank: p is PreviewUnavailable && p.guide != null,
             delta: p is PreviewReady && !unchanged ? _delta(p.deltaKrw) : null,
           ),
         ],
@@ -750,8 +772,13 @@ extension on EditBottom {
 
 /// 2026-11-03: 미리보기 한 줄. 왼쪽 이름, 오른쪽 끝 금액(없으면 보통 굵기 '계산 불가'). 강조 줄은 최종 금액을 크게 굵게 보이고
 /// 바로 왼쪽에 변화량 [delta]를 작게 붙인다. 좁으면 변화량이 금액 위로 올라간다. 음수 금액은 오류색이다.
+///
+/// @created 2026-11-03
+/// @usedBy EditPreview.build
+/// @modified 2026-12-02 - 금액 자리를 비우는 [blank] 추가(F14)
 class PreviewLine extends StatelessWidget {
-  /// 2026-11-03: 이름 [label], 금액 [amount], 강조 [strong], 변화량 [delta], 바꾼 내용이 없을 때의 같은 금액 [same]으로 만든다.
+  /// 2026-11-03: 이름 [label], 금액 [amount], 강조 [strong], 변화량 [delta], 바꾼 내용이 없을 때의 같은 금액 [same], 금액 자리를
+  /// 비울지 [blank]로 만든다.
   const PreviewLine({
     super.key,
     required this.label,
@@ -759,6 +786,7 @@ class PreviewLine extends StatelessWidget {
     this.strong = false,
     this.delta,
     this.same,
+    this.blank = false,
   });
 
   final String label;
@@ -767,15 +795,23 @@ class PreviewLine extends StatelessWidget {
   final String? delta;
   final int? same;
 
+  /// 금액 자리를 비운다(필수 칸이 비어 아직 계산하지 않을 때, '계산 불가'를 보이지 않음).
+  final bool blank;
+
   /// 줄을 반환한다.
   ///
   /// @created 2026-11-03
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-02 - [blank]면 금액 자리를 비움(F14)
   @override
   Widget build(BuildContext context) {
     final value = amount ?? same;
-    final valueText = value == null ? '계산 불가' : formatKrw(value);
+    final valueText = blank
+        ? ''
+        : value == null
+        ? '계산 불가'
+        : formatKrw(value);
     final valueStyle = value == null
         ? const TextStyle(fontSize: 15, color: PayseColors.textSecondary)
         : TextStyle(
@@ -918,6 +954,7 @@ class CancelConfirmDialog extends StatelessWidget {
   /// @created 2026-11-03
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-02 - 필수 칸이 비었을 때 '계산 불가' 대신 입력 안내(F14), '보여 드려요' 띄어쓰기
   @override
   Widget build(BuildContext context) {
     final p = preview;
@@ -1367,4 +1404,39 @@ class _ShortfallNote extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 저장하지 않은 입력이 있는 편집 화면을 나가기 전에 묻는다. 나가면 true다(바깥을 눌러 닫거나 '계속 작성'이면 false).
+/// 추가 화면은 '입력 취소', 수정 화면은 '변경 취소'다(ux-writing.md 5.2, 2026-12-02 혜연 결정 A′).
+///
+/// @created 2026-12-02
+/// @usedBy _ObligationEditScreenState._leave, _ReserveEditScreenState._leave
+Future<bool> confirmLeaveEdit(
+  BuildContext context, {
+  required bool adding,
+}) async {
+  final stay = await showConfirmDialog(
+    context,
+    key: const ValueKey('edit-leave-dialog'),
+    title: adding ? '입력을 취소할까요?' : '변경을 취소할까요?',
+    body: adding ? '입력한 내용이 저장되지 않고 사라져요.' : '변경한 내용이 저장되지 않고 사라져요.',
+    secondaryLabel: adding ? '입력 취소' : '변경 취소',
+    secondaryKey: const ValueKey('edit-leave'),
+    primaryLabel: '계속 작성',
+    primaryKey: const ValueKey('edit-keep-editing'),
+  );
+  return stay == false;
+}
+
+/// 저장 결과 불명 안내 띠 본문. 연결 끊김이면 연결 확인을, 원인을 모르면 다시 시도만 안내하고, 같은 요청을 다시 보내므로
+/// 두 번 반영되지 않음을 알린다(ux-writing.md 7.1·7.2, Q-34 2026-12-02 결정 문구).
+///
+/// @created 2026-12-02
+/// @usedBy _ObligationEditScreenState._band, _ReserveEditScreenState._band
+String unknownResultMessage({required bool connection, required bool cancel}) {
+  final head = connection
+      ? '연결이 끊겨 결과를 확인하지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요.'
+      : '요청 결과를 받지 못했어요. 다시 시도해 주세요.';
+  final tail = cancel ? '이미 취소됐다면 다시 취소하지 않아요.' : '이미 저장됐다면 다시 저장하지 않아요.';
+  return '$head $tail';
 }

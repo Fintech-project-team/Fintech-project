@@ -203,8 +203,18 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
   }
 
   /// 2026-11-03: 나가기. 결과를 모르는 요청이 있으면 최신 정보를 다시 받아 목록에 반영한다.
-  void _leave() {
+  ///
+  /// @created 2026-11-03
+  /// @usedBy _ReserveEditScreenState.build
+  /// @modified 2026-12-02 - 저장하지 않은 입력이 있으면 확인 창을 띄움(Q-45)
+  Future<void> _leave() async {
     if (_c.busy) return;
+    if (!_c.locked &&
+        _c.hasUnsavedInput &&
+        !await confirmLeaveEdit(context, adding: widget.reserveId == null)) {
+      return;
+    }
+    if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
     if (_c.locked) refreshLatest(widget.writer);
     Navigator.of(context).pop();
@@ -230,6 +240,7 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
   /// @created 2026-11-03
   /// @usedBy _ReserveEditScreenState.build
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+  /// @modified 2026-12-02 - 결과 불명 본문을 원인별로 나누고 중복 저장되지 않음을 알림(Q-34)
   Widget? _band() {
     final save = _c.save;
     final what = switch (save) {
@@ -237,13 +248,14 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
       _ => _verb,
     };
     return switch (save) {
-      EditUnknown(:final connection) => StatusNotice(
+      EditUnknown(:final connection, :final op) => StatusNotice(
         key: const ValueKey('edit-band-unknown'),
         kind: StatusNoticeKind.warning,
         title: '$what 결과를 확인하지 못했어요',
-        message:
-            '${connection ? '연결이 끊겨 결과를 확인하지 못했어요.' : '요청 결과를 받지 못했어요.'} '
-            '입력한 내용은 유지돼요. 연결 상태를 확인한 뒤 다시 시도해 주세요.',
+        message: unknownResultMessage(
+          connection: connection,
+          cancel: op == EditOp.cancel,
+        ),
       ),
       EditStale() => StatusNotice(
         key: const ValueKey('edit-band-stale'),
@@ -303,6 +315,7 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
   /// @modified 2026-12-01 - 낮은 화면(키보드·큰 글자)에서 미리보기를 본문 끝으로 옮김
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+  /// @modified 2026-12-02 - 뒤로 가기를 ‹로(F3), 금액 칸 아래 상한 경고(Q-20, 뒤 문장은 한 덩어리로 줄바꿈)
   @override
   Widget build(BuildContext context) {
     final compact = EditBottom.compactOf(context);
@@ -340,7 +353,12 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
           foregroundColor: PayseColors.textPrimary,
           centerTitle: false,
           titleSpacing: 0,
-          leading: BackButton(onPressed: _leave),
+          leading: IconButton(
+            key: const ValueKey('edit-back'),
+            tooltip: '뒤로',
+            icon: const Icon(Icons.chevron_left, size: 28),
+            onPressed: _leave,
+          ),
           title: KoText(
             '남겨둘 돈 $_verb',
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
@@ -402,7 +420,7 @@ class _ReserveEditScreenState extends State<ReserveEditScreen> {
                         textInputAction: TextInputAction.done,
                         onChanged: (text) =>
                             _c.setAmount(text.replaceAll(',', '')),
-                        errorText: problems.amount,
+                        errorText: problems.amount ?? _c.limitWarning?.display,
                         valueStyle: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w500,

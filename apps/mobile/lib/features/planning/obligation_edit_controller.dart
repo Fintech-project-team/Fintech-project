@@ -77,6 +77,13 @@ final class EditRejected extends EditSave {
 
   final EditRejection reason;
   final EditOp op;
+
+  /// 입력 때문에 거절됐으면 true다(한도 초과·입력 오류). 정보가 바뀐 것이 아니므로 다시 불러올 필요가 없다.
+  ///
+  /// @created 2026-12-02
+  /// @usedBy ObligationEditController.preview, ReserveEditController.preview
+  bool get byInput =>
+      reason == EditRejection.limit || reason == EditRejection.validation;
 }
 
 /// 2026-11-03: 최신 정보를 불러오지 못했다.
@@ -194,10 +201,30 @@ class ObligationEditController extends ChangeNotifier {
     return draftComplete(draft, facts) && !unchanged;
   }
 
+  /// 저장하지 않은 입력이 있으면 true다. 추가는 칸을 하나라도 채웠을 때, 수정은 저장된 값과 다를 때다. 나가기 확인 창을
+  /// 띄울지 정한다(Q-45).
+  ///
+  /// @created 2026-12-02
+  /// @usedBy _ObligationEditScreenState._leave
+  bool get hasUnsavedInput {
+    if (obligationId == null) {
+      return _label.trim().isNotEmpty ||
+          _amount != null ||
+          _dueDate != null ||
+          _accountId != null;
+    }
+    return facts != null && !unchanged;
+  }
+
   /// 2026-11-03: 저장 버튼 위 미리보기. 자료 충돌·거절 뒤 최신 정보를 받기 전이면 null이다(이전 숫자를 보이지 않음).
+  /// 입력 때문에 거절된 저장(한도 초과·입력 오류) 뒤에는 정보가 바뀐 것이 아니므로 지금 입력의 미리보기를 보인다(Q-21).
+  ///
+  /// @created 2026-11-03
+  /// @usedBy _ObligationEditScreenState.build
+  /// @modified 2026-12-02 - 입력 때문에 거절된 뒤에도 미리보기를 보임(Q-21)
   PlanPreview? get preview {
     if (_save is EditStale ||
-        _save is EditRejected ||
+        (_save is EditRejected && !(_save as EditRejected).byInput) ||
         _save is EditReloadFailed ||
         _save is EditGone) {
       return null;
