@@ -47,18 +47,26 @@ bool showsCompositionBar(CompositionBarState state) => switch (state) {
 class CompositionBar extends StatelessWidget {
   /// 2026-10-26: U가 있고 B>0인 계산 결과 [result]로 만든다. 홈은 [showLegend]를 false로 넘겨 바만 보인다.
   /// 2026-10-28: [reveal](0→1)을 주면 구간을 왼쪽부터 차례로 늘리고 범례를 차례로 나타낸다(01-3 4/4).
+  /// 2026-12-03: [pendingKrw]는 입금 확인 후 반영할 지출(계산 결과 반영 대기 합계)이다. 주면 쓸 수 있는 돈 구간 끝을
+  /// 그만큼 빗금으로 나눈다(U보다 크면 구간 전체). 홈 입금 확인 전에만 넘긴다(F1).
   const CompositionBar({
     super.key,
     required this.result,
     this.showLegend = true,
     this.reveal,
+    this.pendingKrw,
   });
 
   final calc.CurrentAmountResult result;
   final bool showLegend;
   final Animation<double>? reveal;
+  final int? pendingKrw;
 
-  /// 2026-10-26: 상태에 맞는 바·범례를 반환한다. 바를 그리지 않는 상태면 빈 상자다.
+  /// 상태에 맞는 바·범례를 반환한다. 바를 그리지 않는 상태면 빈 상자다.
+  ///
+  /// @created 2026-10-26
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-03 - 입금 확인 전 홈에서 쓸 수 있는 돈 구간 끝을 반영 대기 금액만큼 빗금으로 나눔(F1)
   @override
   Widget build(BuildContext context) {
     final state = compositionBarStateOf(result);
@@ -71,7 +79,14 @@ class CompositionBar extends StatelessWidget {
     if (!showsCompositionBar(state) || segments.isEmpty) {
       return const SizedBox.shrink();
     }
-    final bar = _SegmentRow(segments: segments, reveal: reveal);
+    final pending = pendingKrw;
+    final bar = _SegmentRow(
+      segments: segments,
+      reveal: reveal,
+      hatchKrw: state == CompositionBarState.positive && pending != null
+          ? (pending < result.u! ? pending : result.u!)
+          : null,
+    );
     return Column(
       key: const ValueKey('composition-bar'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -120,15 +135,22 @@ class CompositionBar extends StatelessWidget {
 class _SegmentRow extends StatelessWidget {
   /// 2026-10-26: (이름, 색, 비율로 쓸 금액) 목록 [segments]로 만든다. 금액은 모두 1원 이상이다.
   /// 2026-10-28: [reveal]이 있으면 각 구간이 제 자리 안에서 왼쪽부터 늘어난다.
-  const _SegmentRow({required this.segments, this.reveal});
+  /// 2026-12-03: [hatchKrw]가 1원 이상이면 쓸 수 있는 돈 구간 끝의 그 금액만큼을 빗금으로 그린다.
+  const _SegmentRow({required this.segments, this.reveal, this.hatchKrw});
 
   final List<(String, Color, int)> segments;
   final Animation<double>? reveal;
+  final int? hatchKrw;
 
-  /// 2026-10-26: 구간 막대를 반환한다.
+  /// 구간 막대를 반환한다.
+  ///
+  /// @created 2026-10-26
+  /// @usedBy Flutter 위젯 트리
+  /// @modified 2026-12-03 - 쓸 수 있는 돈 구간 끝 빗금 나누기(F1)
   @override
   Widget build(BuildContext context) {
     const radius = Radius.circular(3);
+    final hatch = hatchKrw ?? 0;
     return SizedBox(
       height: 6,
       child: Row(
@@ -149,6 +171,29 @@ class _SegmentRow extends StatelessWidget {
                       right: i == segments.length - 1 ? radius : Radius.zero,
                     ),
                   ),
+                  child: hatch > 0 && segments[i].$2 == PayseColors.available
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.horizontal(
+                            right: i == segments.length - 1
+                                ? radius
+                                : Radius.zero,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (segments[i].$3 > hatch)
+                                Spacer(flex: segments[i].$3 - hatch),
+                              Expanded(
+                                flex: hatch,
+                                child: const HatchFill(
+                                  key: ValueKey('composition-bar-hatch'),
+                                  gap: 3,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : null,
                 ),
               ),
             ),
@@ -378,6 +423,67 @@ class RenderAnchoredLabel extends RenderShiftedBox {
   }
 }
 
+/// 2026-12-03: 쓸 수 있는 돈 색 빗금 면(135도, 선과 흰 간격이 [gap]dp). 테두리 1px도 같은 색이다. 입금 확인 후 빠질
+/// 금액을 막대 구간과 막대 아래 문장 칩에 같은 모양으로 그린다(F1).
+class HatchFill extends StatelessWidget {
+  /// 2026-12-03: 선·간격 폭 [gap]으로 만든다. 막대는 3, 8×8 칩은 2를 쓴다.
+  const HatchFill({super.key, this.gap = 3});
+
+  final double gap;
+
+  /// 빗금 면을 반환한다.
+  ///
+  /// @created 2026-12-03
+  /// @usedBy CompositionBar, 홈 입금 확인 전 문장
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(painter: _HatchPainter(gap));
+  }
+}
+
+/// 2026-12-03: [HatchFill]의 흰 바탕·빗금·1px 테두리를 그린다.
+class _HatchPainter extends CustomPainter {
+  /// 2026-12-03: 선·간격 폭 [gap]으로 만든다.
+  const _HatchPainter(this.gap);
+
+  final double gap;
+
+  /// 흰 바탕 위에 135도 빗금과 안쪽 1px 테두리를 그린다.
+  ///
+  /// @created 2026-12-03
+  /// @usedBy HatchFill
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = PayseColors.background);
+    canvas.save();
+    canvas.clipRect(rect);
+    final line = Paint()
+      ..color = PayseColors.available
+      ..strokeWidth = gap
+      ..style = PaintingStyle.stroke;
+    final step = gap * 2 * 1.4142;
+    for (var x = -size.height; x < size.width + size.height; x += step) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), line);
+    }
+    canvas.restore();
+    canvas.drawRect(
+      rect.deflate(0.5),
+      Paint()
+        ..color = PayseColors.available
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+  }
+
+  /// 선 폭이 바뀌었을 때만 다시 그린다.
+  ///
+  /// @created 2026-12-03
+  /// @usedBy Flutter 렌더링
+  @override
+  bool shouldRepaint(_HatchPainter old) => old.gap != gap;
+}
+
 /// 2026-10-26: 이름 뒤 6dp에 8×8 색 칩을 붙인 표시. 칩은 접근성 트리에 넣지 않는다.
 class ColorChipLabel extends StatelessWidget {
   /// 2026-10-26: 이름 [label], 칩 색 [color](null이면 칩 없음), 글자 [style]로 만든다.
@@ -397,6 +503,7 @@ class ColorChipLabel extends StatelessWidget {
   /// @created 2026-10-26
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막도록 문장 조각에 keepKoreanWords를 씀
+  /// @modified 2026-12-03 - 의미 라벨에는 줄바꿈 방지 문자 없는 원문을 넘김(F11)
   @override
   Widget build(BuildContext context) {
     final chip = color;
@@ -420,6 +527,7 @@ class ColorChipLabel extends StatelessWidget {
             ),
         ],
       ),
+      semanticsLabel: label,
       style: style,
     );
   }

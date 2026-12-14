@@ -118,6 +118,9 @@ void main() {
 
     expect(r.settledTotal!.count, 2);
     expect(r.settledTotal!.totalKrw, 150000);
+    // 일부 출금(수리비 40,000원)은 빼고 전액 정산된 카드 110,000원만 센다.
+    expect(r.paidOffTotal!.count, 1);
+    expect(r.paidOffTotal!.totalKrw, 110000);
   });
 
   test('목록 순서를 바꿔도 내역이 같다', () {
@@ -136,6 +139,7 @@ void main() {
       a.reserveLines!.single.effectiveKrw,
     );
     expect(b.settledTotal!.totalKrw, a.settledTotal!.totalKrw);
+    expect(b.paidOffTotal!.totalKrw, a.paidOffTotal!.totalKrw);
     expect(b.deductionKrw, a.deductionKrw);
   });
 
@@ -186,6 +190,7 @@ void main() {
     );
     expect(r.placementTotals![ObligationPlacement.settled]!.count, 1);
     expect(r.settledTotal!.totalKrw, 150000);
+    expect(r.paidOffTotal!.totalKrw, 110000);
     expect(r.accountLines!.length, 2);
     expect(r.reserveLines!.single.effectiveKrw, isNull);
   });

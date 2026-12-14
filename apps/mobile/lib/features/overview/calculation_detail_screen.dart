@@ -225,6 +225,7 @@ class _ScopeHeading extends StatelessWidget {
   /// @created 2026-10-31
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막도록 문장 조각에 keepKoreanWords를 씀
+  /// @modified 2026-12-03 - 의미 라벨에는 줄바꿈 방지 문자 없는 원문을 넘김(F11)
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -243,6 +244,7 @@ class _ScopeHeading extends StatelessWidget {
               ),
             ],
           ),
+          semanticsLabel: '$title · $count',
           style: const TextStyle(
             fontSize: 17,
             height: 25 / 17,
@@ -308,6 +310,7 @@ class _PeriodHeader extends StatelessWidget {
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+  /// @modified 2026-12-03 - 의미 라벨에는 줄바꿈 방지 문자 없는 원문을 넘김(F11)
   @override
   Widget build(BuildContext context) {
     final today = result.context.businessDate;
@@ -356,6 +359,7 @@ class _PeriodHeader extends StatelessWidget {
                 ),
             ],
           ),
+          semanticsLabel: label == null ? title : '$title, $label',
           style: const TextStyle(
             fontSize: 17,
             height: 25 / 17,
@@ -927,6 +931,7 @@ class _ReserveDetail extends StatelessWidget {
   /// @created 2026-10-26
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막도록 문장 조각에 keepKoreanWords를 씀
+  /// @modified 2026-12-03 - 의미 라벨에는 줄바꿈 방지 문자 없는 원문을 넘김(F11)
   @override
   Widget build(BuildContext context) {
     final label = names.reserveLabel(line.reserveId);
@@ -949,6 +954,7 @@ class _ReserveDetail extends StatelessWidget {
               TextSpan(text: ' $account', style: DetailTypography.secondary),
             ],
           ),
+          semanticsLabel: '$label $account',
           style: DetailTypography.body.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: PayseSpace.x3),
@@ -1089,7 +1095,8 @@ List<calc.ObligationLine> _at(
 
 /// 2026-10-31: 참고 내역(#163). '쓸 수 있는 돈' 위, 포함 계좌 묶음 안의 옅은 바탕 접힘 영역이며 따로 빼지 않는 금액이다.
 /// 출금 완료(전액 납부가 확인돼 현재 잔액에 반영된 계산 포함 계좌의 예정 지출)와 다음 기간 지출(다음 월급일부터)을 각자
-/// 묶고, 두 묶음을 합친 금액을 만들지 않는다. 출금 완료는 화면에서 더하지 않도록 건수만 보인다. 둘 다 없으면 그리지 않는다.
+/// 묶고, 두 묶음을 합친 금액을 만들지 않는다. 둘 다 없으면 그리지 않는다.
+/// 2026-12-03: 출금 완료 묶음 금액은 계산 결과의 전액 정산 합계(paidOffTotal)를 그대로 쓴다(Q-15).
 class _ReferenceBlock extends StatefulWidget {
   /// 2026-10-31: 계산 결과 [result]와 이름 조회 [names]로 만든다.
   const _ReferenceBlock({required this.result, required this.names});
@@ -1111,6 +1118,7 @@ class _ReferenceBlockState extends State<_ReferenceBlock> {
   /// @created 2026-10-31
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-03 - 출금 완료 묶음 머리에 계산 결과의 전액 정산 합계를 보임(Q-15)
   @override
   Widget build(BuildContext context) {
     final result = widget.result;
@@ -1182,8 +1190,11 @@ class _ReferenceBlockState extends State<_ReferenceBlock> {
                 key: const ValueKey('group-settled'),
                 title: '출금 완료',
                 count: '${paid.length}건',
-                amount: null,
-                hideAmount: true,
+                amount: switch (result.paidOffTotal) {
+                  final t? when t.count == paid.length => formatKrw(t.totalKrw),
+                  _ => null,
+                },
+                hideAmount: result.paidOffTotal?.count != paid.length,
                 subtitle: '계좌에서 이미 빠져나갔어요',
                 weight: FontWeight.w600,
                 divider: nextTotal != null,
@@ -1391,6 +1402,7 @@ class _ExpandableRowState extends State<_ExpandableRow> {
   /// @created 2026-10-26
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
+  /// @modified 2026-12-03 - 의미 라벨에는 줄바꿈 방지 문자 없는 원문을 넘김(F11)
   @override
   Widget build(BuildContext context) {
     final w = widget;
@@ -1443,6 +1455,10 @@ class _ExpandableRowState extends State<_ExpandableRow> {
                           ),
                       ],
                     ),
+                    semanticsLabel: [
+                      [w.title, if (w.count != null) w.count].join(' · '),
+                      ?w.label,
+                    ].join(', '),
                     style: style,
                   ),
                 ),
@@ -1544,6 +1560,7 @@ class _ItemRow extends StatelessWidget {
   /// @created 2026-10-26
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
+  /// @modified 2026-12-03 - 의미 라벨에는 줄바꿈 방지 문자 없는 원문을 넘김(F11)
   @override
   Widget build(BuildContext context) {
     final style = strong
@@ -1577,6 +1594,10 @@ class _ItemRow extends StatelessWidget {
                       ),
                   ],
                 ),
+                semanticsLabel: [
+                  [name, ?inlineSecondary].join(' '),
+                  ?label,
+                ].join(', '),
                 style: style,
               ),
               if (secondary != null)

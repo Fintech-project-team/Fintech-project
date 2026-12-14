@@ -280,6 +280,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('detail-reference-toggle')));
     await tester.pump();
     await tester.ensureVisible(findDrawnTextContaining('출금 완료'));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('group-settled')),
+        matching: findDrawnText('110,000원'),
+      ),
+      findsOneWidget,
+      reason: '출금 완료 머리에 전액 정산 합계(일부 출금 40,000원은 넣지 않음, Q-15)',
+    );
     await tester.tap(findDrawnTextContaining('출금 완료'));
     await tester.ensureVisible(
       find.byKey(const ValueKey('detail-excluded-toggle')),
@@ -291,7 +299,7 @@ void main() {
     await tester.pump();
     expect(findDrawnText('카드 청구'), findsOneWidget);
     expect(findDrawnText('10/10 출금 · 국민은행 ····0001'), findsOneWidget);
-    expect(findDrawnText('110,000원'), findsOneWidget);
+    expect(findDrawnText('110,000원'), findsNWidgets(2), reason: '묶음 머리와 항목');
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('group-settled')),
