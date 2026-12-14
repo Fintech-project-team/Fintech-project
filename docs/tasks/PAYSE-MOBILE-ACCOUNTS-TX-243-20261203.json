@@ -1,0 +1,46 @@
+{
+  "id": "PAYSE-MOBILE-ACCOUNTS-TX-243-20261203",
+  "role": "integration",
+  "baseCommit": "55c6f470d8ce641353d9276af96a3932f84e6b19",
+  "branch": "feat/integration/accounts-tx-243",
+  "allowedPaths": [
+    "docs/tasks/PAYSE-MOBILE-ACCOUNTS-TX-243-20261203.json",
+    "apps/mobile/lib/features/overview/tab_header.dart",
+    "apps/mobile/lib/features/overview/accounts_screen.dart",
+    "apps/mobile/lib/features/overview/account_rename_sheet.dart",
+    "apps/mobile/lib/features/overview/overview_pages.dart",
+    "apps/mobile/lib/features/overview/transactions_screen.dart",
+    "apps/mobile/lib/features/overview/transaction_feed.dart",
+    "apps/mobile/lib/features/overview/period_flow_screen.dart",
+    "apps/mobile/test/",
+    "apps/mobile/docs/accounts-transactions.md",
+    "apps/mobile/docs/overview.md",
+    "docs/design.md",
+    "docs/ux-writing.md"
+  ],
+  "acceptance": [
+    "목적: 이슈 #243 2-3 묶음(2026-12-02 혜연 승인 재배치). 계좌·카드 탭(이번 기간 내역·전체 거래·계좌 관리)의 12/2 디자인 검토 F4·F3·F7·F11(시트 공통 부품 몫)과 #236 점검 Q-13·Q-19·Q-18·Q-24를 한 번에 고친다. F와 Q가 부딪히면 F 기준(2026-12-02 결정)",
+    "F4(2026-12-03 혜연 결정): 탭 목적 안내(TabPurpose)는 11/2 결정대로 남기고 무게만 줄인다. 전체 폭 차콜 면을 연한 면(surfaceMuted)과 왼쪽 4px 차콜 세로선으로 바꾸고 아이콘·제목·설명은 차콜·textSecondary로 바꾼다. 문구·위치·여백·각진 모양은 그대로다. 계획 탭에는 띠를 새로 두지 않는다",
+    "F7·F3(계좌 관리): 계좌 줄은 누를 곳을 하나로 해 줄 전체가 계좌 상세(거래 내역)를 연다. 줄 끝 연필 버튼과 세로 구분선은 빼고, 계좌 이름 바꾸기는 계좌 상세 머리로 옮긴다. 이름 바꾸기 시트·저장·되돌리기·알림 동작은 그대로 쓴다. '계산할 계좌 바꾸기' 둥근 테두리 버튼은 계좌 관리와 이번 기간 내역 시트 모두 줄 이동 모양(문구 … ›)으로 바꾼다",
+    "Q-18: '계산할 계좌 바꾸기'에서 저장에 성공하면 다른 저장과 같은 하단 알림 '계산할 계좌를 바꿨어요.'를 띄운다. 저장하지 않고 나가거나 실패하면 띄우지 않는다. 계좌 관리·이번 기간 내역·내 정보 어디서 열어도 같다",
+    "Q-13·Q-19: 거래 줄 둘째 줄(거래 종류 · 거래 수단 · 할부 n/m)이 한 줄에 다 들어가지 않으면 말줄임 대신 ' · ' 단위로 줄을 바꿔 계좌 끝 4자리와 '할부 n/m'가 잘리지 않게 한다(계좌 관리 보조 줄과 같은 방식). 전체 거래와 이번 기간 내역 모두 적용한다. 한 줄에 들어가면 지금 모양 그대로다",
+    "Q-24: 거래 종류 조건 때문에 결과가 비면 안내를 '기간이나 거래 종류를 바꿔보세요.'로 하고 '모든 내역 보기'(종류 조건 해제) 버튼을 둔다. 종류 조건이 없을 때의 지금 안내와 버튼은 그대로다",
+    "F11(이 묶음 몫): 시트 공통 부품 overview_pages.dart의 GroupCaption·ChoiceRow(이체 상세 '출금 거래 보기'·'입금 거래 보기' 포함)에서 화면 글자는 그대로 두고 의미 라벨에는 원문(U+2060 없음)을 넘긴다",
+    "Q-14(2026-12-03 혜연 결정): 전체 거래의 내 계좌 이체 보조 문구는 지금대로 두고 고치지 않는다. 이체 상세의 출금·입금 거래 보기는 이미 있어 추가하지 않는다",
+    "문서: ux-writing.md 10절에 '모르는 값 표시(계산 불가)' 남은 결정 행을 더한다(2026-12-03 혜연 요청, 지금 표시는 확정 규칙대로 유지하고 쉬운 말 원칙과의 차이를 적음). design.md(탭 목적 안내 모양, 계좌 관리 줄·계산할 계좌 바꾸기 이동 줄), accounts-transactions.md(거래 줄 둘째 줄 줄바꿈, 거래 종류 빈 결과, 계좌 이름 바꾸기 위치, 계산할 계좌 바꾸기 저장 알림)를 갱신한다. overview.md는 해당 규칙이 없으면 고치지 않는다. #236 체크리스트 원본은 바꾸지 않는다",
+    "검증: 위젯 테스트로 탭 목적 안내 새 모양(세로선·연한 면), 계좌 줄 전체 누르기가 상세를 엶·연필 없음·상세에서 이름 바꾸기, 계산할 계좌 바꾸기 이동 줄과 저장 성공 알림(실패·취소엔 없음), 좁은 폭에서 거래 줄 둘째 줄의 끝 4자리·할부 n/m 보임, 종류 조건 빈 결과 안내·버튼, 시트 공통 부품 의미 라벨에 U+2060 없음을 확인한다. 바뀐 모양·문구를 기대하는 기존 테스트를 갱신한다. 공식 검증은 npm run verify -- --task <이 명세>(mobile:check 포함). 바뀐 선언 주석은 @modified로 기록한다. 테스트폰에서 수정 전(baseCommit) 빌드와 같은 상태로 전후 비교 캡처를 만들어 저장소 밖에 둔다. 서버가 필요한 확인은 모아 두었다가 나중에 한다. TalkBack 확인은 혜연이 나중에 한다",
+    "범위 밖: 계산 결과·계산 계약·서버 응답, 계획 탭(띠 추가 없음), Q-14 보조 문구, 하단 탭·뒤로 가기 규칙 문서(2-4), F2(A 확인 후). 커밋·PR·merge는 혜연 요청 전 실행하지 않는다"
+  ],
+  "readBefore": [
+    "docs/ownership.md",
+    "docs/harness/GATE_MATRIX.md",
+    "docs/harness/CODE_SPEC.md",
+    "docs/EXTENSION_POINTS.md",
+    "docs/ux-writing.md",
+    "docs/design.md",
+    "apps/mobile/AGENTS.md",
+    "apps/mobile/docs/accounts-transactions.md",
+    "apps/mobile/docs/overview.md",
+    "docs/harness/AGENT_REVIEW.md"
+  ]
+}

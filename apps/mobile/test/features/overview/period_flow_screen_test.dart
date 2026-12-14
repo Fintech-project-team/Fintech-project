@@ -74,12 +74,18 @@ void main() {
     expect(findDrawnText('이번 월급 주기의 거래'), findsOneWidget);
     final surfaceFinder = find.byKey(const ValueKey('tab-purpose-surface'));
     final surface = tester.widget<Container>(surfaceFinder);
+    final decoration = surface.decoration! as BoxDecoration;
     expect(
-      surface.color,
-      PayseColors.charcoal,
-      reason: '목적 안내는 차콜 섹션으로 아래 정보와 구분',
+      decoration.color,
+      PayseColors.surfaceMuted,
+      reason: '목적 안내는 연한 면으로 아래 정보와 구분(F4)',
     );
-    expect(surface.decoration, isNull, reason: '모서리 둥글림 없음');
+    expect(
+      (decoration.border! as Border).left,
+      const BorderSide(color: PayseColors.charcoal, width: 4),
+      reason: '왼쪽 차콜 세로선',
+    );
+    expect(decoration.borderRadius, isNull, reason: '모서리 둥글림 없음');
     final rect = tester.getRect(surfaceFinder);
     expect(rect.left, 0, reason: '화면 왼쪽 끝부터');
     expect(rect.right, 390, reason: '화면 오른쪽 끝까지');
@@ -104,7 +110,7 @@ void main() {
           .widget<Text>(find.byKey(const ValueKey('tab-purpose-title')))
           .style!
           .color,
-      PayseColors.onCharcoal,
+      PayseColors.textPrimary,
     );
     expect(
       find.descendant(
@@ -185,7 +191,7 @@ void main() {
       find.byKey(const ValueKey('flow-transfer-$_transferOut')),
       findsNothing,
     );
-    expect(findDrawnTextContaining('카드 사용 · '), findsWidgets);
+    expect(findDrawnTextContaining('카드 사용'), findsWidgets);
     expect(findDrawnTextContaining('입금'), findsNothing);
     final refund = find.text('+12,000원');
     expect(

@@ -210,6 +210,7 @@ class InnerTab extends StatelessWidget {
   /// @created 2026-10-30
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-03 - 선택 밑줄의 위쪽 둥글림을 빼 각지게 함(F5)
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -237,14 +238,10 @@ class InnerTab extends StatelessWidget {
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  child: Container(
+                  child: const SizedBox(
+                    key: ValueKey('inner-tab-underline'),
                     height: 3,
-                    decoration: const BoxDecoration(
-                      color: PayseColors.moonYellow,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(3),
-                      ),
-                    ),
+                    child: ColoredBox(color: PayseColors.moonYellow),
                   ),
                 ),
             ],

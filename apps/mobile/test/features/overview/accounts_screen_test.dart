@@ -11,6 +11,8 @@ import 'package:payse/features/connection/connection_screens.dart';
 import 'package:payse/features/connection/salary_settings_screen.dart';
 import 'package:payse/features/overview/accounts_screen.dart';
 import 'package:payse/features/overview/home_calculation.dart';
+import 'package:payse/features/overview/overview_links.dart';
+import 'package:payse/features/overview/overview_pages.dart';
 import 'package:payse/shared/design/ko_text.dart';
 import 'package:payse/shared/design/payse_theme.dart';
 import 'package:payse/shared/design/payse_tokens.dart';
@@ -79,24 +81,44 @@ class _Host extends StatefulWidget {
   State<_Host> createState() => _HostState();
 }
 
-/// 2026-10-29: 현재 Snapshot과 그 홈 계산을 가진다.
+/// 2026-10-29: 현재 Snapshot과 그 홈 계산을 가진다. 2026-12-03: 계좌 줄을 누르면 앱처럼 계좌별 조회 화면을 연다(F7).
 class _HostState extends State<_Host> {
   late FinancialSnapshot _snapshot = widget.snapshot;
+  late final _state = ValueNotifier<OverviewState>((
+    calculation: computeHomeCalculation(widget.snapshot),
+    history: null,
+  ));
   int sessionInvalid = 0;
+
+  /// 2026-12-03: 저장 뒤 Snapshot [s]로 탭과 위에 쌓인 화면을 다시 그린다.
+  void _update(FinancialSnapshot s) {
+    setState(() => _snapshot = s);
+    _state.value = (calculation: computeHomeCalculation(s), history: null);
+  }
+
+  @override
+  void dispose() {
+    _state.dispose();
+    super.dispose();
+  }
 
   /// 2026-10-29: 계좌 탭을 반환한다.
   @override
   Widget build(BuildContext context) {
+    final AccountsWriter writer = (
+      repository: widget.repository,
+      policy: instantPolicy(),
+      onSessionInvalid: () => sessionInvalid++,
+      onSnapshot: _update,
+    );
+    final links = OverviewLinks(state: _state, writer: writer);
     return Scaffold(
       body: AccountsScreen(
         snapshot: _snapshot,
         calculation: computeHomeCalculation(_snapshot),
-        writer: (
-          repository: widget.repository,
-          policy: instantPolicy(),
-          onSessionInvalid: () => sessionInvalid++,
-          onSnapshot: (s) => setState(() => _snapshot = s),
-        ),
+        writer: writer,
+        onOpenAccount: (a) =>
+            openInstrument(context, links, AccountInstrument(a.accountId)),
       ),
     );
   }
@@ -178,14 +200,22 @@ String _detail(WidgetTester tester, String id) => tester
     .map((t) => t.data)
     .join(' · ');
 
-/// 2026-10-29: 계좌 [id]의 이름 바꾸기 시트를 연다.
+/// 2026-10-29: 계좌 [id]의 이름 바꾸기 시트를 연다. 2026-12-03: 계좌 줄을 눌러 계좌별 조회 화면에서 연다(F7).
 Future<void> _openRename(WidgetTester tester, String id) async {
   await tester.scrollUntilVisible(
-    find.byKey(ValueKey('account-rename-$id')),
+    find.byKey(ValueKey('account-open-$id')),
     120,
     scrollable: find.byType(Scrollable).first,
   );
-  await tester.tap(find.byKey(ValueKey('account-rename-$id')));
+  await tester.tap(find.byKey(ValueKey('account-open-$id')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('instrument-rename')));
+  await tester.pumpAndSettle();
+}
+
+/// 2026-12-03: 계좌별 조회 화면에서 계좌 관리로 돌아온다.
+Future<void> _back(WidgetTester tester) async {
+  await tester.pageBack();
   await tester.pumpAndSettle();
 }
 
@@ -259,9 +289,24 @@ void main() {
         findsNothing,
       );
       expect(
-        tester.getSize(find.byKey(const ValueKey('account-rename-$_kbDemand'))),
-        const Size(48, 48),
+        find.byKey(const ValueKey('account-rename-$_kbDemand')),
+        findsNothing,
+        reason: '계좌 줄에는 누를 곳이 하나(F7)',
       );
+      expect(
+        find.byIcon(Icons.edit_outlined),
+        findsNothing,
+        reason: '연필은 계좌별 조회 화면으로 옮김',
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('accounts-change-selection')),
+          matching: find.byIcon(Icons.chevron_right),
+        ),
+        findsOneWidget,
+        reason: '계산할 계좌 바꾸기는 이동 줄 모양(F3·F7)',
+      );
+      expect(find.byType(OutlinedButton), findsNothing);
     });
 
     testWidgets('banks with an included account come first; '
@@ -413,13 +458,25 @@ void main() {
       );
     });
 
-    testWidgets('a row itself opens nothing in 29-1', (tester) async {
+    testWidgets('a row opens the account page with rename next to its name', (
+      tester,
+    ) async {
       final (repo, snapshot) = await _connected();
       await _pump(tester, repo, snapshot);
       await tester.tap(_inRow(_hanaDemand, '생활비 통장'));
       await tester.pumpAndSettle();
       expect(find.byType(AccountSelectScreen), findsNothing);
       expect(find.byKey(const ValueKey('rename-field')), findsNothing);
+      expect(find.byType(InstrumentPage), findsOneWidget);
+      final rename = find.byKey(const ValueKey('instrument-rename'));
+      expect(tester.getSize(rename), const Size(48, 48));
+      expect(
+        tester.getCenter(rename).dx,
+        greaterThan(
+          tester.getRect(find.byKey(const ValueKey('account-tx-title'))).right,
+        ),
+        reason: '연필은 계좌 이름 바로 오른쪽',
+      );
     });
 
     testWidgets('320dp with 1.3x text has no overflow', (tester) async {
@@ -440,6 +497,7 @@ void main() {
     ) async {
       final (repo, snapshot) = await _connected();
       await _pump(tester, repo, snapshot);
+      final before = _rowOrder(tester);
       await _openRename(tester, _hanaDemand);
 
       expect(find.text('하나은행 생활비 통장 ····0003'), findsOneWidget);
@@ -456,11 +514,20 @@ void main() {
       expect(find.text('3/12'), findsOneWidget);
       expect(_saveEnabled(tester), isTrue);
 
-      final before = _rowOrder(tester);
       await tester.tap(find.byKey(const ValueKey('rename-save')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('rename-field')), findsNothing);
       expect(find.text('계좌 이름을 바꿨어요.'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('account-tx-title')),
+          matching: find.text('생활비'),
+          matchRoot: true,
+        ),
+        findsOneWidget,
+        reason: '계좌별 조회 제목도 새 이름',
+      );
+      await _back(tester);
       expect(_rowOrder(tester), before, reason: '이름만 바꾸면 순서 그대로');
       expect(_inRow(_hanaDemand, '생활비'), findsOneWidget);
       expect(_detail(tester, _hanaDemand), '생활비 통장 ····0003 · 연결 카드 1장');
@@ -479,7 +546,8 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
 
-      await _openRename(tester, _hanaDemand);
+      await tester.tap(find.byKey(const ValueKey('instrument-rename')));
+      await tester.pumpAndSettle();
       expect(find.text('3/12'), findsOneWidget, reason: '저장된 이름으로 시작');
       expect(_saveEnabled(tester), isFalse, reason: '바꾸지 않았으면 비활성');
       await tester.enterText(find.byType(EditableText), '   ');
@@ -488,6 +556,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('rename-save')));
       await tester.pumpAndSettle();
       expect(find.text('원래 이름으로 되돌렸어요.'), findsOneWidget);
+      await _back(tester);
       expect(_inRow(_hanaDemand, '생활비 통장'), findsOneWidget);
       expect(_detail(tester, _hanaDemand), '····0003 · 연결 카드 1장');
     });
@@ -612,6 +681,11 @@ void main() {
           snapshot.dataVersion,
           reason: '바꾸지 않았으면 저장하지 않음',
         );
+        expect(
+          find.byKey(const ValueKey('selection-saved')),
+          findsNothing,
+          reason: '저장하지 않았으면 알림 없음(Q-18)',
+        );
       },
     );
 
@@ -652,6 +726,7 @@ void main() {
       await tester.tap(find.text('이 계좌로 계산하기'));
       await tester.pumpAndSettle();
       expect(find.byType(AccountSelectScreen), findsNothing);
+      expect(find.text('계산할 계좌를 바꿨어요.'), findsOneWidget, reason: 'Q-18');
       expect(find.text('계좌 5개 · 10월 19일 12:00 기준'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('account-excluded-$_kbDeposit')),

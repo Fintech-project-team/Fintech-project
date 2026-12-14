@@ -1,0 +1,33 @@
+{
+  "id": "PAYSE-MOBILE-COMMON-SHAPE-243-20261203",
+  "role": "integration",
+  "baseCommit": "55c6f470d8ce641353d9276af96a3932f84e6b19",
+  "branch": "feat/integration/common-shape-243",
+  "allowedPaths": [
+    "docs/tasks/PAYSE-MOBILE-COMMON-SHAPE-243-20261203.json",
+    "apps/mobile/lib/app/app_shell.dart",
+    "apps/mobile/lib/shared/design/payse_theme.dart",
+    "apps/mobile/lib/features/overview/accounts_cards_screen.dart",
+    "apps/mobile/test/",
+    "docs/design.md"
+  ],
+  "acceptance": [
+    "목적: 이슈 #243 2-4 묶음(2026-12-02 혜연 승인 재배치). 12/2 디자인 검토 F5(둥근 요소 혼재)와 F3 나머지(뒤로 가기·이동 표시 규칙)를 앱 공통 모양에서 한 번에 고친다. 시안은 docs/research/payse-mockup의 'F3·F5·F7 모양 규칙'과 승인 홈 시안 home-c-final의 하단 탭 규격이다",
+    "F5 하단 탭: Material 기본 노란 알약 표시를 없애고 승인 시안 home-c-final 규격으로 바꾼다. 탭 바는 흰 바탕과 위 1px border 경계, 선택한 탭은 탭 바 위쪽 끝에 붙는 각진 moonYellow 막대(폭 20·높이 3, 안쪽 탭 밑줄과 같은 모양. 12/3 기기 확인 뒤 혜연 요청으로 아래 모서리 둥글림 제외)와 아이콘·글자 textPrimary(글자 700), 고르지 않은 탭은 글자 textSecondary·아이콘 borderStrong(12/3 혜연 요청, 선택 탭이 더 잘 보이게)이다. 탭 순서·아이콘·글자·높이·누르는 동작과 홈 코치마크의 계획 탭 강조 위치는 바꾸지 않는다. 기존 테스트가 찾는 NavigationBar 구조는 유지한다",
+    "F5 안쪽 탭 밑줄: 계좌·카드와 계획 탭이 같이 쓰는 InnerTab의 선택 밑줄(moonYellow 3dp)에서 위쪽 모서리 둥글림을 빼 각지게 한다. 길이·두께·색·위치는 그대로다",
+    "F3 뒤로 가기: 화면이 직접 ‹를 두지 않아 Material 기본 ←가 보이던 화면(계좌·카드별 조회, 카드 청구 상세 등)도 앱 테마에서 같은 ‹(chevron_left 28, 터치 48)로 보이게 한다. 이미 ‹를 직접 둔 화면은 바꾸지 않는다. 읽기 이름은 지금처럼 '뒤로'다",
+    "문서(design.md): §5에 모양 규칙 한 절을 더한다 — 선은 계산(빼기·합계)과 묶음 구분, 각진 면은 흐름 진행 막대·상태 안내 띠·탭 표시, 둥근 모서리(반경 8 이상)는 화면 위에 떠 있는 층(시트·확인 창)과 그 자리에서 누르는 작은 컨트롤(칩·상태 라벨·저장 버튼)에만. 뒤로 가기는 ‹ 하나, 줄·화면 이동 표시는 › 하나이며 →는 쓰지 않는다. 하단 탭·안쪽 탭 규격을 새 모양으로 고치고 바뀐 이전 기준(Material 기본 알약, 둥근 밑줄)을 적는다",
+    "검증: 위젯 테스트로 하단 탭 선택 막대(위치·크기·색, 고르지 않은 탭엔 없음)와 알약 표시 없음, 탭을 바꾸면 막대가 따라감, 안쪽 탭 밑줄 반경 없음, 기본 뒤로 가기 아이콘이 ‹임을 확인한다. 바뀐 모양을 기대하는 기존 테스트를 갱신한다. 공식 검증은 npm run verify -- --task <이 명세>(mobile:check 포함). 바뀐 선언 주석은 @modified로 기록한다. 테스트폰에서 수정 전(baseCommit) 빌드와 같은 상태로 홈·계좌·카드·계획 하단 탭, 계좌 상세 뒤로 가기, 홈 코치마크를 비교 캡처해 저장소 밖에 둔다. TalkBack 확인은 혜연이 나중에 한다",
+    "범위 밖: 시트·확인 창·칩·상태 라벨·둥근 테두리 버튼의 모양(규칙 문서로 허용 범위만 정함), 02-2 참고 내역 둥근 면, 화면별 문구, 계산·서버. #273(2-3)이 고친 파일은 이 묶음에서 건드리지 않는다. 커밋·PR·merge는 혜연 요청 전 실행하지 않는다"
+  ],
+  "readBefore": [
+    "docs/ownership.md",
+    "docs/harness/GATE_MATRIX.md",
+    "docs/harness/CODE_SPEC.md",
+    "docs/EXTENSION_POINTS.md",
+    "docs/design.md",
+    "apps/mobile/AGENTS.md",
+    "apps/mobile/docs/overview.md",
+    "docs/harness/AGENT_REVIEW.md"
+  ]
+}

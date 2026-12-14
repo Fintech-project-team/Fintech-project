@@ -26,21 +26,75 @@ typedef AccountsWriter = ({
   ValueChanged<FinancialSnapshot> onSnapshot,
 });
 
-/// 2026-10-29: 01-1을 [snapshot]의 계산 포함 계좌가 고른 상태로 열고, 저장되면 [writer]로 앱에 반영한다. 떠 있는 알림은
-/// 닫아 다음 화면의 아래 버튼을 가리지 않게 한다.
-/// 2026-11-03: 내 정보 탭도 같은 화면·저장을 쓰도록 계좌 관리 밖으로 꺼냈다(29-4).
+/// 2026-12-03: 아래 [message]를 다른 저장과 같은 떠 있는 알림(key [key])으로 [messenger]에 띄운다.
+void _showSaved(ScaffoldMessengerState? messenger, String message, String key) {
+  messenger
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        key: ValueKey(key),
+        content: KoText(message),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(
+          PayseSpace.x4,
+          0,
+          PayseSpace.x4,
+          PayseSpace.x3,
+        ),
+      ),
+    );
+}
+
+/// 01-1을 [snapshot]의 계산 포함 계좌가 고른 상태로 열고, 저장되면 [writer]로 앱에 반영한 뒤 '계산할 계좌를 바꿨어요.'
+/// 알림을 띄운다. 바꾸지 않고 나오거나 저장하지 못하면 알림이 없다. 떠 있는 알림은 닫아 다음 화면의 아래 버튼을 가리지 않게
+/// 한다. 계좌 관리·이번 기간 내역·내 정보가 같은 화면·저장을 쓴다.
+///
+/// @created 2026-10-29
+/// @usedBy AccountsScreen.build, changeSelection, MyInfoScreen.build
+/// @modified 2026-12-03 - 저장 성공 알림 추가(Q-18)
 Future<void> openAccountSelection(
   BuildContext context,
   FinancialSnapshot snapshot,
   AccountsWriter writer,
 ) async {
-  ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+  final messenger = ScaffoldMessenger.maybeOf(context)?..hideCurrentSnackBar();
   final next = await Navigator.of(context).push<FinancialSnapshot>(
     MaterialPageRoute(
       builder: (_) => AccountSelectionPage(snapshot: snapshot, writer: writer),
     ),
   );
-  if (next != null) writer.onSnapshot(next);
+  if (next == null) return;
+  writer.onSnapshot(next);
+  _showSaved(messenger, '계산할 계좌를 바꿨어요.', 'selection-saved');
+}
+
+/// [snapshot]의 계좌 [accountId] 이름 바꾸기 시트를 열고, 저장되면 [writer]로 앱에 반영한 뒤 알림을 보인다.
+///
+/// @created 2026-10-29
+/// @usedBy InstrumentPage.build
+/// @modified 2026-12-03 - 계좌 관리 줄의 연필에서 계좌별 조회 화면으로 옮겨 밖에서 부르는 함수로 바꿈(F7)
+Future<void> renameAccount(
+  BuildContext context,
+  AccountsWriter writer,
+  FinancialSnapshot snapshot,
+  String accountId,
+) async {
+  final messenger = ScaffoldMessenger.maybeOf(context)?..hideCurrentSnackBar();
+  final result = await showAccountRenameSheet(
+    context,
+    repository: writer.repository,
+    snapshot: snapshot,
+    accountId: accountId,
+    onSessionInvalid: writer.onSessionInvalid,
+    onSnapshot: writer.onSnapshot,
+  );
+  if (result == null) return;
+  writer.onSnapshot(result.snapshot);
+  _showSaved(
+    messenger,
+    result.reverted ? '원래 이름으로 되돌렸어요.' : '계좌 이름을 바꿨어요.',
+    'rename-saved',
+  );
 }
 
 /// 2026-10-29: 월급 정보 줄 설명. [snapshot]의 월급 설정 [salary]에서 저장된 값만 '매월 D일 · 금액 · 기관 ····끝 4자리'로 잇는다.
@@ -63,11 +117,11 @@ String salarySummary(FinancialSnapshot snapshot, SalarySetting salary) {
 }
 
 /// 2026-10-29: 02-3 계좌 관리(29-1 단독). 계산에 포함한 계좌 잔액·계좌 수·기준 시각 → '계산에 포함할 계좌 바꾸기' →
-/// 금융사별 계좌 목록(이름·끝 4자리·보조 정보·잔액·연필). 계산에서 제외한 계좌도 보이되 흐리게 두고 표시를 붙인다.
+/// 금융사별 계좌 목록(이름·끝 4자리·보조 정보·잔액). 계산에서 제외한 계좌도 보이되 흐리게 두고 표시를 붙인다.
 /// 잔액 합계는 홈 계산 결과(B)를 그대로 쓰고 화면에서 더하지 않는다. 2026-10-30: '계좌·카드' 탭의 '계좌 관리'로 들어가며
 /// 제목은 그 탭이 보인다. 계좌 행을 누르면 그 계좌의 거래 내역을 연다(29-2).
 class AccountsScreen extends StatelessWidget {
-  /// 2026-10-29: 현재 Snapshot [snapshot], 홈 계산 [calculation], 저장 연결 [writer](없으면 연필·바꾸기 비활성)로 만든다.
+  /// 2026-10-29: 현재 Snapshot [snapshot], 홈 계산 [calculation], 저장 연결 [writer](없으면 바꾸기 비활성)로 만든다.
   /// 2026-10-30: 계좌 행 누르기 [onOpenAccount](없으면 행을 누를 수 없음)를 더했다.
   /// 2026-10-31: 카드 행 누르기 [onOpenCard](없으면 카드 목록을 두지 않음), 계산 내역 열기 [onOpenCalculation]을 더했다(#163).
   const AccountsScreen({
@@ -91,43 +145,6 @@ class AccountsScreen extends StatelessWidget {
   /// 2026-10-30: 아래로 당겨 새로고침(시안 R-5·R-6). 없으면 당겨도 새로고침하지 않는다.
   final PullRefresh? onRefresh;
 
-  /// 계좌 [account]의 이름 바꾸기 시트를 열고, 저장되면 앱에 반영한 뒤 알림을 보인다.
-  ///
-  /// @created 2026-10-29
-  /// @usedBy AccountsScreen.build
-  /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
-  Future<void> _rename(BuildContext context, Account account) async {
-    final w = writer;
-    if (w == null) return;
-    final messenger = ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar();
-    final result = await showAccountRenameSheet(
-      context,
-      repository: w.repository,
-      snapshot: snapshot,
-      accountId: account.accountId,
-      onSessionInvalid: w.onSessionInvalid,
-      onSnapshot: w.onSnapshot,
-    );
-    if (result == null) return;
-    w.onSnapshot(result.snapshot);
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          key: const ValueKey('rename-saved'),
-          content: KoText(result.reverted ? '원래 이름으로 되돌렸어요.' : '계좌 이름을 바꿨어요.'),
-          behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.fromLTRB(
-            PayseSpace.x4,
-            0,
-            PayseSpace.x4,
-            PayseSpace.x3,
-          ),
-        ),
-      );
-  }
-
   /// 2026-10-29: 월급 정보 편집 화면을 연다. 저장하면 응답 Snapshot으로 앱을 다시 계산한다.
   void _editSalary(BuildContext context) {
     final w = writer;
@@ -148,6 +165,7 @@ class AccountsScreen extends StatelessWidget {
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 목적 안내를 새로고침 실패 띠 위에 둠
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-03 - 계산할 계좌 바꾸기를 이동 줄로, 계좌 줄의 연필을 뺌(F3·F7)
   @override
   Widget build(BuildContext context) {
     final accounts = snapshot.accounts ?? const <Account>[];
@@ -257,31 +275,17 @@ class AccountsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: PayseSpace.x2),
                 ],
-                SizedBox(
-                  height: PayseSize.touchMin,
-                  child: OutlinedButton(
-                    key: const ValueKey('accounts-change-selection'),
-                    onPressed: switch (writer) {
-                      final w? => () => openAccountSelection(
-                        context,
-                        snapshot,
-                        w,
-                      ),
-                      null => null,
-                    },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: PayseColors.textPrimary,
-                      side: const BorderSide(color: PayseColors.borderStrong),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(PayseRadius.sm),
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
+                TabLinkRow(
+                  key: const ValueKey('accounts-change-selection'),
+                  label: '계산할 계좌 바꾸기',
+                  onTap: switch (writer) {
+                    final w? => () => openAccountSelection(
+                      context,
+                      snapshot,
+                      w,
                     ),
-                    child: const KoText('계산할 계좌 바꾸기'),
-                  ),
+                    null => null,
+                  },
                 ),
                 const SizedBox(height: PayseSpace.x5),
                 const Divider(height: 1, color: PayseColors.dividerSection),
@@ -314,9 +318,6 @@ class AccountsScreen extends StatelessWidget {
                               (i < ordered.length - 1 || hasCards)
                           ? PayseColors.dividerSection
                           : PayseColors.dividerRow,
-                      onRename: writer == null
-                          ? null
-                          : () => _rename(context, a),
                       onOpen: switch (onOpenAccount) {
                         final open? => () => open(a),
                         null => null,
@@ -356,23 +357,21 @@ class AccountsScreen extends StatelessWidget {
 }
 
 /// 2026-10-29: 계좌 한 줄. 이름(별명이 있으면 별명)·월급 계좌·계산에서 제외 라벨 → 보조 줄(별명이면 원래 이름, 끝 4자리,
-/// 모아둘 돈, 결제 카드) … 잔액 · 연필(48×48). 아래 선은 [divider](은행 끝이면 진한 선). 2026-10-30: 이름부터 '›'까지가
-/// 한 버튼(계좌 거래 내역 열기)이고, 세로 구분선 뒤의 연필은 따로 누른다.
+/// 모아둘 돈, 결제 카드) … 잔액. 아래 선은 [divider](은행 끝이면 진한 선). 2026-10-30: 이름부터 '›'까지가
+/// 한 버튼(계좌 거래 내역 열기)이다. 2026-12-03 F7: 한 줄에 한 목표만 두도록 연필을 빼고 이름 바꾸기는 계좌별 조회 화면으로 옮겼다.
 class _AccountRow extends StatelessWidget {
-  /// 2026-10-29: Snapshot [snapshot]의 계좌 [account], 이름 바꾸기 [onRename], 거래 내역 열기 [onOpen]으로 만든다.
+  /// 2026-10-29: Snapshot [snapshot]의 계좌 [account], 거래 내역 열기 [onOpen]으로 만든다.
   const _AccountRow({
     super.key,
     required this.snapshot,
     required this.account,
     required this.divider,
-    required this.onRename,
     required this.onOpen,
   });
 
   final FinancialSnapshot snapshot;
   final Account account;
   final Color divider;
-  final VoidCallback? onRename;
   final VoidCallback? onOpen;
 
   /// 2026-10-29: 보조 줄 조각을 반환한다. 데이터로 확인되는 정보만 쓴다.
@@ -399,6 +398,7 @@ class _AccountRow extends StatelessWidget {
   /// @created 2026-10-29
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-03 - 연필·세로 구분선을 빼 줄 전체가 하나의 누르는 곳(F7)
   @override
   Widget build(BuildContext context) {
     final a = account;
@@ -496,23 +496,6 @@ class _AccountRow extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          Container(
-            width: 1,
-            height: 24,
-            margin: const EdgeInsets.only(left: PayseSpace.x4, right: 4),
-            color: PayseColors.border,
-          ),
-          IconButton(
-            key: ValueKey('account-rename-${a.accountId}'),
-            tooltip: '$name 이름 바꾸기',
-            constraints: const BoxConstraints.tightFor(
-              width: PayseSize.touchMin,
-              height: PayseSize.touchMin,
-            ),
-            color: PayseColors.textSecondary,
-            onPressed: onRename,
-            icon: const Icon(Icons.edit_outlined, size: 20),
           ),
         ],
       ),

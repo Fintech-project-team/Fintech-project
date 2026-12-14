@@ -152,18 +152,16 @@ void openInstrument(
   );
 }
 
-/// 2026-10-31: 계산에 포함할 계좌 바꾸기(01-1 재사용)를 열고, 저장되면 응답 Snapshot을 앱에 반영한다. 저장 연결이 없으면
+/// 계산에 포함할 계좌 바꾸기(01-1 재사용)를 열고, 저장되면 응답 Snapshot을 앱에 반영한 뒤 알린다. 저장 연결이 없으면
 /// 아무것도 하지 않는다.
+///
+/// @created 2026-10-31
+/// @usedBy PeriodFlowScreen
+/// @modified 2026-12-03 - 계좌 관리와 같은 열기·저장 알림(openAccountSelection)을 씀(Q-18)
 Future<void> changeSelection(BuildContext context, OverviewLinks links) async {
   final w = links.writer;
   if (w == null) return;
-  ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
-  final next = await Navigator.of(context).push<FinancialSnapshot>(
-    MaterialPageRoute(
-      builder: (_) => AccountSelectionPage(snapshot: links.snapshot, writer: w),
-    ),
-  );
-  if (next != null) w.onSnapshot(next);
+  await openAccountSelection(context, links.snapshot, w);
 }
 
 /// 2026-10-31: 계좌·카드별 조회 화면(#163). 계좌는 이름·기관·끝 번호·현재 잔액·기준 시각·계산 포함 여부와 그 계좌의 입출금,
@@ -211,6 +209,7 @@ class _InstrumentPageState extends State<InstrumentPage> {
   /// @created 2026-10-31
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText로 글자를 그림
+  /// @modified 2026-12-03 - 계좌 이름 옆 이름 바꾸기 연필(계좌 관리 줄에서 옮김, F7)
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<OverviewState>(
@@ -240,16 +239,39 @@ class _InstrumentPageState extends State<InstrumentPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  KoText(
-                    title ?? '연결 정보를 찾을 수 없어요',
-                    key: const ValueKey('account-tx-title'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      height: 1.45,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: KoText(
+                          title ?? '연결 정보를 찾을 수 없어요',
+                          key: const ValueKey('account-tx-title'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            height: 1.45,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      if ((account, w) case (final a?, final writer?))
+                        IconButton(
+                          key: const ValueKey('instrument-rename'),
+                          tooltip: '${title ?? ''} 이름 바꾸기',
+                          constraints: const BoxConstraints.tightFor(
+                            width: PayseSize.touchMin,
+                            height: PayseSize.touchMin,
+                          ),
+                          color: PayseColors.textSecondary,
+                          onPressed: () => renameAccount(
+                            context,
+                            writer,
+                            snapshot,
+                            a.accountId,
+                          ),
+                          icon: const Icon(Icons.edit_outlined, size: 20),
+                        ),
+                    ],
                   ),
                   if (title != null)
                     KoText(
@@ -484,11 +506,13 @@ class GroupCaption extends StatelessWidget {
   /// @created 2026-10-31
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막도록 문장 조각에 keepKoreanWords를 씀
+  /// @modified 2026-12-03 - 의미 라벨에는 줄바꿈 방지 문자 없는 원문을 넘김(F11)
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: PayseSpace.x4, bottom: 2),
       child: Text.rich(
+        semanticsLabel: note == null ? text : '$text · $note',
         TextSpan(
           text: keepKoreanWords(text),
           children: [
@@ -626,6 +650,7 @@ class ChoiceRow extends StatelessWidget {
   /// @created 2026-10-31
   /// @usedBy Flutter 위젯 트리
   /// @modified 2026-12-01 - 한글 단어 중간 줄바꿈을 막는 KoText와 keepKoreanWords로 글자를 그림
+  /// @modified 2026-12-03 - 이름 의미 라벨에는 줄바꿈 방지 문자 없는 원문(보는 중 포함)을 넘김(F11)
   @override
   Widget build(BuildContext context) {
     return InkWell(
@@ -643,6 +668,7 @@ class ChoiceRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text.rich(
+                    semanticsLabel: selected ? '$title, 보는 중' : title,
                     TextSpan(
                       text: keepKoreanWords(title),
                       children: [
