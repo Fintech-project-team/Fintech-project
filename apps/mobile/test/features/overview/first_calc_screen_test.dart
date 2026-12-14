@@ -120,7 +120,7 @@ void main() {
     Finder row(int i) => find.byKey(ValueKey('first-calc-row-$i'));
     expect(row(0), findsOneWidget);
     expect(row(1), findsNothing, reason: '남겨둘 돈은 2/4부터');
-    expect(find.text('금융사에서 받은 잔액 그대로예요.'), findsOneWidget);
+    expect(find.text('금융사에서 받은 잔액 그대로예요'), findsOneWidget);
     final accountDetail = find.descendant(
       of: row(0),
       matching: find.textContaining('····'),
@@ -143,6 +143,111 @@ void main() {
             .first,
       );
       expect(o.opacity, 1, reason: '4/4는 모든 행을 진하게');
+    }
+  });
+
+  testWidgets('3/4 says how many plans were left out and why (F8)', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      _ready(alphaWithReceipt()),
+      size: const Size(390, 1400),
+    );
+    await _next(tester, 2);
+    expect(
+      find.text('이미 나갔거나 월급일(10/25) 이후에 나갈 예정 지출 2건은 이번 계산에서 빼지 않았어요.'),
+      findsOneWidget,
+    );
+    expect(find.text("자세한 내용은 홈의 '계산 내역'에서 볼 수 있어요"), findsOneWidget);
+  });
+
+  testWidgets('3/4 has no left-out line when every plan is counted', (
+    tester,
+  ) async {
+    final json = alphaWithReceipt();
+    final calculation = _ready(json);
+    final counted = {
+      for (final l in calculation.result.obligationLines!)
+        if (l.placement == calc.ObligationPlacement.inCurrentPeriod)
+          l.obligationId,
+    };
+    for (final o in json['obligations']! as List) {
+      final m = o as Map<String, Object?>;
+      if (!counted.contains(m['obligationId'])) m['status'] = 'cancelled';
+    }
+    await _show(tester, _ready(json), size: const Size(390, 1400));
+    await _next(tester, 2);
+    expect(find.byKey(const ValueKey('first-calc-skipped')), findsNothing);
+  });
+
+  testWidgets('small notes use the status label look without a period', (
+    tester,
+  ) async {
+    await _show(tester, _ready(alphaWithReceipt()));
+    final label = find.byKey(const ValueKey('first-calc-note-label'));
+    expect(label, findsOneWidget);
+    final box = tester.widget<Container>(
+      find.descendant(of: label, matching: find.byType(Container)).first,
+    );
+    final decoration = box.decoration! as BoxDecoration;
+    expect(decoration.color, PayseColors.surfaceMuted);
+    expect(decoration.borderRadius, BorderRadius.circular(PayseRadius.sm));
+    final chip = find
+        .descendant(of: label, matching: find.byType(Container))
+        .first;
+    expect(
+      tester.getCenter(chip).dx,
+      moreOrLessEquals(390 / 2, epsilon: 1),
+      reason: '가운데',
+    );
+    expect(tester.getSize(chip).width, lessThan(300), reason: '글자 너비만큼');
+  });
+
+  testWidgets('1/4 lists accounts in the 01-1 order (F15)', (tester) async {
+    final calculation = _ready(alphaWithReceipt());
+    final accounts = calculation.snapshot.accounts!;
+    final ordered =
+        [
+          ...accounts.where((a) => a.productType == 'demand'),
+          ...accounts.where((a) => a.productType != 'demand'),
+        ].where(
+          (a) => calculation.result.accountLines!.any(
+            (l) => l.accountId == a.accountId,
+          ),
+        );
+    await _show(tester, calculation, size: const Size(390, 1400));
+    final tails = [
+      for (final a in ordered)
+        tester
+            .getTopLeft(
+              find.textContaining(
+                '····${a.maskedNumber.substring(a.maskedNumber.length - 4)}',
+              ),
+            )
+            .dy,
+    ];
+    expect(tails, [...tails]..sort());
+  });
+
+  testWidgets('row names keep plain text for screen readers (F11)', (
+    tester,
+  ) async {
+    await _show(tester, _ready(alphaWithReceipt()));
+    final labels = [
+      for (final t in tester.widgetList<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('first-calc-row-0')),
+          matching: find.byType(Text),
+        ),
+      ))
+        if (t.textSpan?.toPlainText().contains('····') ?? false)
+          t.semanticsLabel,
+    ];
+    expect(labels, isNotEmpty);
+    for (final l in labels) {
+      expect(l, isNotNull);
+      expect(l!.contains('\u2060'), isFalse);
     }
   });
 

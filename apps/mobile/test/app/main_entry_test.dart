@@ -392,6 +392,11 @@ void main() {
       var hold = _holdNext(repo);
       await pumpEntry(tester, repo, settle: false);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+        find.text(entryLoadingMessage),
+        findsOneWidget,
+        reason: '무엇을 기다리는지 알림(Q-31)',
+      );
       expect(find.byKey(const ValueKey('home-loading')), findsNothing);
       expect(find.byType(NavigationBar), findsNothing);
 

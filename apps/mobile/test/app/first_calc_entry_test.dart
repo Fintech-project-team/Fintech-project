@@ -293,7 +293,7 @@ void main() {
     expect(find.byKey(const ValueKey('first-calc-step-1')), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing, reason: '홈보다 먼저');
     expect(find.text('다음 월급일까지 쓸 수 있는 돈을 계산해 볼게요'), findsOneWidget);
-    expect(find.text('금융사에서 받은 잔액 그대로예요.'), findsOneWidget);
+    expect(find.text('금융사에서 받은 잔액 그대로예요'), findsOneWidget);
     for (final step in [2, 3, 4]) {
       await tester.tap(find.byKey(const ValueKey('first-calc-next')));
       await tester.pumpAndSettle();

@@ -88,13 +88,14 @@ void main() {
   late int left;
   var sessionInvalid = 0;
 
-  /// 2026-10-28: [snapshot]으로 월급 설정 화면을 띄운다.
+  /// 2026-10-28: [snapshot]으로 월급 설정 화면을 띄운다. 2026-12-02: [onSaved]를 주면 01-2 밖 진입으로 띄운다.
   Future<void> open(
     WidgetTester tester,
     FinancialSnapshot snapshot, {
     double width = 390,
     double height = 1000,
     double scale = 1,
+    ValueChanged<FinancialSnapshot>? onSaved,
   }) async {
     repo = ScriptedRepository();
     received = [];
@@ -113,6 +114,7 @@ void main() {
         controller: controller,
         onSnapshot: received.add,
         onBack: () => left++,
+        onSaved: onSaved,
       ),
       width: width,
       height: height,
@@ -578,8 +580,9 @@ void main() {
 
       Future<void> expectDialog() async {
         await tester.pumpAndSettle();
-        expect(find.text('저장하지 않은 변경이 있어요'), findsOneWidget);
-        expect(find.text('나가면 바꾼 월급 설정이 저장되지 않아요.'), findsOneWidget);
+        expect(find.text('변경을 취소할까요?'), findsOneWidget);
+        expect(find.text('변경한 내용이 저장되지 않고 사라져요.'), findsOneWidget);
+        expect(find.text('계속 작성'), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('salary-keep-editing')));
         await tester.pumpAndSettle();
         expect(left, 0);
@@ -595,7 +598,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('salary-done')));
       await tester.pumpAndSettle();
-      expect(find.text('저장 안 하고 나가기'), findsOneWidget);
+      expect(find.text('변경 취소'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('salary-leave')));
       await tester.pumpAndSettle();
       expect(left, 1);
@@ -604,7 +607,7 @@ void main() {
 
     for (final (width, scale, stacked) in [
       (600.0, 1.0, false),
-      (390.0, 1.0, true),
+      (390.0, 1.0, false),
       (320.0, 1.3, true),
     ]) {
       testWidgets('leave buttons at ${width}dp x$scale stacked=$stacked', (
@@ -630,6 +633,25 @@ void main() {
         }
       });
     }
+
+    testWidgets('opened outside 01-2 the bottom bar says 돌아가기 (Q-25)', (
+      tester,
+    ) async {
+      await open(tester, _snapshot(), onSaved: received.add);
+      expect(find.text('돌아가기'), findsOneWidget);
+      expect(find.text('확인 화면으로 돌아가기'), findsNothing);
+      expect(find.text('월급 정보를\n확인해 주세요'), findsOneWidget);
+
+      await typeAmount(tester, '3200000');
+      await tester.tap(find.byKey(const ValueKey('salary-done')));
+      await tester.pumpAndSettle();
+      expect(find.text('변경을 취소할까요?'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('salary-leave')));
+      await tester.pumpAndSettle();
+      expect(left, 1);
+      expect(received, isEmpty);
+      expect(repo.salaryCalls, isEmpty);
+    });
 
     testWidgets('without changes every way out leaves at once', (tester) async {
       await open(tester, _snapshot());

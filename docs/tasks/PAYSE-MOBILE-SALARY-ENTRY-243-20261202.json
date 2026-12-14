@@ -1,0 +1,34 @@
+{
+  "id": "PAYSE-MOBILE-SALARY-ENTRY-243-20261202",
+  "role": "integration",
+  "baseCommit": "b7fb89e56c0a1598a6eb3845badb391ffdfeec62",
+  "branch": "feat/integration/salary-entry-243",
+  "allowedPaths": [
+    "docs/tasks/PAYSE-MOBILE-SALARY-ENTRY-243-20261202.json",
+    "apps/mobile/lib/features/connection/salary_settings_screen.dart",
+    "apps/mobile/test/",
+    "apps/mobile/docs/connection.md",
+    "apps/mobile/docs/qa-v0.6-checklist.md",
+    "docs/design.md"
+  ],
+  "acceptance": [
+    "목적: 이슈 #243 1-C 묶음(2026-12-02 혜연 승인 재배치). 03-7 월급 정보 화면의 #236 점검 Q-25와 12/2 디자인 검토 F16을 처리하고, 1-A에서 미룬 월급 설정 나가기 확인 창 문구 통일을 함께 한다",
+    "Q-25(2026-12-02 혜연 결정): 01-2 밖(내 정보 '월급 정보', 홈 월급 안내, 계좌·카드 탭 — onSaved가 있는 진입)에서 연 03-7의 하단 막대 문구를 '확인 화면으로 돌아가기'에서 '돌아가기'로 바꾼다. 막대 모양(돌아가는 버튼, ‹ 왼쪽)과 누르면 나가기 확인을 거쳐 이전 화면으로 가는 동작은 그대로다. 01-2에서 연 03-7은 지금처럼 '확인 화면으로 돌아가기'다. 머리 문구 '월급 정보를 확인해 주세요'·설명은 두 진입 모두 그대로 둔다",
+    "나가기 확인 창 통일(2026-12-02 혜연 결정, 1-A의 A′안·ux-writing.md 5.2): 03-7에서 저장 값과 다를 때 위 '‹'·시스템 뒤로·하단 막대를 누르면 뜨는 확인 창을 '저장하지 않은 변경이 있어요' / '나가면 바꾼 월급 설정이 저장되지 않아요.' / '저장 안 하고 나가기'·'계속 수정하기'에서 '변경을 취소할까요?' / '변경한 내용이 저장되지 않고 사라져요.' / '계속 작성'·'변경 취소'로 바꾼다. 두 진입 모두 같다. 확인 창을 띄우는 조건(저장 값과 다를 때만, 저장·불러오기 중에는 나가지 않음)과 기존 키는 바꾸지 않는다. 계좌 고르기 확인 창은 2-3 묶음이라 바꾸지 않는다",
+    "F16(12/2 디자인 검토): 내 정보 탭을 확인용 진입 파일이 아닌 실제 진입(main.dart)으로 테스트폰에서 다시 보고, 빠진 행이 확인용 진입 탓인지 판단해 점검 사본에 기록한다. 코드 수정이 필요해 보이면 이 묶음에서 고치지 않고 혜연에게 보고해 따로 정한다. 서버 없이 볼 수 없으면 서버 모아 확인 목록에 더한다",
+    "문서: connection.md 03-7 화면·나가기 확인 행, design.md 버튼 역할 행의 03-7 문구를 진입별 하단 문구와 새 확인 창 문구에 맞춘다. #236 체크리스트 원본은 바꾸지 않고 점검 결과는 저장소 밖 점검 사본에만 적는다",
+    "검증: 위젯 테스트로 01-2 진입은 '확인 화면으로 돌아가기', onSaved 진입은 '돌아가기'인지, 바뀐 확인 창 제목·설명·버튼과 '변경 취소'로 나가고 '계속 작성'으로 머무는지 확인한다. 바뀐 문구를 기대하는 기존 테스트를 갱신한다. 공식 검증은 npm run verify -- --task <이 명세>(mobile:check 포함). 바뀐 선언 주석은 @modified로 기록한다. 테스트폰에서 내 정보 → 월급 정보 하단 문구·확인 창과 F16을 확인한다. 서버가 필요한 확인은 모아 두었다가 나중에 한다. TalkBack 확인은 혜연이 나중에 한다",
+    "범위 밖: 내 정보 탭 화면 수정(F16 판단 결과에 따른 수정 포함), 계좌 고르기 확인 창(2-3), 01-2 화면, 월급 저장 API·서버 계약, 머리 문구 변경. 커밋·PR·merge는 혜연 요청 전 실행하지 않는다"
+  ],
+  "readBefore": [
+    "docs/ownership.md",
+    "docs/harness/GATE_MATRIX.md",
+    "docs/harness/CODE_SPEC.md",
+    "docs/EXTENSION_POINTS.md",
+    "docs/ux-writing.md",
+    "docs/design.md",
+    "apps/mobile/AGENTS.md",
+    "apps/mobile/docs/connection.md",
+    "docs/harness/AGENT_REVIEW.md"
+  ]
+}
