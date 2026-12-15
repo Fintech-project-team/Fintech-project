@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:payse_calculation/payse_calculation.dart' as calc;
+
+import '../../data/annual_spending_adapter.dart';
 
 import '../../data/connection/financial_api.dart';
 import '../../data/connection/transaction_history.dart';
@@ -8,6 +11,7 @@ import '../../shared/design/notice_band.dart';
 import '../../shared/design/payse_symbols.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../connection/connection_review.dart';
+import 'annual_spending_screen.dart';
 import 'home_screen.dart' show asOfLabel;
 import 'period_flow.dart' show transferPairs;
 import 'pull_refresh.dart';
@@ -30,6 +34,7 @@ class TransactionsScreen extends StatefulWidget {
   /// [onPickInstrument](없으면 두지 않음)를 더했다(#163).
   /// 2026-10-31: 처음 기간 [initialPeriod](없으면 이번 달), 기간 시트에 둘 물려받은 월급 주기 [inheritedPeriod], 기간을 바꿀
   /// 때 알림 [onPeriodChanged]를 더했다(#163 후속, 들어온 화면의 기간 유지).
+  /// @modified 2026-12-11 - 전체 거래의 '최근 1년 소비' 한 줄을 켜는 [annualSummary]를 더함
   const TransactionsScreen({
     required this.snapshot,
     this.repository,
@@ -45,6 +50,7 @@ class TransactionsScreen extends StatefulWidget {
     this.initialPeriod,
     this.inheritedPeriod,
     this.onPeriodChanged,
+    this.annualSummary = false,
     super.key,
   });
 
@@ -64,6 +70,9 @@ class TransactionsScreen extends StatefulWidget {
   final PeriodSelection? initialPeriod;
   final PeriodSelection? inheritedPeriod;
   final ValueChanged<PeriodSelection>? onPeriodChanged;
+
+  /// 2026-12-11: true면 전체 거래(고정 계좌·카드 없음)의 목적 안내 아래에 '최근 1년 소비' 한 줄을 둔다(02-4·#60).
+  final bool annualSummary;
 
   /// 2026-10-30: 상태 객체를 반환한다.
   @override
@@ -88,6 +97,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   );
   final ScrollController _scroll = ScrollController();
   TransactionFeed? _own;
+  ({
+    (FinancialSnapshot, List<SourceTransaction>, List<Coverage>) key,
+    calc.AnnualSpending? value,
+  })?
+  _annualCache;
 
   TransactionFeed get _feed => widget.feed ?? (_own ??= _newFeed());
 
@@ -197,34 +211,71 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     if (picked != null) _apply(_query.withType(picked.value));
   }
 
-  /// 2026-10-30: 거래 [t]의 상세 시트를 연다. 원거래는 ID로 실제 확보했을 때만 넘긴다.
-  /// 2026-11-01: 근거 있는 내 계좌 이체면 상대 거래도 넘겨 상세에서 상대 계좌를 보인다.
-  void _open(SourceTransaction t) {
-    final id = t.originalTransactionId;
-    SourceTransaction? original;
-    if (id != null) {
-      for (final o in _all) {
-        if (o.transactionId == id) original = o;
-      }
-    }
-    SourceTransaction? peer;
-    for (final (from, to) in transferPairs(
-      _all,
-      _snap.transactionRelations ?? const [],
-    )) {
-      if (from.transactionId == t.transactionId) peer = to;
-      if (to.transactionId == t.transactionId) peer = from;
-    }
-    showPayseSheet<void>(
-      context,
-      TransactionDetailSheet(
-        snapshot: _snap,
-        transaction: t,
-        original: original,
-        peer: peer,
-        transactions: _all,
+  /// 거래 [t]의 상세 시트를 연다.
+  ///
+  /// @created 2026-10-30
+  /// @usedBy _TransactionsScreenState._body
+  /// @modified 2026-12-11 - 원거래·상대 거래 찾기를 openTransactionDetail로 옮겨 02-7과 함께 씀
+  void _open(SourceTransaction t) =>
+      openTransactionDetail(context, _snap, _all, t);
+
+  /// 02-7 월별 소비를 열고, 달을 고르고 돌아오면 기간만 그 달로 바꾸고 거래 수단·거래 종류는 전체로 되돌린다. 기준일이
+  /// 있는 달은 '이번 달'로 둔다(앞·뒤 달 이동과 같은 규칙).
+  ///
+  /// @created 2026-12-11
+  /// @usedBy _TransactionsScreenState.build 최근 1년 소비 줄 누르기
+  Future<void> _openAnnual(calc.AnnualSpending spending) async {
+    final month = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => AnnualSpendingScreen(
+          spending: spending,
+          snapshot: _snap,
+          transactions: _all,
+        ),
       ),
     );
+    if (month == null || !mounted) return;
+    _apply(
+      TransactionQuery(
+        period: month == _bounds.last.substring(0, 7)
+            ? PeriodSelection.thisMonth
+            : PeriodSelection(PeriodKind.month, month: month),
+      ),
+    );
+  }
+
+  /// 같은 수집 결과의 연간 소비 집계. 모든 페이지 수집이 끝나지 않았거나 입력 검사에 걸리면 null이며, 같은 수집 결과면 다시 계산하지
+  /// 않는다.
+  ///
+  /// @created 2026-12-11
+  /// @usedBy _TransactionsScreenState.build
+  calc.AnnualSpending? _annual() {
+    if (!widget.annualSummary ||
+        _pinned ||
+        _load != TxLoad.ready ||
+        !_feed.complete) {
+      return null;
+    }
+    final key = (_snap, _all, _coverage);
+    final cached = _annualCache;
+    if (cached != null &&
+        identical(cached.key.$1, key.$1) &&
+        identical(cached.key.$2, key.$2) &&
+        identical(cached.key.$3, key.$3)) {
+      return cached.value;
+    }
+    calc.AnnualSpending? value;
+    try {
+      value = annualSpendingFrom(
+        snapshot: _snap,
+        transactions: _all,
+        coverage: _coverage,
+      );
+    } on calc.CalculationInputException {
+      value = null;
+    }
+    _annualCache = (key: key, value: value);
+    return value;
   }
 
   /// 2026-10-30: 거래 수단 칩 문구.
@@ -261,6 +312,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   /// @created 2026-10-30
   /// @usedBy Flutter State
   /// @modified 2026-12-01 - 목적 안내를 새로고침 실패 띠 위에 두고 조회 실패 띠를 홈과 같은 모양·문구로 맞춤
+  /// @modified 2026-12-11 - 전체 거래 목적 안내 아래 '최근 1년 소비' 한 줄(02-4·#60)
   @override
   Widget build(BuildContext context) {
     final bounds = _bounds;
@@ -269,6 +321,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         ? filterAndSort(_all, _query, bounds)
         : const <SourceTransaction>[];
     final missing = _missingNotice();
+    final annual = _annual();
     return PullRefreshScrollView(
       scrollKey: const ValueKey('transactions-list'),
       controller: _scroll,
@@ -282,6 +335,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               icon: Icons.receipt_long_outlined,
               title: '모든 계좌·카드의 거래',
               description: '연결한 계좌·카드를 계산 포함 여부와 관계없이 보여줘요.',
+            ),
+          ),
+        if (annual != null)
+          SliverToBoxAdapter(
+            child: AnnualSpendingSummaryRow(
+              spending: annual,
+              onTap: () => _openAnnual(annual),
             ),
           ),
       ],
@@ -590,6 +650,44 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       '금융사에서 일부 기간의 거래 내역을 받지 못했어요. 목록에 없는 거래가 있을 수 있어요.',
     );
   }
+}
+
+/// 거래 [t]의 읽기 전용 상세 시트를 연다. 원거래는 ID로 [all]에서 실제 확보했을 때만, 근거 있는 내 계좌 이체면 상대
+/// 거래도 넘겨 상세에서 상대 계좌를 보인다.
+///
+/// @created 2026-12-11
+/// @usedBy _TransactionsScreenState._open, _UnclassifiedState.build
+void openTransactionDetail(
+  BuildContext context,
+  FinancialSnapshot snapshot,
+  List<SourceTransaction> all,
+  SourceTransaction t,
+) {
+  final id = t.originalTransactionId;
+  SourceTransaction? original;
+  if (id != null) {
+    for (final o in all) {
+      if (o.transactionId == id) original = o;
+    }
+  }
+  SourceTransaction? peer;
+  for (final (from, to) in transferPairs(
+    all,
+    snapshot.transactionRelations ?? const [],
+  )) {
+    if (from.transactionId == t.transactionId) peer = to;
+    if (to.transactionId == t.transactionId) peer = from;
+  }
+  showPayseSheet<void>(
+    context,
+    TransactionDetailSheet(
+      snapshot: snapshot,
+      transaction: t,
+      original: original,
+      peer: peer,
+      transactions: all,
+    ),
+  );
 }
 
 /// 2026-10-31: 거래 종류 문구 앞 선 아이콘(#163 후속). 내 계좌 이체 양방향, 입금 들어오는 화살표, 출금 나가는 화살표, 카드대금
