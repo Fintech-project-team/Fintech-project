@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/connection/transaction_history.dart';
 import '../../data/financial_snapshot.dart';
+import '../planning/recurring_candidate_store.dart';
 import 'accounts_screen.dart';
 import 'home_calculation.dart';
 import 'pull_refresh.dart';
@@ -84,6 +85,7 @@ class PlanFocus extends ChangeNotifier {
 /// 2026-10-31: 화면 사이 연결에 쓰는 공통 의존성. 현재 상태 [state], 저장 연결 [writer], 아래로 당겨 새로고침 [onRefresh],
 /// 홈에서 이번 기간 내역으로 가기 [onShowPeriod]다. 화면 열기는 overview_pages.dart가 맡는다.
 /// 2026-11-03: 홈 남겨둘 돈·예정 지출 행과 계산 내역 관리 줄에서 계획 탭으로 가기 [onShowPlan]을 더했다.
+/// 2026-12-15: 계획 탭·홈이 함께 보는 반복 후보 상태 [recurring]을 더했다(저장 연결이 없으면 null).
 class OverviewLinks {
   /// 2026-10-31: 각 의존성으로 만든다.
   const OverviewLinks({
@@ -92,6 +94,7 @@ class OverviewLinks {
     this.onRefresh,
     this.onShowPeriod,
     this.onShowPlan,
+    this.recurring,
   });
 
   final ValueListenable<OverviewState> state;
@@ -99,6 +102,7 @@ class OverviewLinks {
   final PullRefresh? onRefresh;
   final VoidCallback? onShowPeriod;
   final ValueChanged<PlanTab>? onShowPlan;
+  final RecurringCandidateStore? recurring;
 
   /// 2026-10-31: 지금 Snapshot.
   FinancialSnapshot get snapshot => state.value.calculation.snapshot;

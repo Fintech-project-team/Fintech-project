@@ -69,6 +69,70 @@ class ObligationInput {
   };
 }
 
+/// 2026-12-15: POST /recurring-decisions 승인 계획(apps/api/docs/recurring-recommendations.md). 04-2는 계좌 출금 후보만
+/// 등록하므로 immediate·withdrawal·cardId=null로 보낸다. 첫 회차월 [firstOccurrenceMonth](YYYY-MM), 이름 [label],
+/// 금액 [amountKrw], 매달 날짜 [monthlyDay], 출금 계좌 [withdrawalAccountId]다.
+class RecurringPlanInput {
+  /// 2026-12-15: 다섯 필드로 만든다.
+  const RecurringPlanInput({
+    required this.firstOccurrenceMonth,
+    required this.label,
+    required this.amountKrw,
+    required this.monthlyDay,
+    required this.withdrawalAccountId,
+  });
+
+  final String firstOccurrenceMonth;
+  final String label;
+  final int amountKrw;
+  final int monthlyDay;
+  final String withdrawalAccountId;
+
+  /// 2026-12-15: 요청 plan 객체를 키 이름 순서로 반환한다.
+  Map<String, Object?> toJson() => {
+    'amountKRW': amountKrw,
+    'cardId': null,
+    'firstOccurrenceMonth': firstOccurrenceMonth,
+    'label': label,
+    'monthlyDay': monthlyDay,
+    'paymentTiming': 'immediate',
+    'scheduleBasis': 'withdrawal',
+    'withdrawalAccountId': withdrawalAccountId,
+  };
+}
+
+/// 2026-12-15: POST /recurring-decisions 본문(기대 자료 버전·규칙 버전·작업 키는 [WriteContext]). [plan]이 있으면 등록
+/// (approved), null이면 제외(excluded)다. [normalizedName]은 사용자가 확인한 이름, [evidenceTransactionIds]는 후보 근거 전체다.
+class RecurringDecisionInput {
+  /// 2026-12-15: 후보 키·원천 버전·근거·이름·계획으로 만든다.
+  RecurringDecisionInput({
+    required this.candidateKey,
+    required this.sourceVersion,
+    required Iterable<String> evidenceTransactionIds,
+    required this.normalizedName,
+    this.plan,
+  }) : evidenceTransactionIds = List.unmodifiable(evidenceTransactionIds);
+
+  final String candidateKey;
+  final String sourceVersion;
+  final List<String> evidenceTransactionIds;
+  final String normalizedName;
+  final RecurringPlanInput? plan;
+
+  /// 2026-12-15: 등록이면 true다.
+  bool get approved => plan != null;
+
+  /// 2026-12-15: 요청 본문을 키 이름 순서로 반환한다.
+  Map<String, Object?> toJson() => {
+    'candidateKey': candidateKey,
+    'decision': approved ? 'approved' : 'excluded',
+    'evidenceTransactionIds': evidenceTransactionIds,
+    'normalizedName': normalizedName,
+    'plan': plan?.toJson(),
+    'sourceVersion': sourceVersion,
+  };
+}
+
 /// 2026-11-03: PATCH /obligations/{id}의 바꾼 필드. 보내지 않는 필드는 null이다(이 필드들은 null로 지울 수 없다).
 class ObligationPatch {
   /// 2026-11-03: 바꿀 이름 [label], 출금 계좌 [withdrawalAccountId], 금액 [amountKrw], 예정일 [dueDate]로 만든다.
@@ -411,6 +475,13 @@ abstract interface class UserFinancialRepository {
     WriteContext write,
   );
 
+  /// 2026-12-15: POST /recurring-decisions. 반복 후보 등록·제외 [decision]을 [write]로 저장한다. 등록은 결정·계획·첫 버전을
+  /// 한 번에 저장한다.
+  Future<FinancialOutcome<WriteSuccess>> decideRecurring(
+    RecurringDecisionInput decision,
+    WriteContext write,
+  );
+
   /// 2026-10-30: GET /transactions?cursor. Snapshot(첫 페이지)의 page.nextCursor로 다음 TransactionPage JSON을 반환한다.
   /// 자료 버전이 바뀌었으면 [FinancialStaleData](409), 변조 cursor는 [FinancialInvalid](400), 다른 세션의 cursor는
   /// [FinancialForbidden](403)이다.
@@ -504,6 +575,13 @@ class UnavailableUserFinancialRepository implements UserFinancialRepository {
   Future<FinancialOutcome<WriteSuccess>> cancelReserve(
     String reserveId,
     List<DetachAllocation> detach,
+    WriteContext write,
+  ) async => const FinancialUnavailable();
+
+  /// 2026-12-15: 저장하지 않고 서비스 불가를 반환한다.
+  @override
+  Future<FinancialOutcome<WriteSuccess>> decideRecurring(
+    RecurringDecisionInput decision,
     WriteContext write,
   ) async => const FinancialUnavailable();
 

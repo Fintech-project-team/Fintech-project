@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../data/analysis/analysis_api.dart';
 import '../../data/analysis/analysis_wait_session.dart';
 import '../../data/connection/financial_api.dart';
 import '../../data/connection/user_snapshot_repository.dart';
@@ -9,6 +10,8 @@ import '../../data/financial_snapshot.dart';
 import '../../data/financial_snapshot_repository.dart';
 import '../../shared/design/floating_notice.dart';
 import '../overview/home_calculation.dart';
+import '../../data/analysis/recurring_candidate_seen_store.dart';
+import '../planning/recurring_candidate_store.dart';
 import 'analysis_wait_screen.dart';
 import 'connection_flow_controller.dart';
 import 'connection_presentation_policy.dart';
@@ -27,6 +30,7 @@ class ConnectionFlow extends StatefulWidget {
   /// 2026-10-27: [onFinished]는 01-2가 보여 준 스냅샷과 '나중에 확인하고 홈으로'를 골랐는지(deferred)를 받는다.
   /// 2026-11-04: [startAnalysis]가 있으면 01-2 '계산하기' 뒤 첫 분석 대기 화면을 거쳐 [onFinished]로 간다.
   /// 없으면 바로 [onFinished]다.
+  /// 2026-12-15: [analysisApi]는 분석 완료 화면의 '확인하기'(반복 후보 목록)에서 저장된 AI 의미 결과를 조회한다.
   const ConnectionFlow({
     super.key,
     required this.repository,
@@ -38,6 +42,7 @@ class ConnectionFlow extends StatefulWidget {
     this.devEntry,
     this.userName,
     this.startAnalysis,
+    this.analysisApi,
   });
 
   final UserFinancialRepository repository;
@@ -50,6 +55,7 @@ class ConnectionFlow extends StatefulWidget {
   final Widget? devEntry;
   final String? userName;
   final AnalysisWaitStarter? startAnalysis;
+  final AnalysisApi? analysisApi;
 
   /// 2026-10-22: 흐름 상태 객체를 반환한다.
   @override
@@ -166,6 +172,8 @@ class _ConnectionFlowState extends State<ConnectionFlow> {
     onSessionInvalid: widget.onSessionInvalid,
     onSnapshot: _controller.adoptSnapshot,
     startAnalysis: widget.startAnalysis,
+    analysisApi: widget.analysisApi,
+    policy: widget.policy,
     userName: widget.userName,
   );
 
@@ -194,6 +202,7 @@ class _ReviewHost extends StatefulWidget {
   /// 세션 무효 [onSessionInvalid]로 만든다.
   /// 2026-10-28: 월급 설정에서 새 Snapshot을 받으면 [onSnapshot]으로 알린다. [random]은 작업 키 난수다.
   /// 2026-11-04: [startAnalysis]가 있으면 '계산하기' 뒤 분석 대기 화면을 연다. [userName]은 그 제목의 이름이다.
+  /// 2026-12-15: 분석 완료 화면의 반복 후보 목록은 [policy]·[analysisApi]로 만든 저장 연결을 쓴다.
   const _ReviewHost({
     required this.repository,
     required this.snapshot,
@@ -201,8 +210,10 @@ class _ReviewHost extends StatefulWidget {
     required this.onFinished,
     required this.onSessionInvalid,
     required this.onSnapshot,
+    required this.policy,
     this.random,
     this.startAnalysis,
+    this.analysisApi,
     this.userName,
   });
 
@@ -215,6 +226,8 @@ class _ReviewHost extends StatefulWidget {
   final ValueChanged<FinancialSnapshot> onSnapshot;
   final Random? random;
   final AnalysisWaitStarter? startAnalysis;
+  final ConnectionPresentationPolicy policy;
+  final AnalysisApi? analysisApi;
   final String? userName;
 
   /// 2026-10-27: 01-2 상태 객체를 반환한다.
@@ -296,6 +309,8 @@ class _ReviewHostState extends State<_ReviewHost> {
 
   /// 2026-11-04: 01-2 '계산하기'. 분석 추적이 있으면 지금 스냅샷으로 분석 대기 화면을 열고, 그 화면의 '다음'에서
   /// 01-3으로 간다. 대기 화면에서 뒤로 가면 01-2로 돌아오며 추적은 폐기한다.
+  /// 2026-12-15: 대기 화면의 '확인하기'는 분석한 스냅샷으로 반복 후보 목록을 연다. 등록·제외로 받은 새 Snapshot은 01-2와
+  /// 01-3에 그대로 쓴다.
   void _calculate() {
     final start = widget.startAnalysis;
     final snapshot = _snapshot;
@@ -308,7 +323,19 @@ class _ReviewHostState extends State<_ReviewHost> {
         builder: (_) => AnalysisWaitHost(
           session: () => start(snapshot),
           userName: widget.userName,
-          onNext: () => widget.onFinished(snapshot, deferred: false),
+          candidates: !recurringRegistrationReleased
+              ? null
+              : () => RecurringCandidateStore(
+                  writer: (
+                    repository: widget.repository,
+                    policy: widget.policy,
+                    onSessionInvalid: widget.onSessionInvalid,
+                    onSnapshot: _adopt,
+                  ),
+                  api: widget.analysisApi,
+                  seen: DeviceRecurringSeenStore(),
+                )..update(snapshot),
+          onNext: () => widget.onFinished(_snapshot, deferred: false),
         ),
       ),
     );

@@ -10,6 +10,11 @@ import '../../shared/design/ko_text.dart';
 import '../../shared/design/payse_tokens.dart';
 import '../../shared/design/primary_button.dart';
 import '../../shared/design/secondary_button.dart';
+import '../../shared/design/underlined_text.dart';
+import '../../data/analysis/recurring_candidates.dart'
+    show RecurringCandidatesReady;
+import '../planning/recurring_candidate_store.dart';
+import '../planning/recurring_candidates_screen.dart';
 import 'analysis_illustration.dart';
 import 'connection_page.dart';
 
@@ -51,18 +56,24 @@ const int _bandRiseMs = 320;
 class AnalysisWaitScreen extends StatefulWidget {
   /// 2026-11-04: 분석 상태 [state], 사용자가 누른 '다시 시도' [onRetry], 끝난 뒤 '다음' [onNext],
   /// 제목의 사용자 이름 [userName](없으면 이름 없이)으로 만든다.
+  /// 2026-12-15: [onReview]가 있으면 반복 후보 줄 끝에 '확인하기'를 둔다(A-1). 목록을 연 뒤의 후보 수는 [candidates]의 아직
+  /// 등록·제외하지 않은 후보 수이며, 0개가 되면 그 줄을 지운다.
   const AnalysisWaitScreen({
     super.key,
     required this.state,
     required this.onRetry,
     required this.onNext,
     this.userName,
+    this.candidates,
+    this.onReview,
   });
 
   final ValueListenable<AnalysisWaitState> state;
   final VoidCallback onRetry;
   final VoidCallback onNext;
   final String? userName;
+  final RecurringCandidateStore? candidates;
+  final VoidCallback? onReview;
 
   /// 2026-11-04: 순환·결과 등장 상태 객체를 반환한다.
   @override
@@ -233,9 +244,14 @@ class _AnalysisWaitScreenState extends State<AnalysisWaitScreen>
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 192),
-              child: finished == null
-                  ? _WaitLine(text: waitText, fade: fade)
-                  : _results(finished),
+              child: switch ((finished, widget.candidates)) {
+                (null, _) => _WaitLine(text: waitText, fade: fade),
+                (final done?, null) => _results(done),
+                (final done?, final store?) => ListenableBuilder(
+                  listenable: store,
+                  builder: (context, _) => _results(done),
+                ),
+              },
             ),
           ),
         ],
@@ -301,7 +317,9 @@ class _AnalysisWaitScreenState extends State<AnalysisWaitScreen>
   /// 2026-11-04: 끝난 결과 [result]의 그림 장면을 반환한다.
   static AnalysisArt _finishedArt(AnalysisFinished result) {
     if (!result.interpreted) return AnalysisArt.unfinished;
-    return result.candidateCount == 0 ? AnalysisArt.empty : AnalysisArt.done;
+    return result.candidateCount + result.otherCount == 0
+        ? AnalysisArt.empty
+        : AnalysisArt.done;
   }
 
   /// 결과 세 줄을 반환한다. 후보 0개(F)와 분석을 마치지 못함(G)을 다른 줄로 보인다.
@@ -310,14 +328,37 @@ class _AnalysisWaitScreenState extends State<AnalysisWaitScreen>
   /// @usedBy _AnalysisWaitScreenState.build
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
   Widget _results(AnalysisFinished result) {
-    final count = result.candidateCount;
+    final store = widget.candidates;
+    final open = store?.openCount;
+    final count = open ?? result.candidateCount;
+    final others = switch (store?.value) {
+      RecurringCandidatesReady(:final items) => items.length - count,
+      _ => result.otherCount,
+    };
+    final cleared =
+        open == 0 &&
+        others == 0 &&
+        result.candidateCount + result.otherCount > 0;
+    final review = widget.onReview;
     final (detail, action) = switch (result.outcome) {
       AnalysisOutcome.interpreted => (null, null),
       AnalysisOutcome.failed => ('내용 분석은 마치지 못했어요.', '다시 시도'),
       AnalysisOutcome.outcomeUnknown => ('분석 결과를 확인하지 못했어요.', '다시 시도'),
       AnalysisOutcome.expired => ('이전 요청이 만료됐어요.', '다시 분석'),
     };
-    final candidate = count == 0 && result.interpreted
+    final candidate = count == 0 && others > 0 && action == null
+        ? _ResultRow(
+            key: const ValueKey('analysis-row-candidates'),
+            kind: AnalysisMarkKind.lens,
+            title: '매달 반복되는 지출이 있어요',
+            trailing: review == null
+                ? null
+                : _ReviewLink(
+                    label: '${formatKrwDigits(others)}개 보기',
+                    onTap: review,
+                  ),
+          )
+        : count == 0 && result.interpreted
         ? const _ResultRow(
             key: ValueKey('analysis-row-candidates'),
             kind: AnalysisMarkKind.lens,
@@ -331,13 +372,15 @@ class _AnalysisWaitScreenState extends State<AnalysisWaitScreen>
                 ? '반복 후보를 확인하지 못했어요'
                 : '반복 후보 ${formatKrwDigits(count)}개를 찾았어요',
             detail: detail,
-            trailing: action == null
-                ? null
-                : SecondaryButton(
+            trailing: action != null
+                ? SecondaryButton(
                     key: const ValueKey('analysis-retry'),
                     label: action,
                     onPressed: () => _retry(result),
-                  ),
+                  )
+                : review != null && count > 0
+                ? _ReviewLink(label: '확인하기', onTap: review)
+                : null,
           );
     final rows = [
       _ResultRow(
@@ -345,7 +388,7 @@ class _AnalysisWaitScreenState extends State<AnalysisWaitScreen>
         kind: AnalysisMarkKind.sheet,
         title: '거래 ${formatKrwDigits(result.transactionCount)}건을 확인했어요',
       ),
-      candidate,
+      if (!cleared) candidate,
       const _ResultRow(
         key: ValueKey('analysis-row-calculation'),
         kind: AnalysisMarkKind.calculation,
@@ -483,6 +526,49 @@ class _ResultRow extends StatelessWidget {
   }
 }
 
+/// 2026-12-15: 반복 후보 줄 끝의 '확인하기 ›'(14/600 밑줄, 누름 영역 48).
+class _ReviewLink extends StatelessWidget {
+  /// 2026-12-15: 누름 [onTap]으로 만든다.
+  const _ReviewLink({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  /// 2026-12-15: 글자 단추를 반환한다.
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: const ValueKey('analysis-review'),
+        onTap: onTap,
+        child: SizedBox(
+          height: PayseSize.touchMin,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              UnderlinedText(
+                label,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: PayseColors.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 2),
+              const Icon(
+                Icons.chevron_right,
+                size: 16,
+                color: PayseColors.textPrimary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 결과 확인 불가(G-1a)의 다시 시도 확인 창. '다시 분석하기'를 누르면 true다. 비용은 사용자에게 청구되는
 /// 비용이 아니므로 말하지 않는다.
 ///
@@ -553,16 +639,20 @@ Future<bool> _confirmDuplicateRetry(BuildContext context) async {
 /// 돌아오면 다시 확인한다. '다음'은 기기 기록을 지운 뒤 [onNext]로 간다. 떠나면 추적을 폐기한다(서버 작업은 취소하지 않음).
 class AnalysisWaitHost extends StatefulWidget {
   /// 2026-11-05: 추적 시작 [session], 제목 이름 [userName], 끝난 뒤 '다음' [onNext]로 만든다.
+  /// 2026-12-15: [candidates]가 있으면 '확인하기'를 처음 누를 때 반복 후보 상태를 만들어(분석이 끝난 뒤라 저장된 의미 결과를
+  /// 찾는다) 04-1 목록을 연다. 이 화면을 떠나면 그 상태를 폐기한다.
   const AnalysisWaitHost({
     super.key,
     required this.session,
     required this.onNext,
     this.userName,
+    this.candidates,
   });
 
   final AnalysisWaitSession Function() session;
   final VoidCallback onNext;
   final String? userName;
+  final RecurringCandidateStore Function()? candidates;
 
   /// 2026-11-05: 추적을 보관하는 상태 객체를 반환한다.
   @override
@@ -584,12 +674,22 @@ class _AnalysisWaitHostState extends State<AnalysisWaitHost> {
     _lifecycle;
   }
 
+  RecurringCandidateStore? _candidates;
+
   /// 2026-11-05: 수명 감시와 추적을 폐기한다.
   @override
   void dispose() {
     _lifecycle.dispose();
     _session.dispose();
+    _candidates?.dispose();
     super.dispose();
+  }
+
+  /// 2026-12-15: 반복 후보 상태를 (처음이면 만들어) 04-1 목록을 연다.
+  void _review(RecurringCandidateStore Function() create) {
+    final store = _candidates ??= create();
+    setState(() {});
+    openRecurringCandidates(context, store: store);
   }
 
   /// 2026-11-05: 기기 기록을 지우고 다음 화면으로 간다.
@@ -605,5 +705,10 @@ class _AnalysisWaitHostState extends State<AnalysisWaitHost> {
     onRetry: _session.retry,
     onNext: _next,
     userName: widget.userName,
+    candidates: _candidates,
+    onReview: switch (widget.candidates) {
+      final create? => () => _review(create),
+      null => null,
+    },
   );
 }

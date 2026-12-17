@@ -68,6 +68,13 @@ class AssembledFinancialRepository implements UserFinancialRepository {
     WriteContext write,
   ) async => _afterWrite(await inner.createObligation(obligation, write));
 
+  /// 2026-12-15: POST /recurring-decisions 뒤 새 Snapshot을 합친다.
+  @override
+  Future<FinancialOutcome<WriteSuccess>> decideRecurring(
+    RecurringDecisionInput decision,
+    WriteContext write,
+  ) async => _afterWrite(await inner.decideRecurring(decision, write));
+
   /// 2026-11-03: PATCH /obligations/{id} 뒤 새 Snapshot을 합친다.
   @override
   Future<FinancialOutcome<WriteSuccess>> updateObligation(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:payse_calculation/payse_calculation.dart' as calc;
 
+import '../data/analysis/analysis_api.dart';
 import '../data/coachmark_record_store.dart';
 import '../data/salary_notice_api.dart';
 import '../data/connection/transaction_history.dart';
@@ -19,6 +20,8 @@ import '../features/overview/salary_notice.dart';
 import '../features/overview/slide_switch.dart';
 import '../features/my_info/my_info_screen.dart';
 import '../features/planning/plan_screen.dart';
+import '../data/analysis/recurring_candidate_seen_store.dart';
+import '../features/planning/recurring_candidate_store.dart';
 import '../shared/design/payse_tokens.dart';
 import 'logout_action.dart';
 
@@ -40,6 +43,7 @@ class AppShell extends StatefulWidget {
   /// 저장할 수 없다.
   /// 2026-11-01: [salaryNotices]는 이 세션의 월급 입금 확인 안내 접힘 상태(서버 회차 기록·세션 접기)다. 없으면 안내를 펼친 채
   /// 보인다. 홈 안내의 '월급 정보 확인'은 [accountsWriter]로 저장한다.
+  /// 2026-12-15: [analysisApi]는 반복 후보의 저장된 AI 의미 결과 조회다. 없으면 모든 후보를 해석하지 못한 후보로 보인다.
   const AppShell({
     super.key,
     required this.snapshot,
@@ -58,6 +62,7 @@ class AppShell extends StatefulWidget {
     this.userName,
     this.appVersion,
     this.onChangePin,
+    this.analysisApi,
   });
 
   final FinancialSnapshot snapshot;
@@ -82,6 +87,7 @@ class AppShell extends StatefulWidget {
   /// 2026-11-03: 내 정보 탭의 로그인한 사용자 이름(없으면 이름 줄 없음)과 설치된 앱 버전 읽기(없으면 버전 줄 없음).
   final String? userName;
   final AppVersionReader? appVersion;
+  final AnalysisApi? analysisApi;
 
   /// 2026-11-04: 내 정보의 앱 비밀번호 바꾸기 열기(#213). 없으면 줄을 두지 않는다.
   final Future<bool> Function(BuildContext context)? onChangePin;
@@ -128,7 +134,19 @@ class _AppShellState extends State<AppShell> {
     onRefresh: widget.onPullRefresh,
     onShowPeriod: _showPeriod,
     onShowPlan: _showPlan,
+    recurring: _recurring,
   );
+
+  /// 2026-12-15: 계획 탭·후보 목록이 함께 보는 반복 후보 상태. 저장 연결이 없거나 등록 기능 공개 전이면 null이다.
+  late final RecurringCandidateStore? _recurring = switch (widget
+      .accountsWriter) {
+    final writer? when recurringRegistrationReleased => RecurringCandidateStore(
+      writer: writer,
+      api: widget.analysisApi,
+      seen: DeviceRecurringSeenStore(),
+    ),
+    _ => null,
+  };
 
   /// 2026-11-03: 계획 탭으로 열 안쪽 탭 요청.
   final PlanFocus _planFocus = PlanFocus();
@@ -160,6 +178,7 @@ class _AppShellState extends State<AppShell> {
     _state.dispose();
     _accountsTab.dispose();
     _planFocus.dispose();
+    _recurring?.dispose();
     super.dispose();
   }
 
@@ -287,6 +306,7 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     widget.salaryNotices?.addListener(_onSalaryNotices);
+    _recurring?.update(widget.snapshot, history: widget.history);
   }
 
   /// 2026-11-01: 급여 안내 상태 변화를 화면에 반영한다.
@@ -307,6 +327,7 @@ class _AppShellState extends State<AppShell> {
     if (!identical(oldWidget.snapshot, widget.snapshot)) {
       _calculation = computeHomeCalculation(widget.snapshot);
     }
+    _recurring?.update(widget.snapshot, history: widget.history);
     final next = (calculation: _calculation, history: widget.history);
     if (!identical(_state.value.calculation, next.calculation) ||
         !identical(_state.value.history, next.history)) {

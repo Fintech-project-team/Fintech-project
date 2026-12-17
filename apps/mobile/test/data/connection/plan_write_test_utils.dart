@@ -233,5 +233,16 @@ class FlakyRepository implements UserFinancialRepository {
   ], () => inner.cancelReserve(reserveId, detach, write));
 
   @override
+  Future<FinancialOutcome<WriteSuccess>> decideRecurring(
+    RecurringDecisionInput decision,
+    WriteContext write,
+  ) => _apply(
+    'recurring-decision',
+    write,
+    decision.toJson(),
+    () => inner.decideRecurring(decision, write),
+  );
+
+  @override
   void close() => inner.close();
 }
