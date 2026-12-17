@@ -160,6 +160,12 @@ class _Pages implements UserFinancialRepository {
   ) => throw UnimplementedError();
 
   @override
+  Future<FinancialOutcome<WriteSuccess>> decideRecurring(
+    RecurringDecisionInput decision,
+    WriteContext write,
+  ) => throw UnimplementedError();
+
+  @override
   void close() {}
 }
 

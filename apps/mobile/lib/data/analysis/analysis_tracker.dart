@@ -8,6 +8,8 @@ import 'analysis_api.dart';
 import 'analysis_job_store.dart';
 import 'analysis_wait_session.dart';
 import 'recurring_analysis_input.dart';
+import 'recurring_candidates.dart'
+    show RecurringRegisterBlock, decidedCandidateKeys, recurringRegisterBlock;
 import 'recurring_source.dart';
 
 /// 2026-11-05: 상태 조회 간격(docs/analysis-protocol.md §3). queued는 약 3초, Prefer: wait를 지원하지 않아 running이
@@ -57,6 +59,7 @@ class AnalysisTracker implements AnalysisWaitSession {
   int _generation = 0;
   int _epoch = 0;
   int _candidateCount = 0;
+  int _otherCount = 0;
   bool _incomplete = false;
   bool _ready = false;
   bool _paused = false;
@@ -103,7 +106,15 @@ class AnalysisTracker implements AnalysisWaitSession {
       _emit();
       return;
     }
-    _candidateCount = plan.detection.candidates.length;
+    final decided = decidedCandidateKeys(_snapshot);
+    final open = [
+      for (final c in plan.detection.candidates)
+        if (!decided.contains(c.key)) c,
+    ];
+    _candidateCount = open
+        .where((c) => recurringRegisterBlock(c) == RecurringRegisterBlock.none)
+        .length;
+    _otherCount = open.length - _candidateCount;
     _incomplete = plan.notAnalyzed.isNotEmpty;
     final known = {
       if (resumed)
@@ -544,6 +555,7 @@ class AnalysisTracker implements AnalysisWaitSession {
     _state.value = AnalysisFinished(
       transactionCount: _transactionCount,
       candidateCount: _candidateCount,
+      otherCount: _otherCount,
       outcome: outcome,
     );
   }

@@ -568,6 +568,7 @@ class _PayseAppState extends State<PayseApp> with WidgetsBindingObserver {
         onSessionInvalid: _onFinancialSessionInvalid,
       ),
       pending: (userId) async => await _analysisJobs.read(userId) != null,
+      api: api,
     );
   }
 

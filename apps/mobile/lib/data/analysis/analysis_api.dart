@@ -89,14 +89,71 @@ final class AnalysisJobStatus {
   }
 }
 
-/// 2026-11-05: 결과 조회 응답(queryResponse)의 현재 사용 자격. 해석 본문은 이 단계에서 화면에 쓰지 않는다.
+/// 2026-12-15: 결과 본문 items의 반복 의미 하나(apps/ai/contracts/recurringMeaning.output.schema.json). 금액·일자는 없다.
+/// [status]는 candidate·unknown, [value]는 의미 코드(unknown이면 null), [reasonCode]는 판단 사유,
+/// [evidenceIds]는 AI가 근거로 든 거래 ID다. AI가 지은 이름(name)은 화면에 쓰지 않아 읽지 않는다.
+final class AnalysisMeaningItem {
+  /// 2026-12-15: 응답 항목 하나의 필드로 만든다.
+  AnalysisMeaningItem({
+    required this.itemKey,
+    required this.status,
+    required this.value,
+    required this.reasonCode,
+    required this.reason,
+    required Iterable<String> evidenceIds,
+  }) : evidenceIds = List.unmodifiable(evidenceIds);
+
+  final String itemKey;
+  final String status;
+  final String? value;
+  final String reasonCode;
+  final String reason;
+  final List<String> evidenceIds;
+
+  /// 2026-12-15: items 원소 [item]의 interpretation을 읽는다(apps/api/testing/protocol/fixtures/http-examples.json).
+  /// 필수 필드가 없거나 형식이 다르면 null이다.
+  static AnalysisMeaningItem? fromJson(Object? item) {
+    final json = item is Map ? item['interpretation'] : null;
+    if (json is! Map) return null;
+    final meaning = json['meaning'];
+    final evidence = json['evidenceTransactionIds'];
+    if (json['itemKey'] is! String ||
+        json['reason'] is! String ||
+        meaning is! Map ||
+        evidence is! List ||
+        evidence.any((id) => id is! String)) {
+      return null;
+    }
+    final status = meaning['status'];
+    final value = meaning['value'];
+    final reasonCode = meaning['reasonCode'];
+    if ((status != 'candidate' && status != 'unknown') ||
+        (value != null && value is! String) ||
+        reasonCode is! String) {
+      return null;
+    }
+    return AnalysisMeaningItem(
+      itemKey: json['itemKey'] as String,
+      status: status as String,
+      value: value as String?,
+      reasonCode: reasonCode,
+      reason: json['reason'] as String,
+      evidenceIds: evidence.cast<String>(),
+    );
+  }
+}
+
+/// 2026-11-05: 결과 조회 응답(queryResponse)의 현재 사용 자격.
+/// 2026-12-15: 결과 본문 items의 반복 의미 [items]를 더했다. 본문이 없으면 빈 목록이다.
 final class AnalysisQueryResult {
   /// 2026-11-05: 결과 자격 [availability]로 만든다.
-  const AnalysisQueryResult(this.availability);
+  const AnalysisQueryResult(this.availability, {this.items = const []});
 
   final AnalysisAvailability availability;
+  final List<AnalysisMeaningItem> items;
 
   /// 2026-11-05: queryResponse JSON [json]을 읽는다. 계약 버전·자격 값이 다르면 null이다.
+  /// 2026-12-15: result가 있는데 items 형식이 다르면 null이다.
   static AnalysisQueryResult? fromJson(Map<String, Object?> json) {
     if (json['contractVersion'] != _contract || json['context'] is! Map) {
       return null;
@@ -105,7 +162,17 @@ final class AnalysisQueryResult {
       AnalysisAvailability.values,
       json['resultAvailability'],
     );
-    return availability == null ? null : AnalysisQueryResult(availability);
+    if (availability == null) return null;
+    final result = json['result'];
+    if (result == null) return AnalysisQueryResult(availability);
+    final raw = result is Map ? result['items'] : null;
+    if (raw is! List) return null;
+    final items = [for (final item in raw) AnalysisMeaningItem.fromJson(item)];
+    if (items.contains(null)) return null;
+    return AnalysisQueryResult(
+      availability,
+      items: List.unmodifiable(items.cast<AnalysisMeaningItem>()),
+    );
   }
 }
 

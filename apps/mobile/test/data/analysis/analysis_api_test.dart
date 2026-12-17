@@ -96,6 +96,25 @@ void main() {
     }
   });
 
+  test('public query examples carry the recurring meaning items', () {
+    final candidate = AnalysisQueryResult.fromJson(
+      _example('available_candidate'),
+    )!.items.single;
+    expect(
+      (candidate.itemKey, candidate.status, candidate.value),
+      ('recurring-item', 'candidate', 'telecom'),
+    );
+    expect(candidate.evidenceIds, hasLength(3));
+    final unknown = AnalysisQueryResult.fromJson(_example('available_unknown'))!
+        .items
+        .single;
+    expect(
+      (unknown.status, unknown.value, unknown.reasonCode),
+      ('unknown', null, 'insufficient_evidence'),
+    );
+    expect(AnalysisQueryResult.fromJson(_example('missing'))!.items, isEmpty);
+  });
+
   test('unknown states, missing permits and other contracts are rejected', () {
     final running = {..._example('running')};
     expect(AnalysisJobStatus.fromJson({...running, 'state': 'paused'}), isNull);

@@ -13,6 +13,7 @@ import 'composition_bar.dart';
 import 'cycle_moon.dart';
 import 'home_calculation.dart';
 import 'home_skeleton.dart';
+import '../planning/recurring_entry_row.dart';
 import 'overview_links.dart';
 import 'overview_pages.dart' show openCalculation;
 import 'salary_notice.dart';
@@ -235,6 +236,8 @@ class _HomeReady extends StatelessWidget {
                       actionKey: const ValueKey('home-refresh-retry'),
                       onAction: onReload,
                     ),
+                  if (links?.recurring case final recurring?)
+                    RecurringHomeBand(store: recurring),
                   _padded(
                     _CycleLine(
                       cycle: result.salaryCycle,

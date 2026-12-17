@@ -21,6 +21,7 @@ import 'obligation_edit.dart' show obligationFacts;
 import 'obligation_edit_screen.dart';
 import 'plan_period_sheet.dart';
 import 'plan_periods.dart';
+import 'recurring_entry_row.dart';
 import 'reserve_edit_screen.dart';
 
 /// 2026-11-02: 하단 '계획' 탭(29-3, 읽기 전용). 안쪽 탭 '예정 지출 / 남겨둘 돈'. 예정 지출은 위에서 기간(월급 기간 또는 달력 월)을
@@ -29,6 +30,7 @@ import 'reserve_edit_screen.dart';
 /// 기간·펼침·스크롤을 유지한다.
 /// 2026-11-03: 저장 연결이 있으면 기간 아래 '예정 지출 추가'와, 직접 만든 예정 지출·저장된 반복 회차 행의 수정 진입을 둔다(29-5a).
 /// 카드 청구 행은 지금처럼 카드 결제 상세로 간다.
+/// 2026-12-15: 기간 아래에 확인할 반복 지출 후보가 있으면 '반복 지출 후보' 줄을 둔다(04-1, 후보가 없거나 못 만들면 줄 없음).
 class PlanScreen extends StatefulWidget {
   /// 2026-11-02: 화면 사이 연결 [links](현재 계산·받은 거래·새로고침)로 만든다.
   /// 2026-11-03: [focus]가 알리면 그 안쪽 탭을 지금 월급 기간·맨 위로 연다(홈 행·계산 내역에서 들어올 때만).
@@ -384,6 +386,8 @@ class _PlanScreenState extends State<PlanScreen> {
             },
           ),
         ),
+        if (widget.links.recurring case final store?)
+          SliverToBoxAdapter(child: RecurringEntryRow(store: store)),
         if (widget.links.writer != null)
           SliverToBoxAdapter(
             child: Padding(
