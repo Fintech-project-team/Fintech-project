@@ -411,12 +411,13 @@ class _CodeScreenState extends State<CodeScreen> {
   /// @created 2026-10-21
   /// @usedBy _CodeScreenState._page
   /// @modified 2026-12-01 - 문구를 UX 라이팅 기준(docs/ux-writing.md)에 맞춤
+  /// @modified 2026-12-03 - 서비스 불가·연결 실패는 인증 전용 문구로(#275)
   String? _errorText() => switch (_vm.status) {
     CodeStatus.rejected => '인증번호가 맞지 않아요.',
     CodeStatus.invalidInput => '입력한 정보를 다시 확인해 주세요.',
     CodeStatus.rateLimited =>
       '여러 번 틀려서 잠시 멈췄어요. ${_wait(_vm.retryRemaining)} 후 다시 시도해 주세요.',
-    CodeStatus.unavailable => connectionFailedMessage,
+    CodeStatus.unavailable => codeUnavailableMessage,
     CodeStatus.resultUnknown =>
       '로그인 결과를 확인하지 못했어요. 이미 로그인됐을 수 있어요.'
           '${kReleaseMode ? '' : '\n(테스트 환경) 다시 시도해도 안 되면 담당자에게 로그인 종료를 요청해 주세요.'}',

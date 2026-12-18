@@ -5,6 +5,8 @@ import 'package:payse/data/auth/auth_repository.dart';
 import 'package:payse/data/auth/credential_stores.dart';
 import 'package:payse/data/auth/fake_auth_repository.dart';
 import 'package:payse/data/http/api_transport.dart';
+import 'package:payse/features/auth/auth_view_models.dart'
+    show codeUnavailableMessage, logoutFailedMessage;
 
 import 'app_test_utils.dart';
 
@@ -89,6 +91,28 @@ void main() {
     expect(find.textContaining('보안 연결을 확인하지 못했어요'), findsOneWidget);
     expect(find.byKey(const ValueKey('logout-button')), findsOneWidget);
   });
+
+  for (final (name, outcome) in <(String, AuthOutcome<void>)>[
+    (
+      'not sent',
+      AuthNetworkFailure<void>(
+        const ApiTransportException(ApiFailureKind.notSent, 'refused'),
+      ),
+    ),
+    ('unavailable', const AuthUnavailable<void>()),
+  ]) {
+    testWidgets(
+      '#275 $name logout failure names logout, not a vague connection',
+      (tester) async {
+        final (sessions, pins, _) = await _logoutFromHome(tester, outcome);
+        expect(await sessions.read(), isNotNull, reason: '종료 확인 전에는 토큰 유지');
+        expect(await pins.hasPin(), isTrue);
+        expect(find.text(logoutFailedMessage), findsOneWidget);
+        expect(find.text(codeUnavailableMessage), findsNothing);
+        expect(find.textContaining('연결하지 못했어요'), findsNothing);
+      },
+    );
+  }
 
   testWidgets('no on the confirm dialog keeps everything', (tester) async {
     final (sessions, pins, auth) = await signedInStores();

@@ -374,6 +374,7 @@ class _PayseAppState extends State<PayseApp> with WidgetsBindingObserver {
 
   /// 2026-11-02: 내 정보의 로그아웃. 서버 세션 종료가 확인(성공 또는 이미 무효)된 뒤에만 기기의 세션·PIN을 지우고 첫 화면으로 간다.
   /// 종료 요청이 실패하면 토큰을 그대로 두고 안내 문구를 반환한다(api-contract §2). 약관 동의와 기기 인증서(mTLS) 키·인증서는 지우지 않는다.
+  /// 2026-12-03: 종료 실패 안내를 인증번호 화면과 나눠 로그아웃 전용 문구로 바꿨다(#275).
   Future<String?> _logout() async {
     final StoredSession? stored;
     try {
@@ -391,7 +392,7 @@ class _PayseAppState extends State<PayseApp> with WidgetsBindingObserver {
                 ConnectionProblem.secureConnection:
           return secureConnectionMessage;
         default:
-          return connectionFailedMessage;
+          return logoutFailedMessage;
       }
     }
     try {
