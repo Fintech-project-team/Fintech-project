@@ -1,0 +1,42 @@
+{
+  "id": "PAYSE-QWEN-RUNTIME-20261222",
+  "role": "data",
+  "baseCommit": "c6ccf8a5001b18caaedadf09ab23aaadd936b0f6",
+  "branch": "fix/api/qwen-runtime-latency",
+  "allowedPaths": [
+    "apps/api/src/main/java/com/payse/api/constants/ApiCodeConstants.java",
+    "apps/api/src/main/java/com/payse/api/constants/ApiFieldConstants.java",
+    "apps/api/src/main/java/com/payse/api/analysis/mapper/AnalysisRepository.java",
+    "apps/api/src/main/java/com/payse/api/analysis/service/AnalysisJobs.java",
+    "apps/api/src/main/java/com/payse/api/analysis/service/AnalysisRuntime.java",
+    "apps/api/src/main/java/com/payse/api/analysis/service/AnalysisReadiness.java",
+    "apps/api/src/main/java/com/payse/api/analysis/service/InitialAnalysisPriority.java",
+    "apps/ai/src/main/java/com/payse/ai/constants/AiConfigConstants.java",
+    "apps/ai/src/main/java/com/payse/ai/provider/qwen/QwenGateway.java",
+    "apps/ai/src/test/java/com/payse/ai/provider/qwen/QwenGatewayTest.java",
+    "apps/api/src/test/java/com/payse/api/analysis/service/QwenRuntimeTest.java",
+    "apps/api/src/test/java/com/payse/api/analysis/service/InitialAnalysisPriorityTest.java",
+    "apps/ai/tools/qwen_server.py",
+    "apps/ai/tools/qwen_control.py",
+    "apps/ai/testing/test_qwen_control.py",
+    "apps/ai/docs/qwen-server.md",
+    "apps/api/docs/analysis-api.md",
+    "apps/api/docs/llm-execution.md",
+    "apps/api/docs/gamma-live-verification.md"
+  ],
+  "acceptance": [
+    "로컬 Qwen 생성에 300초를 허용하고 실행 만료와 준비 상태를 맞춘다. 기존 공급자와 사용자 재시도 정책을 유지한다.",
+    "최초 연결의 급여·반복 후보를 서버가 검증한 경우만 일반 10건 또는 60초 묶음 대기를 생략한다. 권한과 재사용·실행 한도를 유지한다.",
+    "감마와 같은 입력으로 로컬 추론과 암호화 저장, 조회 일치와 지연을 분리 검증하고 원본 세션과 거래를 보존한다."
+  ],
+  "readBefore": [
+    "AGENTS.md",
+    "apps/api/AGENTS.md",
+    "apps/ai/AGENTS.md",
+    "docs/payse-execution-contract.md",
+    "apps/api/docs/analysis-api.md",
+    "apps/api/docs/llm-execution.md",
+    "apps/api/docs/gamma-live-verification.md",
+    "apps/ai/docs/qwen-server.md"
+  ]
+}

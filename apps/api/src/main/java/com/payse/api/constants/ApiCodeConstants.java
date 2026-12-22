@@ -237,6 +237,11 @@ public final class ApiCodeConstants {
         public static final String PARTIAL = "partial";
         public static final String CONFIRMED = "confirmed";
         public static final String IN = "in";
+        public static final String OUT = "out";
+        public static final String COMPLETE = "complete";
+        public static final String INTERNAL_TRANSFER = "internal_transfer";
+        public static final String CARD_PAYMENT = "card_payment";
+        public static final String CARD_ACCOUNT_PAIR = "card_account_pair";
         public static final String POSTED = "posted";
         public static final String NOT_CONNECTED = "not_connected";
 

@@ -1,5 +1,6 @@
 package com.payse.api.analysis.service;
 
+import com.payse.ai.constants.AiConfigConstants.Llm;
 import com.payse.ai.analysis.dto.AnalysisResult;
 import com.payse.ai.analysis.service.AnalysisService;
 import com.payse.ai.provider.ModelFactory;
@@ -11,6 +12,7 @@ import com.payse.api.constants.ApiCodeConstants;
 import com.payse.api.constants.ApiFieldConstants;
 import com.payse.api.constants.ApiMessageConstants;
 import com.payse.api.finance.error.FinancialException;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import tools.jackson.databind.node.ObjectNode;
@@ -122,6 +124,18 @@ public class AnalysisRuntime {
      */
     public ObjectNode versions() {
         return versions.deepCopy();
+    }
+
+    /**
+     * 로컬 실행은 입력 제출 후부터 시간을 센다. 대기 중 허가와 외부 호출 기한은 유지한다.
+     * @created 2026-12-22
+     * @usedBy AnalysisJobs.submit
+     */
+    Instant executionDeadline(Instant submitted, Instant standardDeadline) {
+        if (execution instanceof LocalInference) {
+            return submitted.plusSeconds(Llm.QWEN_TIMEOUT_SECONDS);
+        }
+        return standardDeadline;
     }
 
     /**
