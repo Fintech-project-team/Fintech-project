@@ -13,6 +13,7 @@ import com.payse.api.auth.dto.AuthRows;
 import com.payse.api.auth.mapper.AuthRepository;
 import com.payse.api.auth.mapper.AuthTransactions;
 import com.payse.api.constants.ApiCodeConstants;
+import com.payse.api.salary.service.SalaryCandidates;
 import com.payse.api.constants.ApiConfigConstants;
 import com.payse.api.constants.ApiFieldConstants.AnalysisDb;
 import com.payse.api.constants.ApiFieldConstants;
@@ -97,10 +98,12 @@ public final class AnalysisJobs {
      * 본문 없는 descriptor를 접수한다. recovery만 현재 입력 검증과 기존 결과 재사용을 먼저 한다.
      * @created 2026-11-01
      * @usedBy AnalysisController.accept
+     * @modified 2026-12-22 - 최초 연결의 검증된 근거에만 서버 내부 우선 처리 표시
      * @modified 2026-11-04 - 기존 잠금 안에서 주입된 대기 용량을 검사
      * @modified 2026-11-02 - 긴 식 지역변수 분리
      * @modified 2026-11-02 - 계약·업무 문자열 상수 분리
      * @modified 2026-11-02 - 용도별 상수 파일 참조·참조 개행 정리; 단일 제어문 본문 중괄호 명시
+     * @modified 2026-12-26 - 최초 급여 후보를 선택 전에도 검증
      */
     public Reply accept(String token, Supplier<JsonNode> request) {
         return authenticated(
@@ -132,7 +135,7 @@ public final class AnalysisJobs {
                     throw invalid();
                 }
 
-                validateDescriptor(session.userId(), body);
+                ObjectNode source = validateDescriptor(session.userId(), body);
                 String key = key(body);
                 String requestHash = commandHash(ApiCodeConstants.Analysis.INTAKE, null, body);
                 ObjectNode old = command(
@@ -243,6 +246,12 @@ public final class AnalysisJobs {
                     .put(AnalysisDb.ATTEMPT_COUNT, 0)
                     .put(AnalysisDb.EXECUTION_SESSION_ID, session.sessionId().toString())
                     .put(AnalysisDb.EXECUTION_EXPIRES_AT, now.plusSeconds(180).toString());
+                // 요청 필드와 지문에는 포함하지 않는다. 재조회와 재전송으로 권한을 늘릴 수 없다.
+                if (initialPriority(session.userId(), source, descriptor, null)
+                    && repository.firstConnectionBatch(session.userId(),
+                        text(body, ApiFieldConstants.Analysis.SEMANTIC_TASK_KIND))) {
+                    descriptor.put(ApiFieldConstants.Analysis.INITIAL_PRIORITY, true);
+                }
                 stored.set(ApiFieldConstants.Analysis.DETAIL, descriptor);
                 if (cachedResult != null) {
                     stored.put(AnalysisDb.SELECTED_RESULT_ID, cachedResult.toString())
@@ -308,12 +317,14 @@ public final class AnalysisJobs {
      * 사용자 입력·재시도만 접수하며 중복 요청으로 전송을 늘리지 않는다.
      * @created 2026-11-01
      * @usedBy AnalysisController.input, retry
+     * @modified 2026-12-22 - 로컬 실행 시한과 제출 시점의 우선 처리 근거 재검증
      * @modified 2026-11-02 - 긴 식 지역변수 분리
      * @modified 2026-11-02 - 계약·업무 문자열 상수 분리
      * @modified 2026-11-02 - 용도별 상수 파일 참조·참조 개행 정리; 단일 제어문 본문 중괄호 명시
      * @modified 2026-11-03 - 분석 시도와 비용 예약을 원자 접수하고 DB 원천을 별도 투영
      * @modified 2026-11-04 - 주입된 실행 상한 적용, 일반 API 기본값 유지
      * @modified 2026-11-04 - 실행 시도별 완료 신호를 등록하고 거절 시 관찰자를 정리
+     * @modified 2026-12-26 - 제출한 최초 급여 대상과 최신 근거를 재대조
      */
     public Reply submit(String token, String id, boolean retry, Supplier<JsonNode> request) {
         Submission submission = authenticated(
@@ -509,6 +520,8 @@ public final class AnalysisJobs {
                         throw conflict();
                     }
                     if (!ready(current)
+                        || (detail.path(ApiFieldConstants.Analysis.INITIAL_PRIORITY).asBoolean(false)
+                            && !initialPriority(session.userId(), source, detail, input))
                         || !clock.instant()
                             .isBefore(time(current, AnalysisDb.EXECUTION_EXPIRES_AT))) {
                         throw conflict();
@@ -541,6 +554,8 @@ public final class AnalysisJobs {
                     .put(AnalysisDb.CREATED_AT, now.toString());
                 repository.insert(ATTEMPTS, session.userId(), row);
                 runtime.reserve(attempt);
+                Instant standardDeadline = retry ? now.plusSeconds(180)
+                    : time(current, AnalysisDb.EXECUTION_EXPIRES_AT);
                 ObjectNode change = AnalysisJson.JSON.createObjectNode()
                     .put(ApiFieldConstants.Analysis.STATE, ApiCodeConstants.Analysis.RUNNING)
                     .put(AnalysisDb.INPUT_HASH, hash)
@@ -548,9 +563,7 @@ public final class AnalysisJobs {
                     .put(AnalysisDb.EXECUTION_SESSION_ID, session.sessionId().toString())
                     .put(
                         AnalysisDb.EXECUTION_EXPIRES_AT,
-                        (retry ? now.plusSeconds(180)
-                            : time(current, AnalysisDb.EXECUTION_EXPIRES_AT))
-                            .toString()
+                        runtime.executionDeadline(now, standardDeadline).toString()
                     );
                 change.putNull(AnalysisDb.FINISHED_AT)
                     .putNull(AnalysisDb.PERMIT_EXPIRES_AT)
@@ -1032,11 +1045,12 @@ public final class AnalysisJobs {
      * 접수 descriptor는 공개 거래 ID만 사용하며 클라이언트 주장만으로 대기 예외를 승인하지 않는다.
      * @created 2026-11-01
      * @usedBy accept
+     * @modified 2026-12-22 - 우선순위 판정에 같은 트랜잭션의 검증된 원천을 반환
      * @modified 2026-11-02 - 계약·업무 문자열 상수 분리
      * @modified 2026-11-02 - 용도별 상수 파일 참조
      * @modified 2026-11-02 - 긴 식 지역변수 분리; 단일 제어문 본문 중괄호 명시
      */
-    private void validateDescriptor(UUID owner, ObjectNode body) {
+    private ObjectNode validateDescriptor(UUID owner, ObjectNode body) {
         if (!Set
             .of(
                 ApiCodeConstants.Analysis.TRANSACTION_MEANING,
@@ -1110,6 +1124,33 @@ public final class AnalysisJobs {
         }
 
         evidence.descriptor(owner, source, body);
+        return source;
+    }
+
+    /**
+     * 기존 원천 확정·반복 경로를 유지하고 미확정 급여는 최초 연결에 한해 인정한다.
+     * @created 2026-12-26
+     * @usedBy accept, submit
+     */
+    private boolean initialPriority(
+        UUID owner, ObjectNode source, ObjectNode descriptor, ObjectNode input
+    ) {
+        if (InitialAnalysisPriority.eligible(source, descriptor)) {
+            return true;
+        }
+        JsonNode items = descriptor.path(ApiFieldConstants.Analysis.ITEMS);
+        String kind = descriptor.path(ApiFieldConstants.Analysis.SEMANTIC_TASK_KIND).asString("");
+        String trigger = descriptor.path(ApiFieldConstants.Analysis.TRIGGER_KIND).asString("");
+        if (!ApiCodeConstants.Analysis.TRIGGER_A.equals(trigger)
+            || !ApiCodeConstants.Analysis.TRANSACTION_MEANING.equals(kind)
+            || items.isEmpty() || items.size() > SalaryCandidates.LIMIT) {
+            return false;
+        }
+        var candidates = finances.salaryReceipts().candidates(owner, source);
+        return candidates.matches(items, false)
+            && (input == null || candidates.matches(
+                input.path(ApiFieldConstants.Analysis.ITEMS), true
+            ));
     }
 
     /**
@@ -1271,6 +1312,7 @@ public final class AnalysisJobs {
      * 만료·결과 불명을 구분하고 옛 토큰이나 자동 재호출로 처리를 재개하지 않는다.
      * @created 2026-11-01
      * @usedBy status, submit
+     * @modified 2026-12-22 - 서버가 판정한 최초 연결 우선 항목에만 묶음 대기 생략
      * @modified 2026-11-02 - 계약·업무 문자열 상수 분리
      * @modified 2026-11-02 - 용도별 상수 파일 참조·참조 개행 정리; 단일 제어문 본문 중괄호 명시
      */
@@ -1300,9 +1342,9 @@ public final class AnalysisJobs {
      * @modified 2026-11-02 - 용도별 상수 파일 참조·참조 개행 정리
      */
     private boolean ready(ObjectNode job) {
-        return job.path(ApiFieldConstants.Analysis.DETAIL)
-            .path(ApiFieldConstants.Analysis.ITEMS)
-            .size() >= 10
+        JsonNode detail = job.path(ApiFieldConstants.Analysis.DETAIL);
+        return detail.path(ApiFieldConstants.Analysis.INITIAL_PRIORITY).asBoolean(false)
+            || detail.path(ApiFieldConstants.Analysis.ITEMS).size() >= 10
             || !clock.instant().isBefore(time(job, AnalysisDb.ACCEPTED_AT).plusSeconds(60));
     }
 

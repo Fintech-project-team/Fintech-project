@@ -253,8 +253,15 @@ public final class ApiConfigConstants {
      * @created 2026-11-02
      * @usedBy BootstrapSecurityConfiguration, FinancialController, FinancialCursor,
      *     FinancialHttpInput
+     * @modified 2026-12-26 - 급여 확인 연동 규격 분리
      */
     public static final class Finance {
+
+        // 급여 수령 확인
+        public static final String SALARY_RECEIPTS_PATH = "/salary-receipt-confirmations";
+        public static final String SALARY_RECEIPT_PATH = "/salary-receipt-confirmations/{payMonth}";
+        public static final String SALARY_VERSION = "PAYSE-SALARY-RECEIPT-1";
+
         // 경로
         public static final String SNAPSHOT_PATH = "/snapshot";
         public static final String TRANSACTIONS_PATH = "/transactions";

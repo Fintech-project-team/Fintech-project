@@ -43,6 +43,50 @@ public class AnalysisRepository {
     }
 
     /**
+     * 현재 연결 전체의 한 번의 동의와 급여 우선 접수 또는 반복 접수 이력을 확인한다.
+     * 같은 사용자 잠금 아래에서 접수 행을 넣기 직전에 검사한다.
+     * @created 2026-12-22
+     * @usedBy AnalysisJobs.accept
+     * @modified 2026-12-26 - 일반 거래와 최초 급여 우선권을 분리
+     */
+    public boolean firstConnectionBatch(UUID owner, String kind) {
+        requireOwner(owner);
+        var query = entityManager.createNativeQuery("""
+            WITH connected AS (
+                SELECT id, consented_at
+                FROM payse.institution_links
+                WHERE user_id = ?1 AND disconnected_at IS NULL
+            )
+            SELECT EXISTS (
+                SELECT 1 FROM payse.write_receipts r
+                WHERE r.user_id = ?1 AND r.action = 'POST /institution-links'
+                  AND EXISTS (SELECT 1 FROM connected)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM connected c
+                      WHERE NOT EXISTS (
+                          SELECT 1 FROM jsonb_array_elements(r.before_after->'changes') e
+                          WHERE e->>'resource' = 'institutionLink' AND e->>'id' = cast(c.id as text)
+                            AND e->'before' = cast('null' as jsonb)
+                      )
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM payse.analysis_jobs j
+                      WHERE j.user_id = ?1 AND j.semantic_kind = ?2
+                        AND j.accepted_at >= (SELECT min(consented_at) FROM connected)
+                        AND (
+                          j.semantic_kind <> 'transactionMeaning'
+                          OR j.detail IS NULL
+                          OR j.detail->>'initialPriority' = 'true'
+                        )
+                  )
+            )
+            """);
+        return Boolean.TRUE.equals(query.setParameter(1, owner)
+            .setParameter(2, kind)
+            .getSingleResult());
+    }
+
+    /**
      * 명시한 사용자와 검증된 필드 조건으로만 조회한다. 조건값은 바인딩한다.
      * @created 2026-11-01
      * @usedBy one, AnalysisJobs, AnalysisResults

@@ -18,6 +18,8 @@ MODEL_SHA256 = "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8
 MODEL_ALIAS = "qwen3.5-9b-q4km-03b74727"
 SLOTS = 10
 CONTEXT_PER_SLOT = 4096
+WARMUP_TIMEOUT = 300
+WARMUP_REPLY = "PAYSE 1 2 3 4 5"
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -85,6 +87,42 @@ def readiness(port, key):
     return True
 
 
+def warmup(port, key):
+    """새 엔진의 병렬 입력과 생성을 합성 문장으로 한 번 확인한다. 사용자 자료는 읽지 않는다."""
+    prompts = [f"Slot {index}. " + "sample " * 600 for index in range(SLOTS)]
+    body = {
+        "prompt": prompts,
+        "grammar": f'root ::= "{WARMUP_REPLY}"',
+        "n_predict": 24,
+        "temperature": 0,
+        "cache_prompt": False,
+        "stream": False,
+    }
+    request = Request(
+        f"http://127.0.0.1:{port}/completion",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+    )
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    try:
+        with opener.open(request, timeout=WARMUP_TIMEOUT) as response:
+            replies = json.loads(response.read(262144))
+    except (OSError, ValueError) as failure:
+        raise ValueError("Qwen 초기 추론 확인에 실패했습니다.") from failure
+
+    if not isinstance(replies, list) or len(replies) != SLOTS:
+        raise ValueError("Qwen 초기 추론 응답 수가 다릅니다.")
+    indices = set()
+    for reply in replies:
+        if (not isinstance(reply, dict) or reply.get("content") != WARMUP_REPLY
+                or type(reply.get("index")) is not int or reply.get("stop_type") != "eos"
+                or reply.get("truncated") is not False):
+            raise ValueError("Qwen 초기 추론 응답을 확인할 수 없습니다.")
+        indices.add(reply["index"])
+    if indices != set(range(SLOTS)):
+        raise ValueError("Qwen 초기 추론의 순서가 올바르지 않습니다.")
+
+
 def verify_model(model):
     """Check the entire GGUF before starting a new engine."""
     with model.open("rb") as source:
@@ -130,6 +168,7 @@ def serve(args, path, key):
             deadline = time.monotonic() + 120
             while engine.poll() is None and time.monotonic() < deadline:
                 if readiness(args.port, key):
+                    warmup(args.port, key)
                     print(f"Qwen 준비 완료 (127.0.0.1:{args.port}). Ctrl+C로 종료합니다.", flush=True)
                     break
                 time.sleep(0.25)
