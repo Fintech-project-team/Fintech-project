@@ -377,4 +377,33 @@ class FinancialInputTest {
     private void reject(String method, String path, JsonNode body) {
         assertThrows(FinancialException.class, () -> FinancialInput.validate(method, path, body));
     }
+
+    /**
+     * 회차, 사용자 상태와 근거 목록이 모순되면 쓰기 전에 거절한다.
+     * @created 2026-12-26
+     * @usedBy JUnit
+     */
+    @Test
+    void salaryConfirmationRequiresWholeMonthAndDistinctCredits() {
+        String path = "/salary-receipt-confirmations/2026-10";
+        ObjectNode body = context().put("confirmation", "partial");
+        String id = UUID.randomUUID().toString();
+        var ids = body.putArray("transactionIds");
+        assertThrows(FinancialException.class, () -> FinancialInput.validate("PUT", path, body));
+        ids.add(id);
+        assertEquals(body, FinancialInput.validate("PUT", path, body));
+        assertThrows(FinancialException.class, () ->
+            FinancialInput.validate("PUT", path + "/2026-11", body));
+        assertThrows(FinancialException.class, () ->
+            FinancialInput.validate("PUT", "/salary-receipt-confirmations/2026-13", body));
+        ids.add(id.toUpperCase(java.util.Locale.ROOT));
+        assertThrows(FinancialException.class, () -> FinancialInput.validate("PUT", path, body));
+        ids.remove(1);
+        body.put("confirmation", "cancelled");
+        assertThrows(FinancialException.class, () -> FinancialInput.validate("PUT", path, body));
+        ids.removeAll();
+        assertEquals(body, FinancialInput.validate("PUT", path, body));
+        body.put("amountKRW", 1);
+        assertThrows(FinancialException.class, () -> FinancialInput.validate("PUT", path, body));
+    }
 }

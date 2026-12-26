@@ -280,7 +280,8 @@ class DevServer:
             self.start_db()
             self.sql('CREATE DATABASE ' + DATABASE + ';', database='postgres')
             for name in ('001_initial.sql', '002_storage_guards.sql', '003_auth_access.sql',
-                         '004_auth_sessions.sql', '007_financial_access.sql', '009_salary_notices.sql'):
+                         '004_auth_sessions.sql', '007_financial_access.sql', '009_salary_notices.sql',
+                         '014_salary_receipts.sql'):
                 self.sql(filename=API / 'database' / name)
             self.state['features'] = ['salary-notices']
             self.state['demoState'] = demo_state

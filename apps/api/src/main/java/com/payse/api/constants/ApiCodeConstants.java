@@ -188,8 +188,18 @@ public final class ApiCodeConstants {
      * 금융 호출부의 고정 문자열을 제공한다.
      * @created 2026-11-02
      * @usedBy AllocationWrites, FinancialController, FinancialCursor, FinancialHttpInput
+     * @modified 2026-12-26 - 급여 확인 연동 규격 분리
      */
     public static final class Finance {
+
+        // 급여 수령 확인
+        public static final String PUT = "PUT";
+        public static final String SALARY_RECEIPT = "salaryReceiptConfirmation";
+        public static final String REVIEW = "needsReview";
+        public static final String VALID = "valid";
+        public static final String RESTRICTED = "restricted";
+        public static final String REFLECTED = "reflected";
+
         // 오류 코드
         public static final String TEMPORARILY_UNAVAILABLE = "TEMPORARILY_UNAVAILABLE";
         public static final String VALIDATION_FAILED = "VALIDATION_FAILED";

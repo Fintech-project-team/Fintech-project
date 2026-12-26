@@ -898,6 +898,7 @@ class FinancialHttpTest {
      * 감마만 연간 원천으로 준비하고 일반 로그인·기관 연결·전체 페이지·재로그인을 검사한다.
      * @created 2026-11-03
      * @usedBy JUnit
+     * @modified 2026-12-26 - 미선택 급여 분석과 회차 확인 검증 추가
      */
     @Test
     void gammaImport() throws Exception {
@@ -1016,7 +1017,63 @@ class FinancialHttpTest {
             )
         );
         assertEquals(Long.toString(before + 1), version());
+        verifySalaryConfirmation();
         assertEquals(others, otherState());
+    }
+
+    /**
+     * 모형 호출이 없어도 감마의 실제 기장 입금을 직접 확인하고 다시 조회할 수 있다.
+     * @created 2026-12-26
+     * @usedBy gammaImport
+     */
+    private void verifySalaryConfirmation() throws Exception {
+        String path = "/salary-receipt-confirmations";
+        String route = path + "/2026-10";
+        JsonNode salary = single(source.path(FinanceFields.TRANSACTIONS), row ->
+            "2026-10-15".equals(row.path("bookingDate").asString(""))
+                && "급여".equals(row.path("description").asString("")));
+        String id = salary.path(FinanceFields.TRANSACTION_ID).asString();
+        String account = salary.path(FinanceFields.ACCOUNT_ID).asString();
+        JsonNode first = ok(FinanceHttp.GET, path, null);
+        assertEquals(id, first.at("/initialSalaryCandidates/0/targetTransactionId").asString());
+        assertTrue(first.path("salaryReceiptConfirmations").isEmpty());
+
+        ObjectNode selection = command();
+        selection.putArray(FinanceFields.ACCOUNT_IDS).add(account);
+        ok(FinanceHttp.PATCH, FinancePaths.ACCOUNT_SELECTION_PATH, selection);
+        ObjectNode settings = command();
+        settings.putObject(FinanceFields.SALARY)
+            .put(FinanceFields.SALARY_DAY, 15)
+            .put(FinanceFields.SALARY_AMOUNT_KRW, 2850000)
+            .put(FinanceFields.SALARY_ACCOUNT_ID, account);
+        ok(FinanceHttp.PATCH, FinancePaths.SETTINGS_PATH, settings);
+
+        ObjectNode partial = command().put("confirmation", "partial");
+        partial.putArray("transactionIds").add(id);
+        JsonNode result = ok("PUT", route, partial);
+        assertFalse(result.path("replayed").asBoolean());
+        assertTrue(result.at("/snapshot/settings/salary/receiptEvidence").isEmpty());
+        assertTrue(ok("PUT", route, partial).path("replayed").asBoolean());
+        assertEquals("partial", ok(FinanceHttp.GET, path, null)
+            .at("/salaryReceiptConfirmations/0/confirmation").asString());
+
+        ObjectNode complete = command().put("confirmation", "confirmed");
+        complete.putArray("transactionIds").add(id);
+        ok("PUT", route, complete);
+        JsonNode saved = ok(FinanceHttp.GET, path, null);
+        assertEquals(version(), saved.path(FinanceFields.DATA_VERSION).asString());
+        assertEquals(id, saved.at("/salaryReceiptConfirmations/0/transactionIds/0").asString());
+        assertEquals("valid", saved.at("/salaryReceiptConfirmations/0/reviewState").asString());
+
+        ObjectNode duplicate = command().put("confirmation", "confirmed");
+        duplicate.putArray("transactionIds").add(id);
+        assertEquals(409, send("PUT", path + "/2026-11", duplicate).statusCode());
+        assertEquals(saved, ok(FinanceHttp.GET, path, null));
+        ObjectNode cancel = command().put("confirmation", "cancelled");
+        cancel.putArray("transactionIds");
+        ok("PUT", route, cancel);
+        assertEquals("cancelled", ok(FinanceHttp.GET, path, null)
+            .at("/salaryReceiptConfirmations/0/confirmation").asString());
     }
 
     /**
