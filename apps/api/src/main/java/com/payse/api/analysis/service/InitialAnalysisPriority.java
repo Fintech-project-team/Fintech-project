@@ -1,6 +1,7 @@
 package com.payse.api.analysis.service;
 
 import com.payse.api.constants.ApiCodeConstants;
+import com.payse.api.salary.service.SalaryCandidates;
 import com.payse.api.constants.ApiConfigConstants;
 import com.payse.api.constants.ApiFieldConstants.Analysis;
 import com.payse.api.constants.ApiFieldConstants.Finance;
@@ -69,6 +70,7 @@ final class InitialAnalysisPriority {
      * 후보가 하나라도 불명확하면 묶음 전체에 일반 대기 규칙을 적용한다.
      * @created 2026-12-22
      * @usedBy AnalysisJobs.accept, AnalysisJobs.submit
+     * @modified 2026-12-26 - 최초 급여 묶음은 세 대상까지 허용
      */
     static boolean eligible(JsonNode source, JsonNode descriptor) {
         JsonNode items = descriptor.path(Analysis.ITEMS);
@@ -84,6 +86,10 @@ final class InitialAnalysisPriority {
             return false;
         }
         String kind = descriptor.path(Analysis.SEMANTIC_TASK_KIND).asString();
+        if (ApiCodeConstants.Analysis.TRANSACTION_MEANING.equals(kind)
+            && items.size() > SalaryCandidates.LIMIT) {
+            return false;
+        }
         try {
             var check = new InitialAnalysisPriority(source);
             Set<String> seen = new HashSet<>();

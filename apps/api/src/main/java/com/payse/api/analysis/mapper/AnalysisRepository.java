@@ -43,10 +43,11 @@ public class AnalysisRepository {
     }
 
     /**
-     * 현재 연결 전체가 한 번의 최초 연결 저장에서 생성됐고 같은 종류의 이전 접수가 없는지 확인한다.
+     * 현재 연결 전체의 한 번의 동의와 급여 우선 접수 또는 반복 접수 이력을 확인한다.
      * 같은 사용자 잠금 아래에서 접수 행을 넣기 직전에 검사한다.
      * @created 2026-12-22
      * @usedBy AnalysisJobs.accept
+     * @modified 2026-12-26 - 일반 거래와 최초 급여 우선권을 분리
      */
     public boolean firstConnectionBatch(UUID owner, String kind) {
         requireOwner(owner);
@@ -72,6 +73,11 @@ public class AnalysisRepository {
                       SELECT 1 FROM payse.analysis_jobs j
                       WHERE j.user_id = ?1 AND j.semantic_kind = ?2
                         AND j.accepted_at >= (SELECT min(consented_at) FROM connected)
+                        AND (
+                          j.semantic_kind <> 'transactionMeaning'
+                          OR j.detail IS NULL
+                          OR j.detail->>'initialPriority' = 'true'
+                        )
                   )
             )
             """);

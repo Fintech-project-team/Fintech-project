@@ -143,6 +143,15 @@ public class FinancialRepository {
     }
 
     /**
+     * 동일한 소유자 문맥에서 수령 확인과 분석 후보를 조회한다.
+     * @created 2026-12-26
+     * @usedBy FinancialService, AnalysisJobs
+     */
+    public SalaryConfirmations salaryReceipts() {
+        return new SalaryConfirmations(entityManager);
+    }
+
+    /**
      * 소유자 잠금 아래 테이블별 한 번의 조회로 저장 버전에 맞는 내부 원본을 조립한다.
      * 페이지와 기관별 공개 여부는 후속 투영에서 결정하고 여기서 원천을 누락하지 않는다.
      * @created 2026-10-29
