@@ -13,6 +13,7 @@ import com.payse.api.auth.dto.AuthRows;
 import com.payse.api.auth.mapper.AuthRepository;
 import com.payse.api.auth.mapper.AuthTransactions;
 import com.payse.api.constants.ApiCodeConstants;
+import com.payse.api.salary.service.SalaryCandidates;
 import com.payse.api.constants.ApiConfigConstants;
 import com.payse.api.constants.ApiFieldConstants.AnalysisDb;
 import com.payse.api.constants.ApiFieldConstants;
@@ -102,6 +103,7 @@ public final class AnalysisJobs {
      * @modified 2026-11-02 - 긴 식 지역변수 분리
      * @modified 2026-11-02 - 계약·업무 문자열 상수 분리
      * @modified 2026-11-02 - 용도별 상수 파일 참조·참조 개행 정리; 단일 제어문 본문 중괄호 명시
+     * @modified 2026-12-26 - 최초 급여 후보를 선택 전에도 검증
      */
     public Reply accept(String token, Supplier<JsonNode> request) {
         return authenticated(
@@ -245,7 +247,7 @@ public final class AnalysisJobs {
                     .put(AnalysisDb.EXECUTION_SESSION_ID, session.sessionId().toString())
                     .put(AnalysisDb.EXECUTION_EXPIRES_AT, now.plusSeconds(180).toString());
                 // 요청 필드와 지문에는 포함하지 않는다. 재조회와 재전송으로 권한을 늘릴 수 없다.
-                if (InitialAnalysisPriority.eligible(source, descriptor)
+                if (initialPriority(session.userId(), source, descriptor, null)
                     && repository.firstConnectionBatch(session.userId(),
                         text(body, ApiFieldConstants.Analysis.SEMANTIC_TASK_KIND))) {
                     descriptor.put(ApiFieldConstants.Analysis.INITIAL_PRIORITY, true);
@@ -322,6 +324,7 @@ public final class AnalysisJobs {
      * @modified 2026-11-03 - 분석 시도와 비용 예약을 원자 접수하고 DB 원천을 별도 투영
      * @modified 2026-11-04 - 주입된 실행 상한 적용, 일반 API 기본값 유지
      * @modified 2026-11-04 - 실행 시도별 완료 신호를 등록하고 거절 시 관찰자를 정리
+     * @modified 2026-12-26 - 제출한 최초 급여 대상과 최신 근거를 재대조
      */
     public Reply submit(String token, String id, boolean retry, Supplier<JsonNode> request) {
         Submission submission = authenticated(
@@ -518,7 +521,7 @@ public final class AnalysisJobs {
                     }
                     if (!ready(current)
                         || (detail.path(ApiFieldConstants.Analysis.INITIAL_PRIORITY).asBoolean(false)
-                            && !InitialAnalysisPriority.eligible(source, detail))
+                            && !initialPriority(session.userId(), source, detail, input))
                         || !clock.instant()
                             .isBefore(time(current, AnalysisDb.EXECUTION_EXPIRES_AT))) {
                         throw conflict();
@@ -1122,6 +1125,32 @@ public final class AnalysisJobs {
 
         evidence.descriptor(owner, source, body);
         return source;
+    }
+
+    /**
+     * 기존 원천 확정·반복 경로를 유지하고 미확정 급여는 최초 연결에 한해 인정한다.
+     * @created 2026-12-26
+     * @usedBy accept, submit
+     */
+    private boolean initialPriority(
+        UUID owner, ObjectNode source, ObjectNode descriptor, ObjectNode input
+    ) {
+        if (InitialAnalysisPriority.eligible(source, descriptor)) {
+            return true;
+        }
+        JsonNode items = descriptor.path(ApiFieldConstants.Analysis.ITEMS);
+        String kind = descriptor.path(ApiFieldConstants.Analysis.SEMANTIC_TASK_KIND).asString("");
+        String trigger = descriptor.path(ApiFieldConstants.Analysis.TRIGGER_KIND).asString("");
+        if (!ApiCodeConstants.Analysis.TRIGGER_A.equals(trigger)
+            || !ApiCodeConstants.Analysis.TRANSACTION_MEANING.equals(kind)
+            || items.isEmpty() || items.size() > SalaryCandidates.LIMIT) {
+            return false;
+        }
+        var candidates = finances.salaryReceipts().candidates(owner, source);
+        return candidates.matches(items, false)
+            && (input == null || candidates.matches(
+                input.path(ApiFieldConstants.Analysis.ITEMS), true
+            ));
     }
 
     /**
