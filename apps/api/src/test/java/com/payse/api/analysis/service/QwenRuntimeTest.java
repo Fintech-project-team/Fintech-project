@@ -59,6 +59,7 @@ class QwenRuntimeTest {
      * 테스트폰의 실제 감마 빈에서 전용 키·가격표 없는 추론·모델/결과 지문·재시작 준비를 함께 검증한다.
      * @created 2026-12-05
      * @usedBy JUnit
+     * @modified 2026-12-22 - 로컬과 일반 요청의 실행 제한 및 준비 상태 대조
      */
     @Test
     void phoneGammaUsesLocalPolicyAndReaderWithItsOriginalEncryptionKey(@TempDir Path directory) throws Exception {
@@ -82,6 +83,11 @@ class QwenRuntimeTest {
             assertTrue(version.matches("separate-[0-9a-f]{64}"));
             assertEquals(version, ready.profile().path("responseVersion").asString());
             assertEquals(alias, ready.profile().path("model").asString());
+            assertEquals(300, ready.profile().path("requestTimeoutSeconds").asInt());
+            var start = java.time.Instant.EPOCH;
+            var standard = start.plusSeconds(180);
+            assertEquals(start.plusSeconds(300), runtime.executionDeadline(start, standard));
+            assertEquals(standard, new AnalysisRuntime().executionDeadline(start, standard));
             UUID attempt = UUID.randomUUID();
             runtime.reserve(attempt);
             runtime.cancel(attempt);

@@ -251,6 +251,7 @@ public final class ApiFieldConstants {
         public static final String TRIGGER_KIND = "triggerKind";
         public static final String INPUT_HASH_HINT = "inputHashHint";
         public static final String REASON_CODES = "reasonCodes";
+        public static final String INITIAL_PRIORITY = "initialPriority";
         public static final String IDEMPOTENCY_KEY = "idempotencyKey";
         public static final String PREVIOUS_JOB_ID = "previousJobId";
         public static final String STATE = "state";

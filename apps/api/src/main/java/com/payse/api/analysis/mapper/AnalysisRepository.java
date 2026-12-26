@@ -43,6 +43,44 @@ public class AnalysisRepository {
     }
 
     /**
+     * 현재 연결 전체가 한 번의 최초 연결 저장에서 생성됐고 같은 종류의 이전 접수가 없는지 확인한다.
+     * 같은 사용자 잠금 아래에서 접수 행을 넣기 직전에 검사한다.
+     * @created 2026-12-22
+     * @usedBy AnalysisJobs.accept
+     */
+    public boolean firstConnectionBatch(UUID owner, String kind) {
+        requireOwner(owner);
+        var query = entityManager.createNativeQuery("""
+            WITH connected AS (
+                SELECT id, consented_at
+                FROM payse.institution_links
+                WHERE user_id = ?1 AND disconnected_at IS NULL
+            )
+            SELECT EXISTS (
+                SELECT 1 FROM payse.write_receipts r
+                WHERE r.user_id = ?1 AND r.action = 'POST /institution-links'
+                  AND EXISTS (SELECT 1 FROM connected)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM connected c
+                      WHERE NOT EXISTS (
+                          SELECT 1 FROM jsonb_array_elements(r.before_after->'changes') e
+                          WHERE e->>'resource' = 'institutionLink' AND e->>'id' = cast(c.id as text)
+                            AND e->'before' = cast('null' as jsonb)
+                      )
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM payse.analysis_jobs j
+                      WHERE j.user_id = ?1 AND j.semantic_kind = ?2
+                        AND j.accepted_at >= (SELECT min(consented_at) FROM connected)
+                  )
+            )
+            """);
+        return Boolean.TRUE.equals(query.setParameter(1, owner)
+            .setParameter(2, kind)
+            .getSingleResult());
+    }
+
+    /**
      * 명시한 사용자와 검증된 필드 조건으로만 조회한다. 조건값은 바인딩한다.
      * @created 2026-11-01
      * @usedBy one, AnalysisJobs, AnalysisResults

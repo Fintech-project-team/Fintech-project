@@ -19,6 +19,18 @@ import tools.jackson.databind.node.ObjectNode;
  * @usedBy JUnit
  */
 class QwenGatewayTest {
+    /**
+     * 로컬 응답 제한의 최댓값을 검사한다.
+     * @created 2026-12-22
+     * @usedBy JUnit
+     */
+    @Test
+    void permitsFiveMinuteLocalTimeoutOnlyWithinBounds() {
+        assertNotNull(QwenGateway.factory(18081, BEARER, 300, 4000));
+        assertThrows(IllegalArgumentException.class,
+            () -> QwenGateway.factory(18081, BEARER, 301, 4000));
+    }
+
     private static final String BEARER = "a".repeat(64);
     private static final String IDENTITY = "{\"data\":[{\"id\":\"qwen3.5-9b-q4km-03b74727\"}]}";
     private static final String REPLY = """
