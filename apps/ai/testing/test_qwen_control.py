@@ -2,6 +2,8 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from io import BytesIO
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -32,6 +34,7 @@ class QwenControlTest(unittest.TestCase):
             "argv": control.command(self.cfg),
         }
         self.stack = self.enterContext(ExitStack())
+        self.warmup = self.fake(control.engine, "warmup")
 
     def fake(self, module, name, **kwargs):
         return self.stack.enter_context(patch.object(module, name, **kwargs))
@@ -51,6 +54,19 @@ class QwenControlTest(unittest.TestCase):
         self.assertEqual(self.record, control.get_state(self.home)["process"])
         verify.assert_not_called()
         launch.assert_not_called()
+        self.warmup.assert_not_called()
+
+    def test_initial_inference_failure_is_visible_until_operator_restarts(self):
+        self.running("starting")
+        self.warmup.side_effect = ValueError("incomplete response")
+        with self.assertRaises(ValueError):
+            control.start(self.home, self.cfg)
+        self.assertEqual(control.engine_status(self.home, self.cfg)["phase"], "warmup_failed")
+        self.warmup.assert_called_once()
+        self.warmup.side_effect = None
+        control.start(self.home, self.cfg)
+        self.assertEqual(control.engine_status(self.home, self.cfg)["phase"], "ready")
+        self.assertEqual(self.warmup.call_count, 2)
 
     def test_first_start_verifies_model_and_uses_pinned_arguments_then_authenticates(self):
         self.fake(control.runtime, "owned_process", side_effect=lambda record: self.process if record else None)
@@ -154,6 +170,7 @@ class QwenControlTest(unittest.TestCase):
             second.result(timeout=8)
         launch.assert_called_once()
         verify.assert_called_once()
+        self.warmup.assert_called_once()
         self.assertEqual(control.get_state(self.home)["phase"], "ready")
 
     def test_wrong_arguments_and_recycled_pid_fail_closed(self):
@@ -190,6 +207,44 @@ class QwenControlTest(unittest.TestCase):
         data = "llamacpp:requests_processing 0.0\nllamacpp:requests_deferred 3\nunrelated 999\n"
         self.assertEqual(control.counter_values(data), {"processing": 0, "queued": 3})
         self.assertEqual(control.counter_values("unrelated 0\n"), {"processing": None, "queued": None})
+
+
+class QwenWarmupTest(unittest.TestCase):
+    """초기 생성 검사는 금융 입력이나 사용자 작업 없이 로컬에서만 수행한다."""
+
+    def setUp(self):
+        self.replies = [
+            {"index": i, "content": control.engine.WARMUP_REPLY,
+             "stop_type": "eos", "truncated": False}
+            for i in range(control.engine.SLOTS)
+        ]
+
+    def check_response(self, replies):
+        with patch.object(control.engine, "build_opener") as create:
+            send = create.return_value.open
+            send.return_value = BytesIO(json.dumps(replies).encode())
+            control.engine.warmup(18081, "ab" * 32)
+            send.assert_called_once()
+            request = send.call_args.args[0]
+            self.assertEqual(request.full_url, "http://127.0.0.1:18081/completion")
+            self.assertEqual(send.call_args.kwargs["timeout"], 300)
+            body = json.loads(request.data)
+            self.assertEqual(len(set(body["prompt"])), control.engine.SLOTS)
+            self.assertFalse(body["cache_prompt"])
+            self.assertNotIn("ab" * 32, str(body))
+
+    def test_distinct_complete_responses_in_any_order(self):
+        self.check_response(self.replies[::-1])
+
+    def test_partial_duplicate_or_truncated_response_is_not_ready(self):
+        for replies in (
+            self.replies[:-1],
+            self.replies[1:] + [self.replies[1]],
+            [dict(self.replies[0], truncated=True), *self.replies[1:]],
+            [dict(self.replies[0], stop_type="limit"), *self.replies[1:]],
+        ):
+            with self.assertRaises(ValueError):
+                self.check_response(replies)
 
 
 if __name__ == "__main__":

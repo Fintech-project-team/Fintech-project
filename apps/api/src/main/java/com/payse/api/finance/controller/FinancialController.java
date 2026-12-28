@@ -15,6 +15,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
@@ -101,6 +102,26 @@ public final class FinancialController {
             service
                 .write(auth.bearer(request), request.getMethod(), path, () -> input.read(request))
         );
+    }
+
+    /**
+     * 현 세션과 원천 기준에 맞는 사용자 확인 및 첫 분석 대상을 읽는다.
+     * @created 2026-12-26
+     * @usedBy 모바일 급여 확인 조회
+     */
+    @GetMapping(ApiConfigConstants.Finance.SALARY_RECEIPTS_PATH)
+    public ResponseEntity<ObjectNode> salaryReceipts(HttpServletRequest request) {
+        return ok(service.salaryReceipts(auth.bearer(request), () -> input.cursor(request, false)));
+    }
+
+    /**
+     * 한 명목 월의 수령 확인을 금융 쓰기와 같은 절차로 교체한다.
+     * @created 2026-12-26
+     * @usedBy 모바일 급여 확인 저장
+     */
+    @PutMapping(ApiConfigConstants.Finance.SALARY_RECEIPT_PATH)
+    public ResponseEntity<ObjectNode> saveSalaryReceipt(HttpServletRequest request) {
+        return write(request);
     }
 
     /**

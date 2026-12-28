@@ -251,6 +251,7 @@ public final class ApiFieldConstants {
         public static final String TRIGGER_KIND = "triggerKind";
         public static final String INPUT_HASH_HINT = "inputHashHint";
         public static final String REASON_CODES = "reasonCodes";
+        public static final String INITIAL_PRIORITY = "initialPriority";
         public static final String IDEMPOTENCY_KEY = "idempotencyKey";
         public static final String PREVIOUS_JOB_ID = "previousJobId";
         public static final String STATE = "state";
@@ -373,8 +374,20 @@ public final class ApiFieldConstants {
      * @created 2026-11-02
      * @usedBy AllocationWrites, FinancialCursor, FinancialHttpInput, FinancialInput
      * @modified 2026-11-02 - 원천 갱신의 기존 거래 날짜 필드를 금융 검증에서 공유
+     * @modified 2026-12-26 - 급여 확인 연동 규격 분리
      */
     public static final class Finance {
+
+        // 급여 수령 확인
+        public static final String SALARY_RECEIPTS = "salaryReceiptConfirmations";
+        public static final String SALARY_ACCESS = "salaryReceiptAccess";
+        public static final String REVIEW_STATE = "reviewState";
+        public static final String DESCRIPTION = "description";
+        public static final String REFLECTION_REASON = "reflectionReason";
+        public static final String FACTS = "facts";
+        public static final String SALARY_VERSION = "contractVersion";
+        public static final String INITIAL_CANDIDATES = "initialSalaryCandidates";
+
         // JSON 필드
         public static final String EXPECTED_DATA_VERSION = "expectedDataVersion";
         public static final String RULE_VERSION = "ruleVersion";

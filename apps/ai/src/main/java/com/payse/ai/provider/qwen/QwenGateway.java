@@ -46,9 +46,11 @@ public final class QwenGateway implements ModelGateway {
      * 루프백에만 연결하며 시스템 프록시·리디렉션을 거치지 않는다. 클라이언트만 공유한다.
      * @created 2026-12-04
      * @usedBy LlmSettings.factory, LocalLlmSmoke.gammaFactory
+     * @modified 2026-12-22 - 로컬 모델 최초 실행을 포함한 5분 응답 상한 적용
      */
     public static ModelFactory factory(int port, String bearer, int timeout, int outputLimit) {
-        if (port < 1 || port > 65535 || timeout < 1 || timeout > 120 || outputLimit < 1
+        if (port < 1 || port > 65535 || timeout < 1 || timeout > Llm.QWEN_TIMEOUT_SECONDS
+            || outputLimit < 1
             || bearer == null || !bearer.matches(Llm.LOCAL_KEY_PATTERN)) {
             throw new IllegalArgumentException(AiMessageConstants.Llm.INVALID_QWEN);
         }

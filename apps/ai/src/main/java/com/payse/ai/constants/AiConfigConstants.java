@@ -118,7 +118,7 @@ public final class AiConfigConstants {
         public static final int QWEN_SLOTS = 10;
         public static final int QWEN_INPUT_LIMIT = 12000;
         public static final int QWEN_OUTPUT_LIMIT = 4000;
-        public static final int QWEN_TIMEOUT_SECONDS = 20;
+        public static final int QWEN_TIMEOUT_SECONDS = 300;
         public static final String MODEL_PATTERN = "[A-Za-z0-9][A-Za-z0-9._:-]*";
         public static final String BEARER_PATTERN = "[-A-Za-z0-9._~+/]+=*";
 

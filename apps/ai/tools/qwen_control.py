@@ -27,6 +27,8 @@ STATE = "engine-state.json"
 READY_TIMEOUT = 120
 PHASES = {
     "ready": "실행 중 · 인증 및 모델 확인",
+    "warming": "초기 추론 확인 중",
+    "warmup_failed": "초기 추론 실패 · 시작을 눌러 다시 확인하세요",
     "starting": "모델 준비 중",
     "stopped": "종료",
     "failed": "기동 실패 또는 예기치 않은 종료",
@@ -129,7 +131,7 @@ def request_counts(port, key):
         return counter_values("")
 
 
-def engine_status(home, cfg):
+def engine_status(home, cfg, *, starting=False):
     state = get_state(home)
     info = {
         "phase": state["phase"], "model": engine.MODEL_ALIAS, "port": cfg.port,
@@ -162,6 +164,8 @@ def engine_status(home, cfg):
             key = engine.read_key(cfg.key_file)
             if engine.readiness(cfg.port, key):
                 info.update(request_counts(cfg.port, key), phase="ready")
+                if not starting and state["phase"] in ("starting", "warming", "warmup_failed"):
+                    info["phase"] = state["phase"]
                 return info
         except (ValueError, OSError):
             info["phase"] = "unhealthy"
@@ -191,7 +195,7 @@ def gpu_usage():
 
 def start(home, cfg):
     """Reuse a healthy or loading engine and persist ownership before waiting for it."""
-    with runtime.lock(home, wait_seconds=READY_TIMEOUT):
+    with runtime.lock(home, wait_seconds=READY_TIMEOUT + engine.WARMUP_TIMEOUT):
         record = get_state(home)["process"]
         try:
             process = owner(record, cfg)
@@ -214,15 +218,21 @@ def start(home, cfg):
             save_state(home, "starting", record)
     deadline = time.monotonic() + READY_TIMEOUT
     while time.monotonic() < deadline:
-        info = engine_status(home, cfg)
+        info = engine_status(home, cfg, starting=True)
         if info["pid"] != record["pid"] or info["phase"] not in ("starting", "ready"):
             raise ValueError(PHASES[info["phase"]])
         if info["phase"] == "ready":
-            with runtime.lock(home, wait_seconds=READY_TIMEOUT):
+            with runtime.lock(home, wait_seconds=READY_TIMEOUT + engine.WARMUP_TIMEOUT):
                 state = get_state(home)
                 if state["process"] != record or state["phase"] == "stopping":
                     raise ValueError("다른 작업에서 엔진 상태를 변경했습니다.")
                 if state["phase"] != "ready":
+                    save_state(home, "warming", record)
+                    try:
+                        engine.warmup(cfg.port, engine.read_key(cfg.key_file))
+                    except (OSError, ValueError):
+                        save_state(home, "warmup_failed", record)
+                        raise
                     save_state(home, "ready", record)
             return
         time.sleep(0.4)
