@@ -73,21 +73,6 @@ public final class FinancialService {
     }
 
     /**
-     * 입금 근거와 사용자 확인을 같은 인증 시점에 구분해서 읽는다.
-     * @created 2026-12-26
-     * @usedBy FinancialController.salaryReceipts
-     */
-    public ObjectNode salaryReceipts(String token, Runnable validate) {
-        return transactions.run(
-            () -> {
-                UUID owner = authorize(token).userId();
-                validate.run();
-                return repository.salaryReceipts().read(owner, repository.load(owner));
-            }
-        );
-    }
-
-    /**
      * 사용자 잠금·현재 세션을 확인한 동일 트랜잭션에서 첫/후속 페이지를 읽는다.
      * @created 2026-10-29
      * @usedBy FinancialController.snapshot, page
@@ -123,7 +108,6 @@ public final class FinancialService {
      * @usedBy FinancialController.write
      * @modified 2026-11-02 - 계약·업무 문자열 상수 분리
      * @modified 2026-11-02 - 용도별 상수 파일 참조
-     * @modified 2026-12-26 - 회차 확인과 버전·영수증을 한 트랜잭션으로 저장
      */
     public ObjectNode write(String token, String method, String path, Supplier<JsonNode> body) {
         WriteResult result = transactions.run(
@@ -152,12 +136,7 @@ public final class FinancialService {
                 }
 
                 try {
-                    WriteChange change = method.equals(ApiCodeConstants.Finance.PUT)
-                        ? repository.salaryReceipts().replace(
-                            session.userId(), route.substring(route.lastIndexOf('/') + 1),
-                            input, source
-                        )
-                        : writes.apply(session.userId(), method, route, input);
+                    WriteChange change = writes.apply(session.userId(), method, route, input);
                     StoredReceipt receipt = receipts.save(
                         session.userId(),
                         key,
@@ -402,12 +381,8 @@ public final class FinancialService {
      * @created 2026-10-29
      * @usedBy write
      * @modified 2026-11-02 - 단일 제어문 본문 중괄호 명시
-     * @modified 2026-12-26 - 검증한 회차 문자열을 그대로 보존
      */
     private String canonicalPath(String path) {
-        if (path.startsWith(ApiConfigConstants.Finance.SALARY_RECEIPTS_PATH + "/")) {
-            return path;
-        }
         String[] parts = path.split("/");
         if (parts.length >= 3) {
             parts[2] = UUID.fromString(parts[2]).toString();

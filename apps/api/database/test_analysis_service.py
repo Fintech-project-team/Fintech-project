@@ -23,7 +23,6 @@ BASE_MIGRATIONS = (
     '004_auth_sessions.sql',
     '007_financial_access.sql',
     '013_recurring_access.sql',
-    '014_salary_receipts.sql',
 )
 
 
