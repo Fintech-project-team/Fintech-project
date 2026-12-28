@@ -4,6 +4,7 @@ import com.payse.api.constants.ApiCodeConstants;
 import com.payse.api.constants.ApiConfigConstants;
 import com.payse.api.constants.ApiFieldConstants;
 import com.payse.api.finance.error.FinancialException;
+import com.payse.api.salary.vo.SalaryMonth;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.HashSet;
@@ -47,6 +48,7 @@ public final class FinancialInput {
      * @modified 2026-11-02 - 계약·업무 문자열 상수 분리
      * @modified 2026-11-02 - 용도별 상수 파일 참조; 단일 제어문 본문 중괄호 명시
      * @modified 2026-11-04 - 반복 결정의 허용 필드 검증 연결
+     * @modified 2026-12-26 - 회차 확인 쓰기 본문과 명목 월 검증
      */
     public static ObjectNode validate(String method, String path, JsonNode body) {
         if (!(body instanceof ObjectNode object)) {
@@ -67,7 +69,12 @@ public final class FinancialInput {
             throw invalid();
         }
 
-        if (method.equals(ApiCodeConstants.Finance.POST)
+        if (method.equals(ApiCodeConstants.Finance.PUT)
+            && path.startsWith(ApiConfigConstants.Finance.SALARY_RECEIPTS_PATH + "/")) {
+            int prefixLength = ApiConfigConstants.Finance.SALARY_RECEIPTS_PATH.length() + 1;
+            new SalaryMonth(path.substring(prefixLength));
+            salaryReceipt(object);
+        } else if (method.equals(ApiCodeConstants.Finance.POST)
             && path.equals(ApiConfigConstants.Finance.LINKS_PATH)) {
             fields(
                 object,
@@ -422,6 +429,30 @@ public final class FinancialInput {
             if (!string(value) || value.asString().isBlank() || !seen.add(value.asString())) {
                 throw invalid();
             }
+        }
+    }
+
+    /**
+     * 일부·완료는 거래 전체 집합, 철회는 빈 배열만 허용한다.
+     * @created 2026-12-26
+     * @usedBy validate
+     */
+    private static void salaryReceipt(ObjectNode body) {
+        Set<String> required = Set.of(
+            ApiFieldConstants.Finance.CONFIRMATION,
+            ApiFieldConstants.Finance.TRANSACTION_IDS
+        );
+        fields(body, required, required);
+        JsonNode transactions = body.path(ApiFieldConstants.Finance.TRANSACTION_IDS);
+        switch (body.path(ApiFieldConstants.Finance.CONFIRMATION).asString("")) {
+            case ApiCodeConstants.Finance.PARTIAL, ApiCodeConstants.Finance.CONFIRMED ->
+                ids(transactions);
+            case ApiCodeConstants.Finance.CANCELLED -> {
+                if (!transactions.isArray() || !transactions.isEmpty()) {
+                    throw invalid();
+                }
+            }
+            default -> throw invalid();
         }
     }
 

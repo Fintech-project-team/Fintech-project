@@ -41,6 +41,7 @@ public class BootstrapSecurityConfiguration {
      * @modified 2026-11-02 - 같은 보안 구성기 호출을 람다로 명시하여 null 수신자 추론 경고 해소
      * @modified 2026-11-02 - 기존 인증 경계에 AI 기억 관리 목록 GET 추가
      * @modified 2026-11-04 - 금융 서비스 인증을 거치는 반복 결정 POST 경로 추가
+     * @modified 2026-12-26 - 급여 확인의 인증된 금융 처리 경로 등록
      */
     @Bean
     public SecurityFilterChain bootstrapSecurity(HttpSecurity http, Environment environment)
@@ -94,6 +95,7 @@ public class BootstrapSecurityConfiguration {
                             .requestMatchers(
                                 HttpMethod.GET,
                                 Finance.SNAPSHOT_PATH,
+                                Finance.SALARY_RECEIPTS_PATH,
                                 Finance.TRANSACTIONS_PATH
                             )
                             .permitAll();
@@ -124,6 +126,8 @@ public class BootstrapSecurityConfiguration {
                                 Finance.OBLIGATION_PATH,
                                 Finance.RESERVE_PATH
                             )
+                            .permitAll();
+                        authorize.requestMatchers(HttpMethod.PUT, Finance.SALARY_RECEIPT_PATH)
                             .permitAll();
                         if (environment.matchesProfiles(Server.SALARY_NOTICES)) {
                             authorize.requestMatchers(HttpMethod.GET, Salary.SALARY_NOTICE_PATH)

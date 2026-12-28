@@ -30,7 +30,8 @@ def prepare_database(cluster):
     environment = prepare_auth(cluster)
     cluster.sql("CREATE DATABASE " + DATABASE + ";")
     for filename in ("001_initial.sql", "002_storage_guards.sql", "003_auth_access.sql",
-                     "004_auth_sessions.sql", "007_financial_access.sql", "013_recurring_access.sql"):
+                     "004_auth_sessions.sql", "007_financial_access.sql", "013_recurring_access.sql",
+                     "014_salary_receipts.sql"):
         cluster.load(DIRECTORY / filename, DATABASE)
     sys.path.insert(0, str(API))
     from reference_data.export_sql import export as institution_sql

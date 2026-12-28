@@ -1,0 +1,36 @@
+{
+  "id": "PAYSE-SALARY-CONFIRMATION-20261226",
+  "role": "data",
+  "baseCommit": "51ea2d7b5e74f17c03a3a8b60af0a52a13864b45",
+  "branch": "feat/api/salary-confirmation",
+  "allowedPaths": [
+    "apps/api/src/main/java/com/payse/api/finance/",
+    "apps/api/src/main/java/com/payse/api/salary/",
+    "apps/api/src/main/java/com/payse/api/analysis/",
+    "apps/api/src/main/java/com/payse/api/config/",
+    "apps/api/src/main/java/com/payse/api/constants/",
+    "apps/api/src/test/java/com/payse/api/",
+    "apps/api/database/",
+    "apps/api/docs/",
+    "apps/api/tools/"
+  ],
+  "acceptance": [
+    "원천 급여 근거와 별개로 명목 월별 사용자 확인을 권한·버전·멱등 검증과 함께 저장하고 재조회한다.",
+    "선택 이전 최초 연결의 서버 검증 급여 후보 1~3건만 묶음 대기를 생략하고 일반 분석 규칙을 보존한다.",
+    "격리 감마로 실분석·저장·재조회와 공개 제한을 검증하고 모바일 연동 예시를 제공한다."
+  ],
+  "readBefore": [
+    "AGENTS.md",
+    "apps/api/AGENTS.md",
+    "apps/ai/AGENTS.md",
+    "docs/payse-execution-contract.md",
+    "apps/api/docs/analysis-api.md",
+    "apps/api/docs/llm-execution.md",
+    "apps/api/docs/gamma-live-verification.md",
+    "apps/ai/docs/qwen-server.md",
+    "docs/api-contract.md",
+    "docs/data-model.md",
+    "docs/calculation-rules.md",
+    "apps/api/docs/sql-style.md"
+  ]
+}

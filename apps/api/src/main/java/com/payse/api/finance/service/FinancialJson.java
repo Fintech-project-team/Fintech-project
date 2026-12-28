@@ -15,8 +15,9 @@ import tools.jackson.databind.node.ObjectNode;
  * 멱등 요청의 객체 키만 정렬한다. 배열 순서·null·생략은 서로 다른 요청으로 남긴다.
  * @created 2026-10-29
  * @usedBy FinancialService, FinancialCursor
+ * @modified 2026-12-26 - 거래 근거 비교에 동일한 정규화 사용
  */
-final class FinancialJson {
+public final class FinancialJson {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -52,8 +53,9 @@ final class FinancialJson {
      * @modified 2026-11-02 - 긴 식 지역변수 분리
      * @modified 2026-11-02 - 계약·업무 문자열 상수 분리
      * @modified 2026-11-02 - 용도별 상수 파일 참조
+     * @modified 2026-12-26 - 급여 원천 지문에도 공통 정규화 사용
      */
-    static String digest(JsonNode node) {
+    public static String digest(JsonNode node) {
         try {
             byte[] bytes = canonical(node)
                 .toString()
