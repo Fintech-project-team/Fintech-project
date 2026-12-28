@@ -39,6 +39,7 @@ class NoticeBand extends StatelessWidget {
     this.actionKey,
     this.onAction,
     this.tone = NoticeBandTone.failure,
+    this.icon = Icons.error_outline,
   });
 
   final String title;
@@ -47,6 +48,9 @@ class NoticeBand extends StatelessWidget {
   final Key? actionKey;
   final VoidCallback? onAction;
   final NoticeBandTone tone;
+
+  /// 2026-12-15: 왼쪽 아이콘 모양. 기본은 안내 아이콘이며 색은 [tone]을 따른다(예: 반복 후보 띠의 반복 아이콘).
+  final IconData icon;
 
   /// 안내 띠를 반환한다. 상태가 바뀌면 화면 읽기 도구가 알도록 실시간 영역으로 표시한다.
   ///
@@ -83,7 +87,7 @@ class NoticeBand extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: Icon(Icons.error_outline, size: 18, color: iconColor),
+                  child: Icon(icon, size: 18, color: iconColor),
                 ),
                 const SizedBox(width: 10),
                 Expanded(

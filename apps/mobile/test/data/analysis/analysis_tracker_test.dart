@@ -207,7 +207,11 @@ void main() {
     expect(running.last.inputReceived, isTrue);
     final done = finished(t);
     expect(done.outcome, AnalysisOutcome.interpreted);
-    expect(done.candidateCount, 11);
+    expect(
+      done.candidateCount,
+      6,
+      reason: '탐지 후보 11개 중 카드 구매 3개(등록 불가)와 이미 등록·제외한 2개는 세지 않는다',
+    );
     expect(done.transactionCount, life.transactions!.length);
 
     final record = (await store.read(life.userId))!;

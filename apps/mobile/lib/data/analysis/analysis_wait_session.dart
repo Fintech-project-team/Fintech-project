@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../financial_snapshot.dart';
+import 'analysis_api.dart';
 
 /// 2026-11-04: 첫 계산 전 거래 분석의 화면용 상태. 서버 작업 상태(state·action·resultAvailability)를
 /// 화면이 직접 해석하지 않도록 작업 추적이 이 값으로 바꿔 알린다.
@@ -38,13 +39,15 @@ enum AnalysisOutcome {
 /// 2026-11-04: 분석 시도가 끝남. 성공·후보 없음·분석 실패를 [candidateCount]와 결과로 구분한다.
 /// 두 수는 Flutter가 센 값이다(후보는 앱 계산 규칙으로 찾음). 서버 빈 목록·조회 실패를 후보 0개로 넣지 않는다.
 final class AnalysisFinished extends AnalysisWaitState {
-  /// 2026-11-04: 확인한 거래 수 [transactionCount], 앱 규칙으로 찾은 반복 후보 수 [candidateCount](0 이상)로 만든다.
+  /// 2026-11-04: 확인한 거래 수 [transactionCount], 앱 규칙으로 찾은 반복 후보 중 바로 등록할 수 있는 후보 수 [candidateCount](0 이상, 2026-12-15부터 카드 구매·날짜 불명 후보 제외)로 만든다.
   /// 음수면 [ArgumentError]다.
   /// 2026-11-05: 끝난 방식 [outcome]을 받는다.
+  /// 2026-12-15: 바로 등록할 수 없는 후보 수 [otherCount](카드 구매·날짜 불명, 0 이상)를 받는다.
   AnalysisFinished({
     required this.transactionCount,
     required this.candidateCount,
     required this.outcome,
+    this.otherCount = 0,
   }) {
     if (transactionCount < 0) {
       throw ArgumentError.value(transactionCount, 'transactionCount');
@@ -52,10 +55,14 @@ final class AnalysisFinished extends AnalysisWaitState {
     if (candidateCount < 0) {
       throw ArgumentError.value(candidateCount, 'candidateCount');
     }
+    if (otherCount < 0) {
+      throw ArgumentError.value(otherCount, 'otherCount');
+    }
   }
 
   final int transactionCount;
   final int candidateCount;
+  final int otherCount;
   final AnalysisOutcome outcome;
 
   /// 2026-11-04: 후보의 내용 분석을 마쳤으면 true다.
@@ -93,10 +100,17 @@ typedef AnalysisWaitStarter = AnalysisWaitSession Function(
 
 /// 2026-11-05: 앱 구성이 넘기는 분석 연결. [start]는 추적 시작, [pending]은 사용자에게 끝내지 않은(‘다음’을 누르지
 /// 않은) 첫 분석 기록이 기기에 남아 있는지다. 앱을 다시 켜면 이 값으로 분석 대기 화면부터 이어 보인다.
+/// 2026-12-15: 반복 후보 화면이 저장된 결과만 조회하는 [api]를 더했다(새 분석 접수 없음).
 final class AnalysisLauncher {
   /// 2026-11-05: 추적 시작 [start]와 남은 기록 확인 [pending]으로 만든다.
-  const AnalysisLauncher({required this.start, required this.pending});
+  /// 2026-12-15: 결과 조회 API [api]를 더했다.
+  const AnalysisLauncher({
+    required this.start,
+    required this.pending,
+    this.api,
+  });
 
   final AnalysisWaitStarter start;
   final Future<bool> Function(String userId) pending;
+  final AnalysisApi? api;
 }

@@ -19,6 +19,8 @@ import '../features/my_info/my_info_screen.dart' show AppVersionReader;
 import '../features/overview/home_screen.dart' show HomeRefresh;
 import '../features/overview/pull_refresh.dart';
 import '../features/overview/slide_switch.dart';
+import '../data/analysis/recurring_candidate_seen_store.dart';
+import '../features/planning/recurring_candidate_store.dart';
 import '../shared/design/ko_text.dart';
 import '../shared/design/payse_tokens.dart';
 import '../shared/design/primary_button.dart';
@@ -416,6 +418,18 @@ class _MainEntryState extends State<MainEntry> {
             key: ValueKey(('analysis-resume', snapshot.userId)),
             session: () => widget.analysis!.start(snapshot),
             userName: widget.userName,
+            candidates: !recurringRegistrationReleased
+                ? null
+                : () => RecurringCandidateStore(
+                    writer: (
+                      repository: widget.financial,
+                      policy: widget.policy,
+                      onSessionInvalid: widget.onSessionInvalid,
+                      onSnapshot: _applySaved,
+                    ),
+                    api: widget.analysis!.api,
+                    seen: DeviceRecurringSeenStore(),
+                  )..update(snapshot),
             onNext: () => setState(() => _analysisPending = false),
           ),
         EntryDestination.home => Builder(
@@ -444,6 +458,7 @@ class _MainEntryState extends State<MainEntry> {
             userName: widget.userName,
             appVersion: widget.appVersion,
             onChangePin: widget.onChangePin,
+            analysisApi: widget.analysis?.api,
           ),
         ),
         EntryDestination.connect || EntryDestination.chooseAccounts => Builder(
@@ -457,6 +472,7 @@ class _MainEntryState extends State<MainEntry> {
             devEntry: widget.devEntryBuilder(context),
             userName: widget.userName,
             startAnalysis: widget.analysis?.start,
+            analysisApi: widget.analysis?.api,
           ),
         ),
         EntryDestination.unreadable => _LoadError(onRetry: _reload),

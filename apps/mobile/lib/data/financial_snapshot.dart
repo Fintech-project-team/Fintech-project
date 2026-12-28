@@ -549,6 +549,38 @@ class Obligation {
   );
 }
 
+/// 2026-12-15: 사용자가 반복 후보를 등록(approved)하거나 제외(excluded)한 기록(data-model §5). 같은 [candidateKey]의
+/// 후보는 다시 보여 주지 않는다. 등록이면 [planId]가 있고 제외면 null이다. 서버는 같은 규칙 버전 [ruleVersion]·근거 집합
+/// [evidenceTransactionIds]의 재결정을 거절하므로 후보 키 형식이 달라도 근거로 같은 후보를 알아본다.
+class RecurringDecision {
+  /// 2026-12-15: 서버 ID [decisionId], 후보 키 [candidateKey], 결정 [decision], 계획 [planId], 규칙 버전 [ruleVersion],
+  /// 근거 거래 [evidenceTransactionIds]로 만든다.
+  const RecurringDecision({
+    required this.decisionId,
+    required this.candidateKey,
+    required this.decision,
+    required this.ruleVersion,
+    required this.evidenceTransactionIds,
+    this.planId,
+  });
+
+  final String decisionId;
+  final String candidateKey;
+  final String decision;
+  final String ruleVersion;
+  final List<String> evidenceTransactionIds;
+  final String? planId;
+
+  static RecurringDecision _parse(_Fields f) => RecurringDecision(
+    decisionId: f.string('decisionId'),
+    candidateKey: f.string('candidateKey'),
+    decision: f.oneOf('decision', const {'approved', 'excluded'}),
+    ruleVersion: f.string('ruleVersion'),
+    evidenceTransactionIds: f.stringList('evidenceTransactionIds'),
+    planId: f.stringOrNull('planId'),
+  );
+}
+
 /// 2026-10-23: 응답에 포함되지 않은 거래 참조의 확보 상태(data-model §9).
 /// unavailable은 원거래가 없다는 뜻이 아니라 권한은 있으나 원천을 확보하지 못한 것이다.
 class ReferenceResolution {
@@ -1129,6 +1161,7 @@ class FinancialSnapshot {
     this.nextTransactionCursor,
     this.accessRestrictions = const [],
     this.statements,
+    this.recurringDecisions,
   });
 
   /// 2026-10-26: 이 앱이 읽는 형식. 원본(PAYSE-DRAFT-3, 개발용 원본 직접 보기)과 HTTP 표현(PAYSE-API-0.6-3).
@@ -1187,6 +1220,9 @@ class FinancialSnapshot {
   /// 2026-10-30: 다음 거래 페이지 cursor. null이면 받을 페이지가 없다.
   final String? nextTransactionCursor;
 
+  /// 2026-12-15: 반복 후보 등록·제외 기록. null이면 원문에 해당 묶음이 없는 것(연결 전·원본 미노출)이다.
+  final List<RecurringDecision>? recurringDecisions;
+
   /// 2026-11-03: 예정 지출 [obligations]와 배정 [allocations]만 바꾼 사본을 반환한다(저장 전 미리보기 계산용). 이 Snapshot은
   /// 바꾸지 않는다.
   /// 2026-11-03: 남겨둘 돈 [reserves]도 바꿀 수 있다(없으면 그대로, 29-5b).
@@ -1220,6 +1256,7 @@ class FinancialSnapshot {
     hasMoreTransactions: hasMoreTransactions,
     nextTransactionCursor: nextTransactionCursor,
     accessRestrictions: accessRestrictions,
+    recurringDecisions: recurringDecisions,
   );
 
   /// 2026-10-22: 주 계좌가 미연결이라 일부 모아둘 돈이 응답에서 생략됐으면 true다.
@@ -1561,6 +1598,10 @@ class FinancialSnapshot {
           : null,
       accessRestrictions: restrictions,
       statements: statements,
+      recurringDecisions: f.listOrAbsent(
+        'recurringDecisions',
+        RecurringDecision._parse,
+      ),
     );
   }
 

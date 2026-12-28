@@ -943,9 +943,171 @@ class FakeFinancialServer {
         obligations: obligations,
         allocations: allocations,
         reserves: reserves,
+        recurring: _recurringRows(source),
       ),
       changed: changed,
     ));
+  }
+
+  /// 2026-12-15: 반복 결정·계획·버전 묶음 이름.
+  static const List<String> _recurringKeys = [
+    'recurringDecisions',
+    'recurringPlans',
+    'recurringPlanRevisions',
+  ];
+
+  /// 2026-12-15: [source]의 반복 결정·계획·버전 행.
+  static Map<String, List<Map<String, Object?>>> _recurringRows(
+    Map<String, Object?> source,
+  ) => {for (final key in _recurringKeys) key: _rows(source, key)};
+
+  /// 2026-12-15: POST /recurring-decisions(apps/api/docs/recurring-recommendations.md). 형식·근거 수(중복 없는 3~60개)·
+  /// 이름·첫 회차월(asOf 서울 달 이후)이 틀리면 422, 원천 버전이 다르면 409 STALE_DATA, 연결 밖·없는 근거·계좌는 403,
+  /// 같은 근거 집합·규칙을 이미 결정했거나 출금 계좌가 근거 계좌와 다르면 409 RELATION_CONFLICT다. 등록은 결정·계획·첫 버전을
+  /// 한 번에, 제외는 결정만 저장한다.
+  Future<FinancialOutcome<WriteSuccess>> postRecurringDecision(
+    String accessToken,
+    RecurringDecisionInput decision,
+    WriteContext write,
+  ) => _write(
+    accessToken: accessToken,
+    method: 'POST',
+    path: '/recurring-decisions',
+    body: decision.toJson(),
+    write: write,
+    apply: (source, state) {
+      final evidence = decision.evidenceTransactionIds;
+      final plan = decision.plan;
+      final key = decision.candidateKey;
+      if (key.isEmpty ||
+          key.length > 4096 ||
+          !_validLabel(decision.normalizedName) ||
+          evidence.length < 3 ||
+          evidence.length > 60 ||
+          evidence.toSet().length != evidence.length ||
+          (plan != null &&
+              (!_validLabel(plan.label) ||
+                  plan.amountKrw <= 0 ||
+                  plan.amountKrw > maxAbsKrw ||
+                  plan.monthlyDay < 1 ||
+                  plan.monthlyDay > 31 ||
+                  !_validFirstMonth(plan.firstOccurrenceMonth, source)))) {
+        return const FinancialInvalid(status: 422, code: 'VALIDATION_FAILED');
+      }
+      if (decision.sourceVersion != source['sourceVersion']) {
+        return const FinancialStaleData();
+      }
+      final reachable = _reachable(source, state);
+      final byId = {
+        for (final t in _rows(source, 'transactions'))
+          t['transactionId'] as String: t,
+      };
+      final accounts = <String?>{};
+      for (final id in evidence) {
+        final t = byId[id];
+        if (t == null) return const FinancialForbidden();
+        final account = t['accountId'] as String?;
+        if (account != null && !reachable.contains(account)) {
+          return const FinancialForbidden();
+        }
+        accounts.add(account);
+      }
+      final decisions = _rows(source, 'recurringDecisions');
+      final evidenceSet = evidence.toSet();
+      final duplicate = decisions.any(
+        (d) =>
+            d['ruleVersion'] == write.ruleVersion &&
+            ((d['evidenceTransactionIds'] as List?)?.toSet() ?? const {})
+                    .length ==
+                evidenceSet.length &&
+            evidenceSet.containsAll(
+              (d['evidenceTransactionIds'] as List?) ?? const [],
+            ),
+      );
+      if (duplicate ||
+          (plan != null &&
+              (accounts.length != 1 ||
+                  accounts.single != plan.withdrawalAccountId))) {
+        return const FinancialInvalid(status: 409, code: 'RELATION_CONFLICT');
+      }
+      if (plan != null && !reachable.contains(plan.withdrawalAccountId)) {
+        return const FinancialForbidden();
+      }
+      final userId = source['userId'];
+      final decisionId = randomUuidV4(_random);
+      final planId = plan == null ? null : randomUuidV4(_random);
+      final recurring = _recurringRows(source);
+      recurring['recurringDecisions'] = [
+        ...decisions,
+        {
+          'userId': userId,
+          'decisionId': decisionId,
+          'candidateKey': key,
+          'ruleVersion': write.ruleVersion,
+          'sourceVersion': decision.sourceVersion,
+          'evidenceTransactionIds': evidence,
+          'normalizedName': decision.normalizedName.trim(),
+          'decision': plan == null ? 'excluded' : 'approved',
+          'planId': planId,
+        },
+      ];
+      if (plan != null) {
+        recurring['recurringPlans'] = [
+          ...recurring['recurringPlans']!,
+          {
+            'userId': userId,
+            'planId': planId,
+            'firstOccurrenceMonth': plan.firstOccurrenceMonth,
+          },
+        ];
+        recurring['recurringPlanRevisions'] = [
+          ...recurring['recurringPlanRevisions']!,
+          {
+            'userId': userId,
+            'revisionId': randomUuidV4(_random),
+            'planId': planId,
+            'effectiveFromMonth': plan.firstOccurrenceMonth,
+            'label': plan.label.trim(),
+            'amountKRW': plan.amountKrw,
+            'monthlyDay': plan.monthlyDay,
+            'paymentTiming': 'immediate',
+            'scheduleBasis': 'withdrawal',
+            'withdrawalAccountId': plan.withdrawalAccountId,
+            'cardId': null,
+            'status': 'active',
+            'scheduleOverrides': const <Object?>[],
+            'isCurrent': true,
+          },
+        ];
+      }
+      return FinancialOk((
+        institutionLinks: state.institutionLinks,
+        selectedAccountIds: state.selectedAccountIds,
+        salarySettings: state.salarySettings,
+        accountNicknames: state.accountNicknames,
+        plan: (
+          obligations: _rows(source, 'obligations'),
+          allocations: _rows(source, 'allocations'),
+          reserves: _rows(source, 'reserves'),
+          recurring: recurring,
+        ),
+        changed: [
+          ChangedRef(resource: 'recurringDecision', id: decisionId),
+          if (planId != null) ChangedRef(resource: 'recurringPlan', id: planId),
+        ],
+      ));
+    },
+  );
+
+  /// 2026-12-15: YYYY-MM이고 [source] asOf의 서울 달보다 이르지 않으면 true다.
+  static bool _validFirstMonth(String month, Map<String, Object?> source) {
+    if (!RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(month)) return false;
+    final asOf = DateTime.parse(source['asOf']! as String)
+        .toUtc()
+        .add(const Duration(hours: 9));
+    final current =
+        '${asOf.year.toString().padLeft(4, '0')}-${asOf.month.toString().padLeft(2, '0')}';
+    return month.compareTo(current) >= 0;
   }
 
   /// 2026-11-03: [source]의 [key] 묶음을 행 목록으로 반환한다. 없으면 빈 목록이다.
@@ -1082,6 +1244,7 @@ class FakeFinancialServer {
     if (change is! FinancialOk<_Change>) {
       return switch (change) {
         FinancialForbidden() => const FinancialForbidden(),
+        FinancialStaleData() => const FinancialStaleData(),
         FinancialInvalid(:final status, :final code) => FinancialInvalid(
           status: status,
           code: code,
@@ -1188,6 +1351,7 @@ class FakeFinancialServer {
           'obligations': plan.obligations,
           'allocations': plan.allocations,
           'reserves': plan.reserves,
+          ...plan.recurring,
         };
 
   /// 2026-10-22: 영수증 [receipt]와 현재 상태의 최신 Snapshot으로 성공 결과를 만든다(replay도 최신 상태).
@@ -1257,10 +1421,12 @@ class FakeFinancialServer {
 }
 
 /// 2026-11-03: 사용자가 바꾼 예정 지출·배정·남겨둘 돈 전체. 원본은 그대로 두고 투영 때 이 목록으로 덮는다.
+/// 2026-12-15: 반복 결정·계획·버전 [recurring](키별 행 목록)을 더했다.
 typedef _Plan = ({
   List<Map<String, Object?>> obligations,
   List<Map<String, Object?>> allocations,
   List<Map<String, Object?>> reserves,
+  Map<String, List<Map<String, Object?>>> recurring,
 });
 
 /// 2026-10-22: 쓰기 한 건이 만들 다음 상태와 바뀐 자원.
@@ -1426,6 +1592,17 @@ class FakeUserFinancialRepository implements UserFinancialRepository {
             detach,
             write,
           ),
+        );
+
+  /// 2026-12-15: 반복 후보를 등록하거나 제외한다.
+  @override
+  Future<FinancialOutcome<WriteSuccess>> decideRecurring(
+    RecurringDecisionInput decision,
+    WriteContext write,
+  ) async => _closed
+      ? const FinancialSessionInvalid()
+      : _accepted(
+          await server.postRecurringDecision(accessToken, decision, write),
         );
 
   /// 2026-11-03: 남겨둘 돈을 만든다.

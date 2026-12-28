@@ -187,6 +187,12 @@ class ScriptedRepository implements UserFinancialRepository {
     WriteContext write,
   ) => throw UnimplementedError();
 
+  @override
+  Future<FinancialOutcome<WriteSuccess>> decideRecurring(
+    RecurringDecisionInput decision,
+    WriteContext write,
+  ) => throw UnimplementedError();
+
   /// 2026-10-22: 상태가 없으므로 할 일이 없다.
   @override
   void close() {}

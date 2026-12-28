@@ -116,6 +116,13 @@ class HttpUserFinancialRepository implements UserFinancialRepository {
     write,
   );
 
+  /// 2026-12-15: POST /recurring-decisions.
+  @override
+  Future<FinancialOutcome<WriteSuccess>> decideRecurring(
+    RecurringDecisionInput decision,
+    WriteContext write,
+  ) => _write('POST', '/recurring-decisions', decision.toJson(), write);
+
   /// 2026-11-03: POST /reserves.
   @override
   Future<FinancialOutcome<WriteSuccess>> createReserve(
