@@ -4,6 +4,7 @@ package com.payse.ai.constants;
  * AI 계약의 필드 이름을 업무·스키마·공급자별로 구분한다.
  * @created 2026-11-02
  * @usedBy AnalysisContract, InputMapper, OpenAiGateway, ProviderHttp, SchemaRules, StorageContract
+ * @modified 2026-12-29 - 감마 입력 범위별 판독 규칙과 필드 분리
  */
 public final class AiFieldConstants {
     /**
@@ -77,6 +78,7 @@ public final class AiFieldConstants {
      * 분석 업무에 속하는 값만 제공한다.
      * @created 2026-11-02
      * @usedBy AnalysisContract, InputMapper, StorageContract
+     * @modified 2026-12-29 - 감마 입력 범위별 판독 규칙과 필드 분리
      */
     public static final class Analysis {
         public static final String MEANINGS = "meanings";
@@ -116,6 +118,7 @@ public final class AiFieldConstants {
         public static final String DATA_VERSION = "dataVersion";
         public static final String AS_OF = "asOf";
         public static final String SELECTED_ACCOUNT_IDS = "selectedAccountIds";
+        public static final String MERCHANT_NAME = "merchantName";
         public static final String RECORD_KIND = "recordKind";
         public static final String STATUS = "status";
         public static final String KIND = "kind";

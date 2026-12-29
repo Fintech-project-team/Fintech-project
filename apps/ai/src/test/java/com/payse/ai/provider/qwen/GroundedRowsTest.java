@@ -55,6 +55,90 @@ class GroundedRowsTest {
     }
 
     /**
+     * 카드 환급·취소 및 이체 근거가 모델의 입력·선택지를 바꾸거나 소득으로 확정되지 않는다.
+     * @created 2026-12-29
+     * @usedBy JUnit
+     */
+    @Test
+    void partyOnlyHidesStructuredEventsAndKeepsUncertainIncomeForReview() {
+        var file = Path.of(System.getProperty("payse.testData"), "service-input.json");
+        var originalInput = (ObjectNode) JSON.readTree(file.toFile());
+        var mapper = new InputMapper(originalInput, new AnalysisContract());
+        var input = mapper.groupedInput();
+        var item = (ObjectNode) input.at("/items/0");
+        var target = (ObjectNode) item.path("target");
+        target.put("direction", "in").put("amountKRW", 50).put("merchantName", "예시");
+        var scope = QwenGateway.InputScope.PARTY_AMOUNT;
+        var original = new GroundedRows(mapper.storageSchema(), input, scope);
+        for (String kind : List.of("card_refund", "card_cancellation", "account_entry")) {
+            target.put("recordKind", kind).put("description", "미확인 자료").put("status", "posted");
+            if ("account_entry".equals(kind)) {
+                item.putArray("relations").addObject().put("kind", "internal_transfer")
+                    .put("fromId", "other").set("toId", target.path("transactionId"));
+            }
+            var rows = new GroundedRows(mapper.storageSchema(), input, scope);
+            assertEquals(original.sequences(), rows.sequences());
+            assertEquals(original.sequenceGrammar(), rows.sequenceGrammar());
+            var output = rows.restoreSequences(List.of("급여/current/C"));
+            assertEquals("insufficient_evidence",
+                output.at("/output/items/0/meaning/reasonCode").asString());
+            assertEquals("unknown", output.at("/output/items/0/classification/status").asString());
+        }
+        assertThrows(IllegalArgumentException.class,
+            () -> original.restoreSequences(List.of("i1:급여/*/current/C")));
+        assertThrows(IllegalArgumentException.class,
+            () -> original.restoreSequences(List.of("카드 환불/current/C")));
+        assertThrows(IllegalArgumentException.class,
+            () -> original.restoreSequences(List.of("급여/current/C", "급여/current/C")));
+    }
+
+    /**
+     * 반복 근거의 동액 출금을 합치지 않고 원천 부호·순서·서버 내부 근거를 보존한다.
+     * @created 2026-12-29
+     * @usedBy JUnit
+     */
+    @Test
+    void recurringPairsPreserveMultiplicityWithNoMemoFallback() {
+        var file = Path.of(System.getProperty("payse.testData"), "gamma-year-inputs.json");
+        var sample = JSON.readTree(file.toFile()).valueStream().filter(row ->
+            "recurringMeaning".equals(row.path("semanticTaskKind").asString())
+                && row.path("items").size() == 1 && row.path("transactions").size() >= 3)
+            .findFirst().orElseThrow();
+        var mapper = new InputMapper((ObjectNode) sample, new AnalysisContract());
+        var input = mapper.groupedInput();
+        var txs = input.at("/items/0/transactions");
+        for (var tx : txs) {
+            ((ObjectNode) tx).put("direction", "out").put("amountKRW", 17)
+                .put("merchantName", "예시통신").put("description", "공개 금지");
+        }
+        var scope = QwenGateway.InputScope.PARTY_AMOUNT;
+        var rows = new GroundedRows(mapper.storageSchema(), input, scope);
+        var pairs = rows.sequences().get(0).path("transactions");
+        assertEquals(txs.size(), pairs.size());
+        for (var pair : pairs) {
+            assertEquals(2, pair.size());
+            assertEquals("예시통신", pair.path("merchantName").asString());
+            assertEquals(-17L, pair.path("amountKRW").asLong());
+        }
+        var result = rows.restoreSequences(List.of("통신 요금/reference/R"));
+        assertEquals("telecom", result.at("/output/items/0/meaning/value").asString());
+        assertEquals(txs.size(), result.at("/output/items/0/evidenceTransactionIds").size());
+        assertEquals(17, txs.get(0).path("amountKRW").asInt());
+        var first = (ObjectNode) txs.get(0);
+        first.putNull("merchantName");
+        var blank = new GroundedRows(mapper.storageSchema(), input, scope);
+        assertTrue(blank.sequences().get(0).at("/transactions/0/merchantName").isNull());
+        assertFalse(blank.sequences().toString().contains("공개 금지"));
+        assertEquals("unknown", blank.restoreSequences(List.of("통신 요금/reference/R"))
+            .at("/output/items/0/meaning/status").asString());
+        var packet = (ObjectNode) input.at("/items/0");
+        first.put("direction", "invalid");
+        assertThrows(IllegalArgumentException.class, () -> PartyAmounts.project(packet));
+        first.put("direction", "in").put("amountKRW", -1);
+        assertThrows(IllegalArgumentException.class, () -> PartyAmounts.project(packet));
+    }
+
+    /**
      * 공개 반복 계약 사례의 전체 거래 근거를 보존하고 적요와 실제 입출금 방향만 지정한다.
      * @created 2026-11-30
      * @usedBy recurringFlowMustAgreeAcrossEveryCitedEntry

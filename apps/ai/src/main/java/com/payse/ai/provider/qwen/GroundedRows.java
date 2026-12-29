@@ -19,6 +19,7 @@ import tools.jackson.databind.node.ObjectNode;
  * 한 분석 요청의 원천 근거 선택지를 만들고, 모델이 선택한 항목을 공개 저장 계약으로 복원한다.
  * @created 2026-11-30
  * @usedBy QwenGateway.countInput, QwenGateway.generate
+ * @modified 2026-12-29 - 감마 이름·금액 시험에서 근거 색인과 사전 분류 주입 분리
  */
 public final class GroundedRows {
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -118,6 +119,7 @@ public final class GroundedRows {
     private final ObjectNode input;
     private final List<Row> rows = new ArrayList<>();
     private final String policyVersion;
+    private final boolean partyOnly;
 
     /**
      * 공개 기준어 색인은 실제 적요에서 확인되는 문자 후보만 제안한다.
@@ -136,8 +138,19 @@ public final class GroundedRows {
      * 입력과 공개 허용 코드의 일치 및 각 행의 근거 범위를 확인한다.
      * @created 2026-11-30
      * @usedBy QwenGateway.countInput
+     * @modified 2026-12-29 - 기본 근거 범위 명시
      */
     public GroundedRows(ObjectNode schema, JsonNode original) {
+        this(schema, original, QwenGateway.InputScope.GROUNDED);
+    }
+
+    /**
+     * 분석할 행과 응답 결합 순서는 서버에서만 관리한다.
+     * @created 2026-12-29
+     * @usedBy QwenGateway.countInput, GroundedRows
+     */
+    GroundedRows(ObjectNode schema, JsonNode original, QwenGateway.InputScope scope) {
+        partyOnly = scope == QwenGateway.InputScope.PARTY_AMOUNT;
         var properties = schema.has("properties") && schema.path("properties").has("output")
             ? schema.at("/properties/output/properties") : schema.path("properties");
         policyVersion = properties.at("/meaningPolicyVersion/enum/0").asString();
@@ -147,7 +160,7 @@ public final class GroundedRows {
         require(meanings.equals(CATALOG.keySet()));
         input = (ObjectNode) original.deepCopy();
         for (var packet : input.get("items")) {
-            rows.add(new Row((ObjectNode) packet));
+            rows.add(new Row((ObjectNode) packet, partyOnly));
         }
     }
 
@@ -177,8 +190,12 @@ public final class GroundedRows {
      * Keep other items, unrelated account identifiers and their text out of each model sequence.
      * @created 2026-11-30
      * @usedBy QwenGateway.countInput
+     * @modified 2026-12-29 - 감마에서 새 이름·금액 객체만 생성
      */
     public List<ObjectNode> sequences() {
+        if (partyOnly) {
+            return rows.stream().map(row -> PartyAmounts.project(row.packet)).toList();
+        }
         return rows.stream().map(row -> {
             ObjectNode prompt = JSON.createObjectNode();
             prompt.set("task", input.get("semanticTaskKind"));
@@ -288,8 +305,20 @@ public final class GroundedRows {
      * One format for independent decisions submitted together to a single local provider call.
      * @created 2026-11-30
      * @usedBy QwenGateway.generate
+     * @modified 2026-12-29 - 감마에서는 원천 종류와 무관한 공통 문법만 허용
      */
     public String sequenceGrammar() {
+        if (partyOnly) {
+            // 개인별 단서나 기존 판정에 따라 선택지가 달라지지 않는다.
+            List<String> labels = new ArrayList<>(List.of("목적불명", "근거상충", "목록밖"));
+            CATALOG.forEach((code, cue) -> {
+                if (!STRUCTURED.contains(code)) {
+                    labels.add(cue.label());
+                }
+            });
+            return "root ::= " + choices(labels) + " "
+                + choices(List.of("/current/C", "/current/Q", "/reference/R")) + "\n";
+        }
         var alternatives = new ArrayList<String>();
         Map<List<String>, String> menus = new LinkedHashMap<>();
         for (Row row : rows) {
@@ -314,6 +343,7 @@ public final class GroundedRows {
      * Bind an independent model decision to its original row and explicitly selected source window.
      * @created 2026-11-30
      * @usedBy QwenGateway.restore
+     * @modified 2026-12-29 - 거래 ID를 노출하지 않고 순서와 허용된 선택만 복원
      */
     public ObjectNode restoreSequences(List<String> codes) {
         require(codes.size() == rows.size());
@@ -322,6 +352,10 @@ public final class GroundedRows {
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
             String tagged = codes.get(i);
+            if (partyOnly) {
+                encoded.add(row.partyDecision(tagged));
+                continue;
+            }
             require(tagged.startsWith(row.key + ":"));
             String[] raw = tagged.substring(row.key.length() + 1).split("/", -1);
             require(raw.length == (row.recurring ? 5 : 4));
@@ -358,15 +392,27 @@ public final class GroundedRows {
      * 결정에 영향을 미치는 실행기·근거 색인·프롬프트를 캐시 버전에 넣는다.
      * @created 2026-11-30
      * @usedBy GammaLocalConfig.gammaRuntime
+     * @modified 2026-12-29 - 감마 입력 규칙도 실행 버전에 포함
      */
     public static String version(int slots) {
+        return version(slots, QwenGateway.InputScope.GROUNDED);
+    }
+
+    /**
+     * 기존 지문 형식을 유지하면서 같은 모델이라도 입력 범위가 다르면 별도 결과로 식별한다.
+     * @created 2026-12-29
+     * @usedBy LlmSettings.responseVersion, version
+     */
+    public static String version(int slots, QwenGateway.InputScope scope) {
         require(slots == 5 || slots == 10);
         try {
             var digest = MessageDigest.getInstance("SHA-256");
+            digest.update(scope.name().getBytes(StandardCharsets.UTF_8));
             for (String value : List.of("PAYSE-evidence-2/separate/" + slots, SINGLE_RULES, CUES)) {
                 digest.update(value.getBytes(StandardCharsets.UTF_8));
             }
-            for (Class<?> type : List.of(GroundedRows.class, Row.class, PurposeText.class, QwenGateway.class)) {
+            for (Class<?> type : List.of(GroundedRows.class, Row.class, PurposeText.class,
+                    QwenGateway.class, PartyAmounts.class)) {
                 try (var bytes = type.getResourceAsStream(type.getSimpleName().equals("Row")
                         ? "GroundedRows$Row.class" : type.getSimpleName() + ".class")) {
                     if (bytes == null) {
@@ -421,6 +467,32 @@ public final class GroundedRows {
         private final String direction;
         private final List<String> descriptions = new ArrayList<>();
         private boolean explicitRecordConflict;
+
+        /**
+         * 검증한 응답 순서로만 근거를 복구한다. 보이지 않는 관계나 모순은 사용자 확인으로 돌린다.
+         * @created 2026-12-29
+         * @usedBy restoreSequences
+         */
+        private String partyDecision(String answer) {
+            String[] fields = answer.split("/", -1);
+            require(fields.length == 3);
+            String code = DECISIONS.get(fields[0]);
+            require(code != null && !STRUCTURED.contains(code)
+                && (CATALOG.containsKey(code) || UNKNOWN.containsKey(code)));
+            String retention = fields[1] + "/" + fields[2];
+            require(Set.of("current/C", "current/Q", "reference/R").contains(retention));
+            boolean uncertain = PartyAmounts.needsReview(packet) || oppositeFlow(code)
+                || "current/Q".equals(retention);
+            if (uncertain && !UNKNOWN.containsKey(code)) {
+                code = "missing";
+            }
+            boolean unknown = UNKNOWN.containsKey(code);
+            String meaning = unknown ? code : "window." + code;
+            String basic = recurring ? "-" : unknown ? "missing" : allowedBasic(code).get(0);
+            String memory = unknown ? "current/Q" : retention;
+            String name = recurring ? "/M" : "";
+            return key + ":" + meaning + "/" + basic + "/*/" + memory + name;
+        }
 
         /**
          * 한 항목에서 명시된 목적들이 서로 양립할 수 있는지 확인한다.
@@ -667,14 +739,20 @@ public final class GroundedRows {
          * 생성·복원 양쪽이 공유하는 동일 행의 사실만 바인딩한다.
          * @created 2026-11-30
          * @usedBy GroundedRows 생성자
+         * @modified 2026-12-29 - 제한 입력에서는 서버의 적요·목적 판독 생략
          */
-        Row(ObjectNode packet) {
+        Row(ObjectNode packet, boolean partyOnly) {
             this.packet = packet;
             key = packet.get("itemKey").asString();
             refs = packet.get("evidenceTransactionIds").valueStream().map(JsonNode::asString).toList();
             require(!refs.isEmpty() && refs.size() <= 60 && key.matches("[a-zA-Z]+[0-9]+"));
             recurring = packet.hasNonNull("candidateKey");
             direction = evidenceDirection(packet, recurring);
+            if (partyOnly) {
+                // 인용 범위만 고정하고 적요·이전 분류·관계로 모델의 선택지를 예측하지 않는다.
+                open.addAll(refs);
+                return;
+            }
             if (recurring) {
                 // The frequency features were computed on the entire proposed source window.
                 packet.at("/candidate/evidenceTransactionIds").valueStream()

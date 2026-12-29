@@ -3,6 +3,7 @@ package com.payse.api.analysis.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.payse.ai.provider.config.LlmSettings;
 import com.payse.api.ApiTestConstants.Execution;
 import com.payse.api.analysis.mapper.AnalysisCosts;
 import java.nio.file.Files;
@@ -60,6 +61,7 @@ class QwenRuntimeTest {
      * @created 2026-12-05
      * @usedBy JUnit
      * @modified 2026-12-22 - 로컬과 일반 요청의 실행 제한 및 준비 상태 대조
+     * @modified 2026-12-29 - 일반 Qwen과 감마 버전 분리, 감마 기동 준비 지문 일치 검증
      */
     @Test
     void phoneGammaUsesLocalPolicyAndReaderWithItsOriginalEncryptionKey(@TempDir Path directory) throws Exception {
@@ -82,6 +84,7 @@ class QwenRuntimeTest {
             var version = runtime.versions().path("response").asString();
             assertTrue(version.matches("separate-[0-9a-f]{64}"));
             assertEquals(version, ready.profile().path("responseVersion").asString());
+            assertNotEquals(LlmSettings.read(config).responseVersion(""), version);
             assertEquals(alias, ready.profile().path("model").asString());
             assertEquals(300, ready.profile().path("requestTimeoutSeconds").asInt());
             var start = java.time.Instant.EPOCH;

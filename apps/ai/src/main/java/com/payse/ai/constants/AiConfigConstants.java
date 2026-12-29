@@ -5,6 +5,7 @@ package com.payse.ai.constants;
  * @created 2026-11-02
  * @usedBy AnalysisContract, InputMapper, LlmSettings, MemoryDecision, OpenAiGateway, ProviderHttp,
  * StorageContract
+ * @modified 2026-12-29 - 감마 입력 범위별 판독 규칙과 필드 분리
  */
 public final class AiConfigConstants {
     /**
@@ -20,6 +21,7 @@ public final class AiConfigConstants {
      * 분석 업무에 속하는 값만 제공한다.
      * @created 2026-11-02
      * @usedBy AnalysisContract, InputMapper
+     * @modified 2026-12-29 - 감마 입력 범위별 판독 규칙과 필드 분리
      */
     public static final class Analysis {
         public static final String COMPACT_FILE = "compact-output.md";
@@ -48,6 +50,10 @@ public final class AiConfigConstants {
         public static final String POSTED = "posted";
         public static final String UNKNOWN = "unknown";
         public static final String INTERNAL_TRANSFER = "internal_transfer";
+        public static final String CARD_CANCELLATION = "card_cancellation";
+        public static final String CARD_REFUND = "card_refund";
+        public static final String INCOMING = "in";
+        public static final String OUTGOING = "out";
         public static final String CARD_PURCHASE = "card_purchase";
         public static final String CARD_PAYMENT = "card_payment";
         public static final String CANDIDATE = "candidate";
@@ -86,6 +92,7 @@ public final class AiConfigConstants {
      * LLM 연결 설정에 속하는 값만 제공한다.
      * @created 2026-11-02
      * @usedBy LlmSettings
+     * @modified 2026-12-29 - 감마 입력 범위별 판독 규칙과 필드 분리
      */
     public static final class Llm {
         public static final String FINGERPRINT_ALGORITHM = "SHA-256";
@@ -106,6 +113,7 @@ public final class AiConfigConstants {
         public static final String FALSE_VALUE = "false";
         public static final String OPENAI = "openai";
         public static final String QWEN = "qwen";
+        public static final String GROUNDED_VERSION = "separate-";
         public static final String QWEN_MODEL = "qwen3.5-9b-q4km-03b74727";
         public static final String LOCAL_PORT = "localPort";
         public static final String LOCAL_BEARER_FILE = "localBearerFile";
