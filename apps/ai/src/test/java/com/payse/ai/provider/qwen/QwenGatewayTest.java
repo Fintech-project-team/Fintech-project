@@ -60,6 +60,59 @@ class QwenGatewayTest {
     }
 
     /**
+     * 실제 로컬 HTTP 경계에서 ID, 적요, 날짜, 기존 판단, 원천별 힌트가 없는지 검사한다.
+     * @created 2026-12-29
+     * @usedBy JUnit
+     */
+    @Test
+    void sendsOnlyPartyAndSignedAmountAndBindsOutputLocally() throws Exception {
+        try (var stub = new ProviderStub()) {
+            var mapper = fixture();
+            var input = mapper.groupedInput();
+            var tx = (ObjectNode) input.at("/items/0/target");
+            tx.put("description", "숨긴적요").put("bookingDate", "2026-01-03");
+            tx.put("accountId", "숨긴계좌").put("merchantName", "예시기업").put("amountKRW", 101);
+            var model = QwenGateway.factory(stub.endpoint().getPort(), BEARER, 2, 4000,
+                QwenGateway.InputScope.PARTY_AMOUNT).create("숨긴지침", mapper.storageSchema());
+            stub.sequence(IDENTITY, "{\"prompt\":\"test\"}", "{\"tokens\":[1,2,3]}",
+                REPLY.replace("i1:급여/*/", "급여/"));
+            assertEquals(3, model.countInput(input));
+            var reply = model.generate(input);
+            assertNull(reply.failure());
+            var messages = stub.requests().get(1).body().path("messages");
+            assertEquals(2, messages.size());
+            assertEquals("{\"transactions\":[{\"merchantName\":\"예시기업\",\"amountKRW\":101}]}",
+                messages.at("/1/content").asString());
+            assertFalse(messages.toString().contains("숨긴"));
+            assertFalse(messages.toString().contains("2026-01-03"));
+            assertFalse(stub.requests().get(3).body().path("grammar").asString().contains("i1:"));
+            var restored = mapper.restoreStorage(reply.output(), reply.usage()).output();
+            assertEquals("salary", restored.at("/items/0/meaning/value").asString());
+            assertEquals(1, restored.at("/items/0/evidenceTransactionIds").size());
+        }
+    }
+
+    /**
+     * 금액이 없으면 기존 경로로 되돌아가거나 원천 텍스트를 전송하지 않는다.
+     * @created 2026-12-29
+     * @usedBy JUnit
+     */
+    @Test
+    void rejectsMissingAmountBeforeTemplate() throws Exception {
+        try (var stub = new ProviderStub()) {
+            var mapper = fixture();
+            stub.reply(200, IDENTITY);
+            var model = QwenGateway.factory(stub.endpoint().getPort(), BEARER, 2, 4000,
+                QwenGateway.InputScope.PARTY_AMOUNT).create("", mapper.storageSchema());
+            var failure = assertThrows(ModelFailure.class,
+                () -> model.countInput(mapper.groupedInput()));
+            assertFalse(failure.mayHaveBeenSent());
+            var paths = stub.requests().stream().map(ProviderStub.Request::path).toList();
+            assertEquals(List.of("/v1/models"), paths);
+        }
+    }
+
+    /**
      * 포트를 다른 모델이 점유하면 합성 거래 한 건도 보내지 않는다.
      * @created 2026-12-04
      * @usedBy JUnit

@@ -1,0 +1,33 @@
+{
+  "id": "PAYSE-GAMMA-PARTY-AMOUNT-20261229",
+  "role": "data",
+  "baseCommit": "4ca9ec1f4a1227f8252945ae8d61cbb633b08352",
+  "branch": "feat/api/gamma-party-amount",
+  "allowedPaths": [
+    "apps/api/src/main/java/com/payse/api/analysis/",
+    "apps/api/src/test/java/com/payse/api/analysis/",
+    "apps/api/docs/",
+    "apps/api/tools/",
+    "apps/ai/src/main/java/com/payse/ai/",
+    "apps/ai/src/test/java/com/payse/ai/",
+    "apps/ai/docs/"
+  ],
+  "acceptance": [
+    "감마 전용 로컬 Qwen의 거래·반복 의미 분석에 서버 원천의 상대방·가맹점명과 부호 있는 원화 금액만 제공한다.",
+    "입력과 결과 검증·암호화·사용자 확인을 유지하고 이전 모델 입력의 저장 결과와 구분한다.",
+    "일반 계정과 외부 모델의 계약을 보존하며 격리 감마에서 실제 분석과 저장·재조회를 검증한다."
+  ],
+  "readBefore": [
+    "AGENTS.md",
+    "apps/api/AGENTS.md",
+    "apps/ai/AGENTS.md",
+    "docs/payse-execution-contract.md",
+    "apps/api/docs/analysis-api.md",
+    "apps/api/docs/llm-execution.md",
+    "apps/api/docs/gamma-live-verification.md",
+    "apps/ai/docs/qwen-server.md",
+    "docs/api-contract.md",
+    "docs/data-model.md",
+    "docs/calculation-rules.md"
+  ]
+}

@@ -6,6 +6,7 @@ import com.payse.ai.constants.AiConfigConstants.Llm;
 import com.payse.ai.provider.ModelGateway;
 import com.payse.ai.provider.config.LlmSettings;
 import com.payse.ai.provider.dto.ModelReply;
+import com.payse.ai.provider.qwen.QwenGateway.InputScope;
 import com.payse.ai.transport.ProviderHttp;
 import com.payse.api.analysis.crypto.EnvelopeCipher;
 import com.payse.api.analysis.mapper.AnalysisCosts;
@@ -43,6 +44,7 @@ import tools.jackson.databind.node.ObjectNode;
  * 명시적으로 선택하는 감마 시험 구성이다. 사용자 판정은 인증 DB, 원천 판정은 현재 DB로 한다.
  * @created 2026-11-04
  * @usedBy Spring gamma-local 프로필
+ * @modified 2026-12-29 - 감마 한정 Qwen 입력 범위 지정
  */
 @Configuration(proxyBeanMethods = false)
 @Profile("database & auth & finance & analysis & gamma-local")
@@ -51,13 +53,14 @@ public class GammaDeployment {
      * 감마 전용 설정을 한 번 읽어 준비 상태와 실제 요청이 같은 공급자를 사용하도록 한다.
      * @created 2026-12-05
      * @usedBy gammaReadiness, deployedGammaRuntime
+     * @modified 2026-12-29 - 감마 로컬 모델에서 이름과 금액만 사용
      */
     @Bean
     LlmSettings gammaLlmSettings(@Value("${payse.gamma-local.llm-file:}") String file) {
         if (file.isBlank() || !Path.of(file).isAbsolute()) {
             throw new IllegalStateException(ApiMessageConstants.GammaLocal.INCOMPLETE);
         }
-        LlmSettings settings = LlmSettings.read(Path.of(file));
+        LlmSettings settings = LlmSettings.read(Path.of(file), InputScope.PARTY_AMOUNT);
         if (!settings.enabled()) {
             throw new IllegalStateException(ApiMessageConstants.GammaLocal.INVALID_POLICY);
         }

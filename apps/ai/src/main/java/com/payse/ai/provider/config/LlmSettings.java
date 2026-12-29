@@ -6,6 +6,7 @@ import com.payse.ai.provider.ModelFactory;
 import com.payse.ai.provider.openai.OpenAiGateway;
 import com.payse.ai.provider.qwen.GroundedRows;
 import com.payse.ai.provider.qwen.QwenGateway;
+import com.payse.ai.provider.qwen.QwenGateway.InputScope;
 import com.payse.ai.transport.ProviderHttp;
 import java.io.IOException;
 import java.io.StringReader;
@@ -27,6 +28,7 @@ import java.util.regex.Pattern;
  * @usedBy LlmSettingsTest, AnalysisConfiguration.analysisRuntime
  * @modified 2026-12-04 - 로컬 Qwen 전용 설정·키 파일·버전 분리
  * @modified 2026-11-03 - 명시적 env 키 파일 참조 지원
+ * @modified 2026-12-29 - 로컬 입력 범위와 설정을 함께 고정
  */
 public final class LlmSettings {
     private static final int FILE_LIMIT = 16384;
@@ -54,6 +56,7 @@ public final class LlmSettings {
         AiConfigConstants.Llm.EFFORT_MAX
     );
     private final boolean enabled;
+    private final InputScope scope;
     private final boolean localQwen;
     private final int localPort;
     private final String model;
@@ -67,8 +70,10 @@ public final class LlmSettings {
      * @modified 2026-12-04 - 공급자별 키 조합과 로컬 엔진 포트 검증
      * @modified 2026-11-02 - 계약 문자열 상수 분리; 용도별 통합 상수 참조; 제어문 본문 구분
      * @modified 2026-11-03 - 선택적 키 파일과 기존 직접 설정을 상호 배타적으로 검증
+     * @modified 2026-12-29 - 서버가 선택한 입력 범위를 검증
      */
-    private LlmSettings(Properties values) {
+    private LlmSettings(Properties values, InputScope scope) {
+        this.scope = java.util.Objects.requireNonNull(scope);
         Set<String> keys = new HashSet<>(values.stringPropertyNames());
         localQwen = AiConfigConstants.Llm.QWEN.equals(values.getProperty(AiConfigConstants.Llm.PROVIDER));
         if (!localQwen) {
@@ -113,8 +118,18 @@ public final class LlmSettings {
      * @usedBy API 분석 실행 구성, LlmSettingsTest
      * @modified 2026-11-02 - 제어문 본문 구분
      * @modified 2026-11-03 - 설정과 참조 파일의 제한 읽기를 공유하고 원문 오류 차단
+     * @modified 2026-12-29 - 일반 구성의 기본 입력 범위 명시
      */
     public static LlmSettings read(Path file) {
+        return read(file, InputScope.GROUNDED);
+    }
+
+    /**
+     * 서버가 고정한 로컬 입력 범위를 실행·준비 상태·결과 재사용에 함께 적용한다.
+     * @created 2026-12-29
+     * @usedBy GammaDeployment.gammaLlmSettings, read
+     */
+    public static LlmSettings read(Path file, InputScope scope) {
         if (file == null) {
             throw invalid();
         }
@@ -122,7 +137,7 @@ public final class LlmSettings {
         try {
             Properties values = new UniqueProperties();
             values.load(new StringReader(text(file)));
-            return new LlmSettings(values);
+            return new LlmSettings(values, scope);
         } catch (IOException | IllegalArgumentException | SecurityException failure) {
             throw invalid();
         }
@@ -162,9 +177,14 @@ public final class LlmSettings {
      * 로컬에서는 판독기·규칙·문맥 수까지 결과 재사용 조건에 포함한다.
      * @created 2026-12-04
      * @usedBy AnalysisConfiguration.analysisRuntime, configurationFingerprint
+     * @modified 2026-12-29 - 응답 식별에 실제 입력 범위 포함
      */
     public String responseVersion(String defaultVersion) {
-        return localQwen ? "separate-" + GroundedRows.version(AiConfigConstants.Llm.QWEN_SLOTS) : defaultVersion;
+        if (!localQwen) {
+            return defaultVersion;
+        }
+        return AiConfigConstants.Llm.GROUNDED_VERSION
+            + GroundedRows.version(AiConfigConstants.Llm.QWEN_SLOTS, scope);
     }
 
     /**
@@ -357,12 +377,14 @@ public final class LlmSettings {
      * 고정된 로컬 엔진과 자격만 사용해 요청별 게이트웨이를 생성한다.
      * @created 2026-12-05
      * @usedBy LocalInference, LlmSettings.factory
+     * @modified 2026-12-29 - 서버 입력 범위를 요청마다 유지
      */
     public ModelFactory localFactory(int outputLimit) {
         if (!enabled || !localQwen || outputLimit < 1 || outputLimit > AiConfigConstants.Llm.QWEN_OUTPUT_LIMIT) {
             throw invalid();
         }
-        return QwenGateway.factory(localPort, apiKey, AiConfigConstants.Llm.QWEN_TIMEOUT_SECONDS, outputLimit);
+        return QwenGateway.factory(localPort, apiKey, AiConfigConstants.Llm.QWEN_TIMEOUT_SECONDS,
+            outputLimit, scope);
     }
 
     /**

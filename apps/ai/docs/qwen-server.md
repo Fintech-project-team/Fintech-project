@@ -59,6 +59,8 @@ python -B apps/ai/tools/qwen_server.py status --key-file "D:/PAYSE-private/qwen.
 2. 비공개 `analysis.properties`의 `llmSettingsFile`로 Qwen 설정을 가리킨다. 로컬 추론은 모델 가격표 없이 입력 12,000·출력 4,000토큰까지 처리한다. 일반 계정에는 기존 Google KMS 키·권한·토큰과 KMS 호출의 비용 정책이 필요하다. 정책은 양의 정수 `kmsMicros`만 담을 수 있다. [API 설정과 비용 장부](../../api/docs/analysis-runtime.md)
 3. 엔진의 `status`가 성공하면 준비한 설정으로 PAYSE API를 재기동한다. 처음에는 합성 계정으로 신규 작업 접수, 결과 저장과 재조회를 확인한다. 모델 ID·프롬프트·판독기 버전·로컬 실행 규격이 캐시를 구분한다. 운영에서 기존 공급자로 되돌릴 때는 보관한 설정과 해당 비용 정책을 함께 복구한 뒤 API를 재기동한다.
 
+[감마 이름·금액 시험](../../api/docs/llm-execution.md#감마-전용-이름금액-시험)은 `gamma-local`과 Qwen을 함께 선택한 API에서만 동작한다. 앱이나 모델 서버에 새 설정이 필요하지 않다. 일반 Qwen 선택은 기존 판독을 유지한다. 시험 종료 시 감마 배포 구성의 `InputScope.PARTY_AMOUNT` 선택을 `InputScope.GROUNDED`로 돌려 검증·배포한다. 입력 범위를 바꾸려고 일반 계정의 접근 권한을 열지 않는다.
+
 현재 테스트폰 서버가 `gamma-local` 프로필이라면 그 키는 감마 한 계정 전용이다. 위의 전체 계정 전환에는 일반 분석 프로필과 운영 키 보호 설정이 필요하다.
 
 ## 테스트폰의 감마 전용 연결

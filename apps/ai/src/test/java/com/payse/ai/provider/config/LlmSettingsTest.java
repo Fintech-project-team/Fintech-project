@@ -30,6 +30,7 @@ class LlmSettingsTest {
      * 자체 모델 구성에서 로컬 자격과 고정 모델만 선택하고 요청마다 독립된 판독기를 만든다.
      * @created 2026-12-04
      * @usedBy JUnit
+     * @modified 2026-12-29 - 기본 판독과 제한 판독의 응답 버전 분리 검사
      */
     @Test
     void selectsOnlyPinnedQwenWithSeparateCredentials() throws Exception {
@@ -42,6 +43,10 @@ class LlmSettingsTest {
         var settings = LlmSettings.read(write(config));
         assertTrue(settings.localQwen());
         assertTrue(settings.responseVersion("original").matches("separate-[0-9a-f]{64}"));
+        var limited = LlmSettings.read(write(config), QwenGateway.InputScope.PARTY_AMOUNT);
+        assertTrue(limited.responseVersion("original").matches("separate-[0-9a-f]{64}"));
+        assertNotEquals(settings.responseVersion("original"), limited.responseVersion("original"));
+        assertNotEquals(settings.configurationFingerprint(), limited.configurationFingerprint());
         assertEquals("original", LlmSettings.read(write(valid())).responseVersion("original"));
         try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build()) {
             var http = new ProviderHttp(client, Duration.ofSeconds(1), 1024);
